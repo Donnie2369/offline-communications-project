@@ -789,7 +789,7 @@ the station's number).
 
 ![Home page: the Current Event page](images/guide/home-page.png)
 
-**One look everywhere:** every public page (the home page, Send a message, the agency sign-in, Shelter information and its pages) has the same menu on the left, the same header (the badge, "Communication Center" and the website title) and the same colours, whichever parts this station has. The menu shows only what is installed, in this order: Current event, Send a message now, Information resources, Weather, Communication plan, Served agency forms, Staff sign-in. A USB-stick-only kit (the Pi) shows just its message forms and Staff sign-in. On a phone the menu is behind the **☰** button.
+**One look everywhere:** every public page (the home page, Send a message, the agency sign-in, Shelter information and its pages) has the same menu on the left, the same header (the badge, "Communication Center" and the website title) and the same colours, whichever parts this station has. The menu shows only what is installed, in this order: Current event, Send a message now, Check the Post Office, Information resources, Weather, Communication plan, Served agency forms, Staff sign-in. A USB-stick-only kit (the Pi) shows just its message forms and Staff sign-in. On a phone the menu is behind the **☰** button.
 
 **What the home page shows:**
 
@@ -922,7 +922,7 @@ The world clock (`/info/clock/`) shows the time and the day/night map from the s
 
 ![The public welfare message form](images/guide/send-form.png)
 
-The message waits for an operator; it is one-way, with no guarantee of delivery.
+The message waits for an operator; there is no guarantee of delivery or of a reply. If a reply does come back, the sender can read it at the **Post Office** (**Check the Post Office** on the menu) by entering this message number and the name they signed with — see [Replies](#replies). (Not on a USB-stick-only kit or a boot stick: they have no Pat mailbox, so their messages stay one-way and the receipt says so.)
 
 | On this page | What it means | What to put |
 |---|---|---|
@@ -1023,6 +1023,11 @@ An operator turns it on and chooses the source (Manager → Offline Resources �
 3. Pick a form, fill it in, **Submit**.
 
 The station's operators send it.
+
+**Mail for your agency** (research and development): if the station has turned it on, a **Mail** button at the top
+of the forms list shows the messages the radio operators received for your agency, with a count of new ones. Everyone
+signed in for your agency sees the same list. A message for you by name is marked **You**. If there is no Mail
+button, ask a radio operator for any messages.
 
 **Example setup: a served agency desk.** Agency laptops on a dumb switch sign in and fill out their own Winlink
 forms (ICS-213 and others), while evacuees use the Wi-Fi; the radio operator collects every message from the server.
@@ -1205,7 +1210,11 @@ After an update it lists the forms added, changed or removed, and warns in red w
 
 #### Replies
 
-Marked **Planned**: not built yet. It will let a person who sent a message come back and look for a reply, like a mailbox on the shelter Wi-Fi, using the reply code on their receipt. How replies reach the shelter is still being worked out with RRI. The **Allow replies** switch is greyed out until then.
+Marked **Research and development**: new, and still being tried out. A person who sent a message can come back to the **Post Office** (**Check the Post Office** on the public menu) and read a reply, like a mailbox on the shelter Wi-Fi. They enter the message number from their receipt (zeros in front don't matter) and their **first and last name, the way they signed it**. The receipt shows both, on one line: "To check for a reply: message number 42, name John Smith". Both are needed, because message numbers run in order and the name keeps one person from reading another's reply on a shared screen. Capitals, accents, middle names and the order don't matter; a single name works only if the message was signed with one. When nothing is found, the page always gives the same answer, so it never says which numbers exist. It tells them to check the receipt, or to ask a radio operator or shelter staff if it is lost. To help someone, look the message up on the Manager; there is no public list of names, on purpose. There is no password; mail still travels in the clear over the radio. The Post Office appears only on stations that run Pat; a USB-stick-only kit and a boot stick have no Pat mailbox, so it is hidden there.
+
+A reply is matched to the message it answers by its message number (the welfare radiogram carries the number on its first line, so a reply that quotes it is found) or by the same subject. The Post Office only reads Pat's inbox; it never changes it.
+
+**How a reply reaches the shelter.** A radio operator collects the replies addressed to the station (its call, or a tactical call for the site) and carries them in on an approved hand-off stick, in a folder named `KJ6TTN-incoming`; they are added to Pat the next time the stick is plugged in (it only adds replies, and never changes or removes anything already in Pat). The stick is the way replies are meant to come in. Pat's P2P port is reachable only from a kit's Ops and devices networks (and on the main station only from the server itself unless `PAT_P2P_BIND` is set; see *Sending through Pat*), so the public Wi-Fi and the internet side carry no mail into the server.
 
 ### Public Messages
 
@@ -1260,6 +1269,35 @@ Which Winlink forms served agency staff see on their forms list. **Admins only:*
 | **Save** | Saves the ticks. | After any change. |
 
 If the station doesn't take served agency messages, the card says so (you, signed in, can still fill a form). To offer them, an admin chooses **Served agency only** or **Both** under **Messages this station takes** on the System tab's **Features** card. To update the Winlink forms library itself, use the **Winlink standard forms** card on the General tab.
+
+#### Agency mail card
+
+Marked **Research and development**: new, and still being tried out. Mail the station received through Winlink,
+and which served agency each message is for. Mail for the public is not handled here: an evacuee may have moved on.
+
+**How mail gets here.** The radio operator uses whatever Winlink addresses suit the event (the station call, one
+tactical, or several) and passes the station's mail to it over Winlink, the same way forms are collected. Anything
+that reaches the station's Pat inbox shows on this card. The card only reads Pat's inbox; it never changes it.
+
+**How it decides who a message is for.** It tries these in order and stops at the first that gives exactly one answer:
+1. **A reply to a form sent from here:** the subject, without "RE:" or "FW:", is the subject of a served-agency form
+   this station sent. It goes to the person who filed that form.
+2. **A message number** of such a form, written in the subject or text ("MSG 123", "message #123").
+3. **The name of someone who signed in** here and filed or opened forms ("JANE DOE" or "DOE, JANE").
+4. **An agency's name** from the agency list ("Red Cross" finds American Red Cross; "EOC" finds a name ending in "(EOC)").
+
+If two answers fit, it doesn't guess. Those messages show as **Not matched** (yellow) for you to sort.
+
+| On this card | What it means | When to use it |
+|---|---|---|
+| The list | Every message in Pat's inbox: when it came, from whom, its subject, and who it is for (and how that was decided). | Checking incoming traffic. |
+| **Open** | Reads the message and its attachments. At the bottom, **Give to** chooses an agency (and a person, if you like), **Not agency mail** hides it from agencies, and **Automatic** goes back to the card's own choice. Your choice always wins and goes in the message log. | A message that is not matched, or matched wrong. |
+| **Let agency staff read their mail** | **Admins only.** Adds a **Mail** button to the forms list for signed-in agency staff. Each agency sees only its own mail. Everyone signed in for an agency sees all of that agency's mail, so the next shift sees it too. | When agency staff should read their own mail instead of you passing it on. |
+| **Turn off agency reading** | Takes the Mail button away again. Nothing is deleted. | At the end of an event, or if the wrong people could choose an agency. |
+
+The agency sign-in has no password, so anyone who chooses an agency when they sign in can read that agency's mail.
+Until agency reading is on, you pass messages on yourself.
+
 
 ### Waiting to Send
 

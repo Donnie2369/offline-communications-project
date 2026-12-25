@@ -1,0 +1,52 @@
+{# Agency mail on the Manager (R&D, 2 Dec 2026): Pat's inbox, with who each message is for. #}
+<div class="card mb-4" id="agencyMailCard">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong><i class="bi bi-envelope"></i> Agency mail</strong>
+    <span class="badge bg-warning text-dark">Research and development</span>
+  </div>
+  <div class="card-body">
+    <p class="text-muted small mb-2">Messages the station received through Winlink, and which served agency each is for.
+      It reads Pat's inbox, so it works with whatever address the radio operator used. It matches a reply to a form
+      sent from here, a message number, the name of someone who signed in, or an agency's name. Anything it can't
+      match waits below for you to give to an agency.</p>
+    {% if not pat_seen %}
+    <div class="alert alert-secondary small py-2 mb-2">Pat's mailbox can't be read here, so there is no mail to show.</div>
+    {% endif %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <span class="small">{{ matched }} for agencies, {{ unmatched }} not matched.</span>
+      {% if session.role == 'admin' %}
+      <form method="POST" action="{{ url_for('agency_mail.switch') }}" class="ms-auto">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="on" value="{{ '0' if on else '1' }}">
+        <button class="btn btn-sm {{ 'btn-outline-danger' if on else 'btn-outline-primary' }}" type="submit"
+                title="{{ 'Stop agency staff reading mail on the forms page' if on else 'Let signed-in agency staff read their agency\'s mail' }}">
+          {{ 'Turn off agency reading' if on else 'Let agency staff read their mail' }}</button>
+      </form>
+      {% endif %}
+    </div>
+    <p class="small mb-2">{% if on %}<i class="bi bi-unlock"></i> Agency staff can read their agency's mail (Mail, on the forms list).
+      The agency sign-in has no password: anyone who chooses an agency can read its mail.{% else %}<i class="bi bi-lock"></i> Agency
+      staff can't read mail here yet; you pass it on.{% endif %}</p>
+    {% if items %}
+    <div class="table-responsive" style="max-height: 28rem;">
+      <table class="table table-sm small align-middle mb-0">
+        <thead><tr><th>Received</th><th>From</th><th>Subject</th><th>For</th><th></th></tr></thead>
+        <tbody>
+          {% for m in items %}
+          <tr class="{{ 'table-warning' if not m.agency else ('text-muted' if m.hidden else '') }}">
+            <td class="text-nowrap">{{ m.at|ktime }}</td>
+            <td>{{ m.from }}</td>
+            <td>{{ m.subject or '(no subject)' }}</td>
+            <td>{% if m.hidden %}Not agency mail{% elif m.agency %}{{ m.agency }}{% if m.person %}, {{ m.person }}{% endif %}
+              <div class="text-muted">by {{ m.how }}</div>{% else %}<strong>Not matched</strong>{% endif %}
+              {% if m.read %}<div class="text-muted">opened {{ m.read|length }}×</div>{% endif %}</td>
+            <td><a class="btn btn-sm btn-outline-secondary py-0" title="Read it, and give it to an agency" href="{{ url_for('agency_mail.show', mid=m.mid) }}">Open</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="small text-muted mb-0">No mail in Pat's inbox.</p>
+    {% endif %}
+  </div>
+</div>

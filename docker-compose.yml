@@ -474,11 +474,17 @@ services:
     environment:
       - HANDOFF_STATE_DIR=/app/submissions/manager/handoff
       - HANDOFF_USB_ROOT=/usb
+      # Dec 2026 (R&D): bring replies in from a stick into Pat's inbox (incoming_mail.py); add-only.
+      - HANDOFF_PAT_DIR=/pat_data
     volumes:
       - /media/kj6ttn-usb:/usb:rslave
       - ./data/forms/submissions:/app/submissions
       # 7 Dec 2026: "Make a PC install stick" reads the Recovery Kit's PC install files (read only)
       - ./data/recovery-kit:/kit:ro
+      # Dec 2026 (R&D): Pat's data, writable for THIS helper only, so replies carried in on a stick can be
+      # added to Pat's inbox (incoming_mail.py only adds files; it never changes or deletes existing mail).
+      # The forms program keeps Pat read-only.
+      - ./data/pat:/pat_data
 
   backup_helper:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk

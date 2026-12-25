@@ -73,6 +73,7 @@ EVENT_LABELS = {
     'deleted': 'Deleted by an operator',
     'copy_downloaded': 'Copy downloaded again by an operator',
     'agency_downloaded': 'Served-agency form downloaded by hand',
+    'agency_mail_assigned': 'Incoming mail given to an agency by an operator',
 }
 
 # The steps that move a message from one party to another, as against the
@@ -271,6 +272,11 @@ def _describe(entry: Dict) -> str:
         return 'Winlink copy of served-agency form %s withdrawn: it went another way' % entry.get('file', '')
     if event == 'agency_downloaded':
         return 'Served-agency form %s downloaded by hand by %s' % (entry.get('file', ''), entry.get('who') or 'an operator')
+    if event == 'agency_mail_assigned':
+        # 2 Dec 2026 (R&D): agency mail
+        return 'Incoming mail %s given to %s%s by %s' % (entry.get('mid', ''), entry.get('agency') or 'automatic',
+                                                       (' (%s)' % entry['person']) if entry.get('person') else '',
+                                                       entry.get('by') or 'an operator')
     if event == 'agency_saved':
         # 2026-10-25 (usbcopy): served-agency forms get a message number from the same counter as public messages.
         return 'Served-agency form %s%s filed by %s%s' % (

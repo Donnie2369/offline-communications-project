@@ -1,5 +1,8 @@
 <div class="alert alert-secondary py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
   <span><i class="bi bi-person-badge"></i> Signed in as <strong>{{ who.first }} {{ who.last }}</strong>, {{ who.agency }} (ID {{ who.id }}).
     Your name goes with every form you send.</span>
-  <a title="Sign out of the served-agency forms" class="btn btn-sm btn-outline-secondary" href="{{ url_for('agency.signout') }}">Sign out</a>
+  <span class="d-flex gap-2">
+    {% if mail_on %}<a title="Mail the radio operators received for {{ who.agency }}" class="btn btn-sm btn-outline-primary" href="{{ url_for('agency_mail.inbox') }}"><i class="bi bi-envelope"></i> Mail{% if mail_new %} <span class="badge bg-primary">{{ mail_new }} new</span>{% endif %}</a>{% endif %}
+    <a title="Sign out of the served-agency forms" class="btn btn-sm btn-outline-secondary" href="{{ url_for('agency.signout') }}">Sign out</a>
+  </span>
 </div>

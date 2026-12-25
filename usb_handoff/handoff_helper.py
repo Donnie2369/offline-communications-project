@@ -232,6 +232,10 @@ class Helper:
         self.op_seen: Dict[str, Dict] = {}          # operator ICS-309 files already looked at, per stick
         self.usb = usb_root
         self.now = now
+        # Dec 2026 (R&D): bring replies in from an approved stick into Pat's inbox (incoming_mail.py).  Pat's
+        # data folder is mounted writable for this helper only; the forms program still sees Pat read-only.
+        self.pat_dir = os.getenv('HANDOFF_PAT_DIR', '')
+        self.pat_call = os.getenv('HANDOFF_PAT_CALL', '')
         for sub in ('spool', 'done', 'requests', 'trips'):
             os.makedirs(os.path.join(state_dir, sub), exist_ok=True)
         self.errors: List[Dict] = []
@@ -999,6 +1003,22 @@ class Helper:
                 found += 1
         return found
 
+    def bring_in_replies(self, stick: Dict) -> int:
+        """Add any replies the operator left on this stick to Pat's inbox (R&D, Dec 2026).  Add-only: see
+        incoming_mail.py.  Returns how many were brought in this pass."""
+        if not self.pat_dir:
+            return 0
+        import incoming_mail
+        res = incoming_mail.import_stick(stick['mount'], self.pat_dir, self.pat_call)
+        if res['added'] or res['bad']:
+            rep = read_json(os.path.join(self.state, 'incoming.json'), {}) or {}
+            rep[stick['uuid']] = {'at': utc_now(), 'name': self.name_of(stick), **res}
+            write_json(os.path.join(self.state, 'incoming.json'), rep)
+        if res['added']:
+            print('%s brought in %d repl%s from %s into Pat' % (
+                utc_now(), res['added'], 'y' if res['added'] == 1 else 'ies', self.name_of(stick)), flush=True)
+        return res['added']
+
     def once(self) -> None:
         self.take_requests()
         self.check_naming()
@@ -1030,6 +1050,13 @@ class Helper:
                         print('%s found the radio operator\'s ICS-309 on %s' % (utc_now(), self.name_of(s)), flush=True)
                 except OSError:
                     pass
+        if self.pat_dir:                            # Dec 2026 (R&D): replies the operator carried in, into Pat's inbox
+            for s in sticks:
+                if s['approved'] and not s['backup'] and s['uuid'] not in self.naming:
+                    try:
+                        self.bring_in_replies(s)
+                    except Exception:               # never stops the hand-off
+                        pass
         for s in sticks:                            # 12 Nov 2026: boot-stick laptop records riding on the stick
             if s['uuid'] not in self.naming:
                 try:

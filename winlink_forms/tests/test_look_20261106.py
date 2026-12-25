@@ -61,10 +61,11 @@ def labels():
 print('\n--- the menu, by what the station has ---')
 env(KIT_KIND='full', WELFARE_FORMS='yes', AGENCY_FORMS='yes')
 check('full station: the home station\'s menu, in its order', labels() == ['Current event', 'Send a message now',
-      'Information resources', 'Weather', 'Communication plan', 'Served agency forms', 'Staff sign-in'], labels())
+      'Check the Post Office', 'Information resources', 'Weather', 'Communication plan', 'Served agency forms',
+      'Staff sign-in'], labels())
 env(KIT_KIND='usb', AGENCY_FORMS='no')
 check('Pi stick kit, public only: no website pages, no agency forms, no Information resources (6 Nov)',
-      labels() == ['Send a message now', 'Staff sign-in'], labels())
+      labels() == ['Send a message now', 'Staff sign-in'], labels())   # no Post Office: no Pat mailbox on this kit
 env(KIT_KIND='usb', AGENCY_FORMS='yes', WELFARE_FORMS='no')
 check('Pi stick kit, agency only', labels() == ['Served agency forms', 'Staff sign-in'], labels())
 r = client.get('/look/menu.json')

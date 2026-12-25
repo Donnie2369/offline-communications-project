@@ -1,0 +1,54 @@
+{% extends "public/base.html" %}
+{% block title %}{{ m.subject or 'Message' }}{% endblock %}
+{# One message from the station's inbox (agency mail, R&D, 2 Dec 2026). #}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    {% if who %}{{ agency_bar() }}{% endif %}
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center gap-2">
+        <h2 class="h5 mb-0"><i class="bi bi-envelope-open"></i> {{ m.subject or '(no subject)' }}</h2>
+        {% if operator %}
+        <a class="btn btn-sm btn-outline-secondary" title="Back to the Manager" href="{{ url_for('manager', tab='agency') }}#agencyMailCard">Back</a>
+        {% else %}
+        <a class="btn btn-sm btn-outline-secondary" title="Back to the agency's mail" href="{{ url_for('agency_mail.inbox') }}">Back</a>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <table class="table table-sm small mb-3">
+          <tr><th class="w-25">From</th><td>{{ m.from or 'unknown' }}</td></tr>
+          <tr><th>To</th><td>{{ m.to|join(', ') }}{% if m.cc %} (copy to {{ m.cc|join(', ') }}){% endif %}</td></tr>
+          <tr><th>Received</th><td>{{ m.at|ktime }}</td></tr>
+          <tr><th>For</th><td>{% if m.hidden %}Not agency mail{% elif m.agency %}{{ m.agency }}{% if m.person %}, {{ m.person }}{% endif %}{% else %}Not matched yet{% endif %}
+            {% if m.how %}<span class="text-muted">(by {{ m.how }})</span>{% endif %}</td></tr>
+        </table>
+        <pre class="border rounded p-2 bg-light" style="white-space: pre-wrap; word-break: break-word;">{{ m.body }}</pre>
+        {% if m.files %}
+        <div class="small fw-semibold">Attached</div>
+        <ul class="small">
+          {% for f in m.files %}<li><a title="Download this attachment" href="{{ url_for('agency_mail.attachment', mid=m.mid, n=loop.index0) }}">{{ f.name }}</a> ({{ f.size }} bytes)</li>{% endfor %}
+        </ul>
+        {% endif %}
+        {% if operator %}
+        <form method="POST" action="{{ url_for('agency_mail.assign', mid=m.mid) }}" class="row g-2 align-items-end mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+          <div class="col-sm-5">
+            <label class="form-label small mb-0" for="mAgency">Give to</label>
+            <select id="mAgency" name="agency" class="form-select form-select-sm">
+              <option value="">Automatic{% if m.auto.agency %} ({{ m.auto.agency }}){% else %} (not matched){% endif %}</option>
+              {% for a in agencies %}<option{% if m.by_hand and m.agency == a %} selected{% endif %}>{{ a }}</option>{% endfor %}
+              <option value="{{ not_agency }}"{% if m.hidden %} selected{% endif %}>Not agency mail</option>
+            </select>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label small mb-0" for="mPerson">Person <span class="text-muted">(optional)</span></label>
+            <input id="mPerson" name="person" class="form-control form-control-sm" maxlength="80" value="{{ m.person if m.by_hand else '' }}">
+          </div>
+          <div class="col-sm-3"><button class="btn btn-sm btn-primary w-100" title="Save who this message is for" type="submit">Save</button></div>
+        </form>
+        {% if m.read %}<p class="small text-muted mt-2 mb-0">Opened by: {% for r in m.read %}{{ r.who }} ({{ r.at|ktime }}){% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -194,7 +194,14 @@ def agency_bar():
     who = current()
     if not who:
         return ''
-    return Markup(render_template('agency/_bar.html', who=who))
+    mail_on, mail_new = False, 0
+    try:                                 # 2 Dec 2026 (R&D): the agency's mail, once an admin turns it on
+        import agency_mail
+        mail_on = agency_mail.agency_reading_on()
+        mail_new = agency_mail.unread_count(who) if mail_on else 0
+    except Exception:
+        current_app.logger.exception('could not count agency mail')
+    return Markup(render_template('agency/_bar.html', who=who, mail_on=mail_on, mail_new=mail_new))
 
 
 # --- the Manager: the agency list -------------------------------------------------

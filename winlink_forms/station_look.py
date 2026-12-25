@@ -64,6 +64,10 @@ def menu() -> List[Dict]:
     if kit_kind.welfare_forms():
         items.append({'key': 'send', 'label': 'Send a message now',
                       'href': '/public-access-send-a-message' if web else '/forms/send'})
+        # Dec 2026 (R&D): the Post Office, where a sender reads a reply (public_mail.py).  Only where replies can
+        # arrive: a USB-stick-only kit and a boot stick have no Pat mailbox, so it would always say "no reply".
+        if not (kit_kind.usb_only() or kit_kind.boot_stick()):
+            items.append({'key': 'postoffice', 'label': 'Check the Post Office', 'href': '/forms/look/'})
     # the home station's Information Resources page (a list of links, with search).  6 Nov 2026 (the owner, first
     # Pi test): not on the USB-stick-only kit, which offers public messages only ("tabs only for what's installed").
     if web:

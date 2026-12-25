@@ -33,12 +33,20 @@
         <div class="alert alert-secondary text-start small mt-4">
           Please keep the message number above: take a photo of this screen with your phone, or write it down. If you need to ask about this
           message later, that number and the date are how an operator will find it.
+          {% if usb_only or boot_stick %}
           Remember there is no guarantee of delivery and no reply path &mdash; this
           is a one-way message.
+          {% else %}
+          There is no guarantee of delivery or of a reply. If a reply does come back, you can check for it at the
+          <strong>Post Office</strong>.
+          {% if record.signature %}<div class="mt-2 fs-6" id="replyHow">To check for a reply: message number <strong>{{ record.seq }}</strong>, name <strong>{{ record.signature }}</strong></div>
+          {% else %}Use this message number and the name you signed with.{% endif %}
+          {% endif %}
         </div>
 
         <div class="mt-4">
           <a href="{{ url_for('public_intake.send') }}" class="btn btn-primary">Send another message</a>
+          {% if not (usb_only or boot_stick) %}<a href="{{ url_for('public_mail.look') }}" class="btn btn-outline-primary">Post Office</a>{% endif %}
           <a href="/" class="btn btn-outline-secondary">Done</a>
         </div>
 

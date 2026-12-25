@@ -311,6 +311,12 @@ app.register_blueprint(agency_login.agency_bp)
 # see agency_queue.py.
 import agency_queue  # noqa: E402
 app.register_blueprint(agency_queue.agency_queue_bp)
+# 2 Dec 2026 (R&D): mail for served agencies, read from Pat's inbox (agency_mail.py)
+import agency_mail  # noqa: E402
+app.register_blueprint(agency_mail.agency_mail_bp)
+# Dec 2026 (R&D): the public Post Office, replies for the public read from Pat's inbox (public_mail.py)
+import public_mail  # noqa: E402
+app.register_blueprint(public_mail.public_mail_bp)
 
 # Manager users: the Users tab, accounts added there, password changes (2026-10-18); see manager_users.py.
 import manager_users  # noqa: E402

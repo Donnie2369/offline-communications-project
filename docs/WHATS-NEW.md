@@ -3,6 +3,11 @@
 The Manager's Updates card shows the lines under each version newer than the station's own. One short line each,
 in plain words, newest version first. The version heading must match `winlink_forms/VERSION` exactly.
 
+## 2026.12.25.2
+- Research and development: everything in Field Test 2026.12.25.1, plus the mail features still being tried. They are the Post Office, where the public reads a reply to a message they sent; agency mail; and replies carried in on an approved stick.
+- Changed: the Post Office asks for the first and last name the way the message was signed, with an example. Middle names, order, capitals and accents don't matter; a surname alone no longer works.
+- Changed: the receipt says exactly what to type to check for a reply. When nothing is found, the page says to check the receipt, or to ask staff if it is lost.
+
 ## 2026.12.25.1
 - New: End this event (Shelter Feed tab) takes the event name, its posts and the Shelter info box off the website in one press. A copy of each post is kept. With no event set, the front page shows a welcome.
 - New: a new station never starts with another station's event or posts.
