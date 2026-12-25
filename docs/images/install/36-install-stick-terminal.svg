@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='420' viewBox='0 0 760 420' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13'>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='24' y='26' font-size='14' font-weight='600' fill='#1f2328'>Path 2 and 3: install from the stick, and compare the fingerprint</text>
+<rect x='24' y='40' width='712' height='310' rx='6' fill='#0c0c0c' stroke='#333'/><rect x='24' y='40' width='712' height='24' rx='6' fill='#2b2b2b'/><text x='36' y='56' font-size='12' fill='#ffffff'><tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹username›</tspan>@<tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹server›</tspan>: ~</text>
+<text x='38' y='86' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#8ae234' xml:space='preserve'>$ sudo mount -L KJ6TTN /mnt</text>
+<text x='38' y='111' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>[sudo] password for <tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹username›</tspan>:</text>
+<text x='38' y='136' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#8ae234' xml:space='preserve'>$ bash /mnt/KJ6TTN-PC-INSTALL/install.sh</text>
+<text x='38' y='161' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>1/7 Checking this computer (a few seconds)</text>
+<text x='38' y='186' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>2/7 Checking every file on the stick (<tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹n›</tspan> GB, nothing is changed yet)</text>
+<text x='38' y='211' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>  Checking the stick's fingerprints ... done</text>
+<text x='38' y='236' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#ffffff' xml:space='preserve'>  This stick's fingerprint: <tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹XXXX-XXXX-XXXX-XXXX›</tspan></text>
+<text x='38' y='261' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#ffffff' xml:space='preserve'>  From a sealed kit?  It must match the printed card.  If it doesn't, stop.</text>
+<text x='38' y='286' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>3/7 Docker (runs the server's programs) and this computer's helpers</text>
+<text x='38' y='311' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>4/7 The server's files   5/7 The programs   6/7 Power   7/7 Setup questions</text>
+<rect x='32' y='220' width='560' height='46' rx='4' fill='none' stroke='#d1242f' stroke-width='2.5'/>
+<text x='24' y='390' font-size='12.5' fill='#1f2328'>Type the two lines. Step 2 shows the stick's fingerprint: on a sealed kit, it must match the card.</text>
+<text x='736' y='412' text-anchor='end' font-size='10.5' fill='#59636e'>Recreated screen, not a photo</text>
+</svg>

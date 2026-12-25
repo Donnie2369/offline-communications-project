@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN boot stick writer: list sticks or write a boot stick when an admin asks on the Manager
+
+[Path]
+PathExistsGlob=@DATA@/forms/submissions/manager/bootstick/requests/*.json
+Unit=kj6ttn-bootstick-writer.service
+
+[Install]
+WantedBy=multi-user.target

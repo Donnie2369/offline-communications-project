@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN stick names: run when the Manager approves a CARRY or KEEP stick
+
+[Path]
+PathExists=@DATA@/forms/submissions/manager/usb/label.json
+Unit=kj6ttn-usb-label.service
+
+[Install]
+WantedBy=multi-user.target

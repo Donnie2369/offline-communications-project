@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0"><i class="bi bi-plus-lg"></i> Add new titles</h2>
+    <a title="Back to the library" class="btn btn-outline-secondary btn-sm" href="{{ url_for('library.index') }}">
+      <i class="bi bi-arrow-left"></i> Back to the library
+    </a>
+  </div>
+
+  {% if not checked %}
+  <div class="alert alert-info">
+    There is no list of titles yet. Go back and press "Check for updates" first.
+  </div>
+  {% else %}
+
+  <p class="text-muted">
+    English titles Kiwix publishes that are not in the library. Only the largest version of each is offered:
+    the complete one where a title comes in several sizes, and the only one where it comes in a single size.
+  </p>
+  <p class="text-muted small">
+    <strong>Complete</strong> means the whole collection. Some collections also come in <strong>sections</strong>
+    (for example Project Gutenberg by subject, or Wikipedia's medicine pages): each section is a different part,
+    not a smaller copy, and the complete one already holds them all. A collection with sections shows as one line;
+    press it to see them. Sections your library's complete copy already holds can't be ticked: they would only use
+    the disk twice.
+  </p>
+
+  <form method="GET" action="{{ url_for('library.new') }}" class="row g-2 mb-3">
+    <div class="col-md-6">
+      <input type="text" class="form-control" name="q" value="{{ q }}" placeholder="Search by name or description" autocomplete="off">
+    </div>
+    <div class="col-md-4">
+      <select class="form-select" name="project" aria-label="Collection">
+        <option value="">Every collection</option>
+        {% for p in projects %}<option value="{{ p }}" {% if p == project %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button title="Search the Kiwix library" type="submit" class="btn btn-outline-primary">Search</button>
+    </div>
+  </form>
+
+  <form method="POST" action="{{ url_for('library.review') }}">{{ csrf_field() if csrf_field is defined else '' }}
+    <input type="hidden" name="from" value="new">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <strong>{{ matched }} title(s){% if matched > titles|length %}, showing the first {{ titles|length }}{% endif %}</strong>
+        {% if is_admin and titles %}
+        <button title="Download the ticked books" type="submit" class="btn btn-primary btn-sm">Download ticked&hellip;</button>
+        {% endif %}
+      </div>
+      {% if not titles %}
+      <div class="card-body text-muted">Nothing matches.</div>
+      {% else %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr><th style="width: 2rem"></th><th>Title</th><th>Collection</th><th>Released</th><th>Size</th><th style="width: 15rem">Put it on shelf</th></tr>
+          </thead>
+          {% for g in groups %}
+          {% set gi = loop.index %}
+          {% set folded = g.members|length > 1 or g.covered_by %}
+          {% if folded %}
+          <tbody>
+            <tr class="table-light" role="button" data-bs-toggle="collapse" data-bs-target="#grp{{ gi }}"
+                aria-expanded="false" aria-controls="grp{{ gi }}">
+              <td><i class="bi bi-chevron-right"></i></td>
+              <td colspan="4">
+                <strong>{{ g.title }}</strong>
+                {% if g.members[0].project %}<span class="badge bg-light text-dark border" title="Kiwix's own category">{{ g.members[0].project }}</span>{% endif %}
+                <span class="badge bg-secondary">{{ g.members|length }} {{ 'title' if g.members|length == 1 else 'titles' }} in this collection</span>
+                <small class="text-muted">{{ g.size_text }}{% if g.members|length > 1 %} each{% endif %}</small>
+                {% if g.covered_by %}
+                <br><span class="badge bg-success">Already in your library</span>
+                <small>Your complete copy (<span class="font-monospace">{{ g.covered_text }}</span>) already holds
+                {{ 'this' if g.members|length == 1 else 'all of these' }}.
+                {% if g.newer %}These are newer: to get the newer books, update the complete copy on the library page
+                instead.{% endif %}</small>
+                {% elif g.has_complete %}
+                <br><small>The complete edition is in this list and holds every section: you only need it, or just the
+                sections you want.</small>
+                {% else %}
+                <br><small>Each section is a different part of the collection, not a smaller copy.</small>
+                {% endif %}
+                {% if is_admin and g.open_count > 1 %}
+                <div class="mt-1" onclick="event.stopPropagation()">
+                  <label class="form-check-label small"><input type="checkbox" class="form-check-input me-1"
+                    onchange="document.querySelectorAll('.grp{{ gi }}').forEach(function(b){b.checked=this.checked}, this)">
+                    Tick all {{ g.open_count }} ({{ g.size_open_text }} together)</label>
+                </div>
+                {% endif %}
+              </td>
+              <td onclick="event.stopPropagation()">
+                {% if is_admin and g.open_count > 1 %}
+                <select class="form-select form-select-sm" aria-label="Shelf for all of {{ g.title }}"
+                        onchange="document.querySelectorAll('.shelf{{ gi }}').forEach(function(s){s.value=this.value}, this)">
+                  {% for f in folders %}<option value="{{ f.folder }}" {% if f.folder == g.shelf %}selected{% endif %}>{{ f.label }}</option>{% endfor %}
+                </select>
+                <small class="text-muted">shelf for all of them</small>
+                {% endif %}
+              </td>
+            </tr>
+          </tbody>
+          <tbody class="collapse" id="grp{{ gi }}">
+          {% else %}
+          <tbody>
+          {% endif %}
+            {% for t in g.members %}
+            <tr{% if t.covered %} class="text-muted"{% endif %}>
+              <td>{% if is_admin and not t.covered %}<input type="checkbox" class="form-check-input {% if folded %}grp{{ gi }}{% endif %}" name="new" value="{{ t.pick }}"
+                         aria-label="Add {{ t.title }}">{% endif %}</td>
+              <td>{% if folded %}<span class="ms-3"></span>{% endif %}{{ t.title }}{% if t.flavour %} <span class="badge bg-secondary">{{ t.flavour }}</span>{% endif %}{% if t.lang == 'mul' %} <span class="badge bg-info text-dark">many languages</span>{% endif %}
+                {% if t.covered %} <span class="badge bg-success">In your complete copy</span>{% endif %}
+                {% if t.bigger_than %}<br><small class="text-primary">The complete version of your smaller copy
+                  (<span class="font-monospace">{{ t.bigger_than }}</span>); once it is in, the smaller one can be deleted.</small>{% endif %}
+                {% if t.summary %}<br><small>{{ t.summary }}</small>{% endif %}
+                <br><small><strong>{{ t.edition_text }}</strong></small>
+                {% if g.parts_have and not t.part %}<br><small class="text-success">Holds the
+                  {{ g.parts_have|length }} section(s) you already have ({{ g.parts_have_text }}); once it is in, those can be deleted.</small>{% endif %}
+                <br><small class="text-muted font-monospace">{{ t.filename }}</small></td>
+              <td>{{ t.project }}</td>
+              <td class="text-nowrap">{{ t.date }}</td>
+              <td class="text-nowrap">{{ t.size_text }}</td>
+              <td>
+                {% if not t.covered %}
+                <select class="form-select form-select-sm {% if folded %}shelf{{ gi }}{% endif %}" name="folder:{{ t.stem }}" aria-label="Shelf for {{ t.title }}"
+                       >
+                  {% for f in folders %}<option value="{{ f.folder }}" {% if f.folder == t.shelf %}selected{% endif %}>{{ f.label }}</option>{% endfor %}
+                </select>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% endfor %}
+        </table>
+      </div>
+      {% endif %}
+      {% if matched > titles|length %}
+      <div class="card-footer small text-muted">
+        Only the first {{ limit }} are shown. Search to narrow the list.
+      </div>
+      {% endif %}
+    </div>
+  </form>
+  {% endif %}
+
+</div>
+{% endblock %}

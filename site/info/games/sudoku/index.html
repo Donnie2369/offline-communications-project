@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku</title><link rel="stylesheet" href="../games.css">
+<style>
+  .board { display: grid; grid-template-columns: repeat(9, 1fr); max-width: 450px; margin: 0 auto; border: 3px solid var(--ink);
+    border-radius: 6px; overflow: hidden; background: var(--panel); }
+  .board button { aspect-ratio: 1; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    background: var(--panel); color: var(--teal); font: inherit; font-size: 20px; font-size: clamp(16px, 5.5vw, 24px); font-weight: 650; padding: 0; cursor: pointer; }
+  .board button.given { color: var(--ink); font-weight: 800; }
+  .board button.c3 { border-right: 2px solid var(--ink); } .board button.r3 { border-bottom: 2px solid var(--ink); }
+  .board button.sel { background: var(--teal-soft); } .board button.peer { background: color-mix(in srgb, var(--teal-soft) 45%, var(--panel)); }
+  .board button.bad { color: var(--red); }
+  .keys { display: grid; grid-template-columns: repeat(5, 1fr); grid-gap: 6px; gap: 6px; max-width: 450px; margin: 12px auto 0; }
+  .keys button { height: 48px; font: inherit; font-size: 20px; font-weight: 700; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="/info/entertainment/#games">&#8592; Games</a>
+  <h1>Sudoku</h1>
+  <p class="how">Fill every row, column and 3 × 3 box with 1 to 9. Tap a square, then a number.</p>
+  <div class="bar"><button class="ghost" id="level">Easy</button><button class="ghost" id="new">New puzzle</button>
+    <button class="ghost" id="check">Check</button></div>
+  <div class="board" id="board"></div>
+  <div class="keys" id="keys"></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+</div>
+<script>
+'use strict';
+var LEVELS = [['Easy', 38], ['Medium', 46], ['Hard', 52]], lv = 0;
+var sol, given, cur, sel = -1, shown = false, boardEl = document.getElementById('board');
+function ok(g, i, v) { var r = Math.floor(i / 9), c = i % 9, br = r - r % 3, bc = c - c % 3;
+  for (var k = 0; k < 9; k++) { if (g[r * 9 + k] === v || g[k * 9 + c] === v || g[(br + Math.floor(k / 3)) * 9 + bc + k % 3] === v) return false; }
+  return true; }
+function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function fill(g) { var i = g.indexOf(0); if (i < 0) return true;
+  var vs = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  for (var k = 0; k < 9; k++) if (ok(g, i, vs[k])) { g[i] = vs[k]; if (fill(g)) return true; g[i] = 0; }
+  return false; }
+function count(g, limit) { var i = g.indexOf(0); if (i < 0) return 1; var n = 0;
+  for (var v = 1; v <= 9 && n < limit; v++) if (ok(g, i, v)) { g[i] = v; n += count(g, limit - n); g[i] = 0; }
+  return n; }
+function start() {
+  sol = new Array(81).fill(0); fill(sol);
+  var puzzle = sol.slice(), order = shuffle(Array.from({length: 81}, function (_, i) { return i; })), removed = 0;
+  for (var k = 0; k < 81 && removed < LEVELS[lv][1]; k++) {
+    var i = order[k], keep = puzzle[i]; puzzle[i] = 0;
+    if (count(puzzle.slice(), 2) !== 1) puzzle[i] = keep; else removed++;
+  }
+  given = puzzle.map(Boolean); cur = puzzle.slice(); sel = -1; shown = false; draw('');
+}
+function draw(msg) {
+  boardEl.textContent = '';
+  var sr = Math.floor(sel / 9), sc = sel % 9;
+  cur.forEach(function (v, i) {
+    var r = Math.floor(i / 9), c = i % 9, b = document.createElement('button');
+    var peer = sel >= 0 && i !== sel && (r === sr || c === sc || (Math.floor(r / 3) === Math.floor(sr / 3) && Math.floor(c / 3) === Math.floor(sc / 3)));
+    b.className = (given[i] ? 'given' : '') + (c % 3 === 2 && c < 8 ? ' c3' : '') + (r % 3 === 2 && r < 8 ? ' r3' : '') +
+      (i === sel ? ' sel' : peer ? ' peer' : '') + (shown && v && v !== sol[i] ? ' bad' : '');
+    b.textContent = v || ''; b.setAttribute('aria-label', 'Row ' + (r + 1) + ' column ' + (c + 1) + (v ? ', ' + v : ', empty'));
+    b.onclick = function () { sel = i; shown = false; draw(''); };
+    boardEl.appendChild(b);
+  });
+  document.getElementById('msg').textContent = msg;
+}
+function put(v) {
+  if (sel < 0 || given[sel]) return;
+  cur[sel] = v; shown = false;
+  if (cur.every(function (x, i) { return x === sol[i]; })) { draw('Solved! Well done.'); return; }
+  draw('');
+}
+var keys = document.getElementById('keys');
+[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach(function (v) {
+  var b = document.createElement('button'); b.textContent = v || '⌫'; b.setAttribute('aria-label', v ? 'Number ' + v : 'Clear square');
+  b.onclick = function () { put(v); }; keys.appendChild(b);
+});
+document.addEventListener('keydown', function (e) { if (/^[1-9]$/.test(e.key)) put(+e.key); else if (e.key === 'Backspace' || e.key === 'Delete') put(0); });
+document.getElementById('new').onclick = start;
+document.getElementById('check').onclick = function () {
+  shown = true; var wrong = cur.filter(function (v, i) { return v && v !== sol[i]; }).length;
+  draw(wrong ? wrong + ' number' + (wrong > 1 ? 's are' : ' is') + ' wrong (shown in red).' : 'Everything so far is right.');
+};
+document.getElementById('level').onclick = function () { lv = (lv + 1) % 3; this.textContent = LEVELS[lv][0]; start(); };
+start();
+</script><script src="../aspect.js"></script><script>kjAspect([['.board button', 1]]);</script>
+</body></html>

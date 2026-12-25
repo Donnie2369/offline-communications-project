@@ -1,0 +1,14 @@
+{# Station Record (17 Nov 2026): station_record.py. Admins only. #}
+<div class="card mb-4" id="stationRecordCard">
+  <div class="card-header"><strong><i class="bi bi-journal-text"></i> Station record</strong></div>
+  <div class="card-body small">
+    <p class="mb-2">A one-page sheet for this station: its name, serial and type, with lines to write the passwords, the recovery
+      code and the Wi-Fi details <strong>by hand</strong>. The Manager never fills in or prints a password. Keep the sheet somewhere
+      safe, away from the station.</p>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('station_record.page') }}" target="_blank" rel="noopener"
+       title="Open this station's sheet, filled in with the facts that are not secret">Open the Station Record</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('station_record.page', blank=1) }}" target="_blank" rel="noopener"
+       title="A blank sheet, for a station still to be set up">Blank sheet</a>
+    <span class="d-block text-muted mt-1">No printer? The page is laid out so a phone photo of it is readable, and the print box can save it as a PDF.</span>
+  </div>
+</div>

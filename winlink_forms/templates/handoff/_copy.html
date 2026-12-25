@@ -1,0 +1,18 @@
+{# "Copy of every message": its own card on General (2026-10-29; was inside the USB sticks card).
+   c = usb_copy.status(). Refreshes itself while a stick is being copied to. #}
+{% from '_refresh_macros.html' import self_updating %}
+{% set copying = c.sticks|selectattr('pending')|list or c.sticks|selectattr('copy.checking')|list %}
+{% set every = 10 if copying else 0 %}
+<div class="card mb-4 {% if c.level == 'red' %}border-danger{% endif %}" id="copyCard" data-refresh="usbcopy" data-refresh-every="{{ every }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-hdd"></i> Copy of every message</strong>
+    {% if not c.online %}<span class="badge bg-danger" title="The USB helper is not answering, so the Server Message Backup USB is not being written. The copy on this server is still kept.">USB helper not running</span>
+    {% elif c.level == 'red' %}<span class="badge bg-danger">Problem</span>
+    {% elif copying %}<span class="badge bg-primary">Copying to a stick</span>
+    {% else %}<span class="badge bg-success">On this server: {{ '{:,}'.format(c.total) }}</span>{% endif %}
+  </div>
+  <div class="card-body">
+    {% include 'handoff/_copy_inner.html' %}
+    {{ self_updating(every) }}
+  </div>
+</div>

@@ -1,0 +1,10 @@
+[Unit]
+Description=Boot stick: start screen (questions, then starts the message form)
+After=kj6ttn-prepare.service
+Wants=kj6ttn-prepare.service
+[Service]
+ExecStart=/usr/bin/python3 /opt/kj6ttn/bootstick/start_screen.py
+Restart=always
+RestartSec=2
+[Install]
+WantedBy=multi-user.target

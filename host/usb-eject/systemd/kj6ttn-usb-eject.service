@@ -1,0 +1,10 @@
+[Unit]
+Description=KJ6TTN Safely remove: closes the USB drive the Manager chose
+
+[Service]
+Type=oneshot
+Environment=KJ6TTN_USB_DIR=@DATA@/forms/submissions/manager/usb
+ExecStart=/usr/bin/python3 /usr/local/lib/kj6ttn/kj6ttn-usb-eject
+# root (closing a drive needs it), but it only writes its own result file; see the script's notes.
+NoNewPrivileges=yes
+PrivateTmp=yes

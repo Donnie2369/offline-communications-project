@@ -1,0 +1,53 @@
+#!/bin/sh
+# Called by udev (99-kj6ttn-usb.rules) when a USB drive is plugged in:
+#   kj6ttn-usb-mount /dev/sdb1 CE3B-6277 exfat
+# Asks systemd to open it at /media/kj6ttn-usb/<UUID>.  The mount is tied to
+# the device, so pulling the drive closes it too.  Never runs anything from
+# the drive (noexec, nosuid, nodev).
+dev="$1"; uuid="$2"; fs="$3"
+case "$dev" in /dev/sd[a-z]*|/dev/sd[a-z][a-z]*) ;; *) exit 0 ;; esac
+case "$uuid" in ""|*[!A-Za-z0-9-]*) exit 0 ;; esac
+# Drives listed (uncommented) in /etc/fstab are left to fstab.
+if grep -v '^[[:space:]]*#' /etc/fstab | grep -qiE "(UUID=|by-uuid/)$uuid([[:space:]]|$)"; then exit 0; fi
+# 24 Nov 2026: ... and drives fstab names by label (a kit's data drive, LABEL=kitdata, can be a USB disk).
+label="$(/sbin/blkid -s LABEL -o value "$dev" 2>/dev/null)"
+case "$label" in ""|*[!A-Za-z0-9_-]*) ;; *)
+    if grep -v '^[[:space:]]*#' /etc/fstab | grep -qE "^LABEL=$label[[:space:]]"; then exit 0; fi ;; esac
+base="uid=1000,gid=1000,umask=022,noatime,nosuid,nodev,noexec"
+case "$fs" in
+  exfat) type=exfat; opts="$base" ;;
+  vfat)  type=vfat;  opts="$base,flush" ;;
+  ntfs|ntfs3) type=ntfs3; opts="$base" ;;
+  ext4|ext3|ext2)
+    # 24 Nov 2026 (USB security finding F, decided by the owner): the Linux formats are not opened by themselves.
+    # Opening a stick makes the kernel read a file system someone else built, and ext4's reader is the most
+    # complicated of these.  Only a drive already listed by an admin (a backup drive, its UUID in
+    # /etc/kj6ttn/usb-ext4-ok, a root-owned file nobody else can write) is opened; drives in /etc/fstab are
+    # left to fstab as before.  Anything else: not opened, and the Manager says to format it as exFAT.
+    ok=/etc/kj6ttn/usb-ext4-ok
+    if [ -f "$ok" ] && [ ! -L "$ok" ] && [ "$(stat -c %u "$ok")" = 0 ] && \
+       [ -z "$(find "$ok" -maxdepth 0 -perm /022 2>/dev/null)" ] && grep -qx "$uuid" "$ok"; then
+        type="$fs"; opts="noatime,nosuid,nodev,noexec"
+    else
+        logger -t kj6ttn-usb "not opening $dev: Linux $fs format (not on the list of backup drives); format it as exFAT"
+        [ -x /usr/local/lib/kj6ttn/kj6ttn-usb-port ] && \
+            /usr/local/lib/kj6ttn/kj6ttn-usb-port --refused "$dev" "$uuid" "$fs" >/dev/null 2>&1 || true
+        exit 0
+    fi ;;
+  *) logger -t kj6ttn-usb "not opening $dev: file system '$fs' not handled"
+     [ -x /usr/local/lib/kj6ttn/kj6ttn-usb-port ] && \
+         /usr/local/lib/kj6ttn/kj6ttn-usb-port --refused "$dev" "$uuid" "$fs" >/dev/null 2>&1 || true
+     exit 0 ;;
+esac
+# 2026-10-27 (review): never open a stick over a link (the sticks folder is shared with containers).
+top=/media/kj6ttn-usb; where="$top/$uuid"
+if [ -L "$top" ] || [ -L "$where" ] || { [ -e "$where" ] && [ ! -d "$where" ]; }; then
+    logger -t kj6ttn-usb "not opening $dev: $where is not a plain folder"; exit 0
+fi
+if [ -d "$where" ] && [ "$(stat -c %u "$where")" != 0 ]; then
+    logger -t kj6ttn-usb "not opening $dev: $where is not root's folder"; exit 0
+fi
+logger -t kj6ttn-usb "opening $dev ($fs, $uuid) at /media/kj6ttn-usb/$uuid"
+# 2026-10-27 (usbsticks): note which port it is in, for the Manager's picture. Never stops the stick opening.
+[ -x /usr/local/lib/kj6ttn/kj6ttn-usb-port ] && /usr/local/lib/kj6ttn/kj6ttn-usb-port "$dev" "$uuid" >/dev/null 2>&1 || true
+exec /usr/bin/systemd-mount --no-block --collect -t "$type" -o "$opts" "$dev" "/media/kj6ttn-usb/$uuid"

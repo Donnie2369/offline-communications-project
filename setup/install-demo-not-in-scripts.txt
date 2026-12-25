@@ -1,0 +1,38 @@
+# Lines the Install Screen Demo shows that the installer's own scripts don't print (checked by setup/check-install-demo.py).
+# Ubuntu itself prints these (start-up, the installer, sign-in, sudo, apt), or they are the demo's stand-ins.
+# One line per entry, as the check prints it after FAIL. Add a line here only when it truly is not ours.
+[ 0.000000] Linux version ‹version›-generic
+[ OK ] Started Journal Service.
+[ OK ] Reached target Basic System.
+[ OK ] Started Subiquity, the installer for Ubuntu Server.
+Please remove the installation medium, then press ENTER:
+[sudo] password for
+Sorry, try again.
+[ 131.7745] cloud-init[1567]: Generating public/private ed25519 key pair.
+[ 131.7753] cloud-init[1567]: Your public key has been saved in /etc/ssh/...
+[ 131.7756] cloud-init[1567]: The key fingerprint is: SHA256:(example)
+Welcome to Ubuntu ‹version› LTS (GNU/Linux ‹version›-generic x86_64)
+Usage of /: ‹n›% of ‹size›
+IPv4 address for ‹LAN 1›: ‹address›
+‹number› updates can be applied immediately.
+Ubuntu ‹version› LTS
+Reading package lists... Done
+Reading package lists...
+The following NEW packages will be installed:
+Calculating upgrade... Done
+Need to get ‹size› of archives.
+Login incorrect
+38 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+E: Unable to locate package avahi-daemon
+Setting up avahi-daemon (0.8-16ubuntu3) ...
+containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin
+# setup/kit_network.py show (its table)
+devices VLAN untagged 192.168.223.1/24 192.168.223.50 - 192.168.223.250
+ops VLAN 10 192.168.210.1/24 192.168.210.50 - 192.168.210.250
+info VLAN 20 192.168.212.1/22 192.168.212.20 - 192.168.215.250
+calling VLAN 30 192.168.216.1/22 192.168.216.20 - 192.168.219.250
+# the connection card's address and fingerprint lines (made by awk)
+enp1s0 UP 192.168.209.28/24
+ED25519 SHA256:q7Lw0d9mJ2pXbE4tYk8sVf1nCq3uRhZaG6oT5iWx0eM
+# demo-only
+... 14 more images ...

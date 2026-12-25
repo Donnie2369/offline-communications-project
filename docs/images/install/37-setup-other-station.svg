@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='330' viewBox='0 0 760 330' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13'>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='24' y='26' font-size='14' font-weight='600' fill='#1f2328'>Path 2 by cable: setup gets Docker and the helpers from the other station</text>
+<rect x='24' y='40' width='712' height='230' rx='6' fill='#0c0c0c' stroke='#333'/><rect x='24' y='40' width='712' height='24' rx='6' fill='#2b2b2b'/><text x='36' y='56' font-size='12' fill='#ffffff'><tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹username›</tspan>@<tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹server›</tspan>: ~/docker/auxcomm</text>
+<text x='38' y='88' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#ffffff' xml:space='preserve'>== docker: install Docker</text>
+<text x='38' y='114' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>   No internet to Docker's site: Docker and this computer's helpers can come</text>
+<text x='38' y='140' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>   from another station.</text>
+<text x='38' y='166' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>   Type that station's address (like 192.168.1.10), or a full http:// package address.</text>
+<text x='38' y='192' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#8ae234' xml:space='preserve'>Other station's address [<tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹the address you copied from›</tspan>]: </text>
+<text x='38' y='218' font-size='11' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#cccccc' xml:space='preserve'>   Installed from station <tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹address›</tspan>: docker-ce ... hostapd iptables chrony</text>
+<rect x='32' y='180' width='520' height='22' rx='4' fill='none' stroke='#d1242f' stroke-width='2.5'/>
+<text x='24' y='300' font-size='12.5' fill='#1f2328'>Enter keeps the address you copied the server from. Docker and the helpers come from that station.</text>
+<text x='736' y='322' text-anchor='end' font-size='10.5' fill='#59636e'>Recreated screen, not a photo</text>
+</svg>

@@ -1,0 +1,79 @@
+<!doctype html>
+{# Station Record (17 Nov 2026): one page, the same layout for every station; secrets are written by hand only. #}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Station Record{% if f.name and not blank %}: {{ f.name }}{% endif %}</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#fff;color:#111;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+  .sheet{max-width:800px;margin:0 auto;padding:18px 22px}
+  h1{font-size:22px;margin:0 0 4px} .conf{font-weight:700;border:2px solid #111;padding:6px 10px;margin:8px 0 12px}
+  h2{font-size:15px;margin:14px 0 4px;border-bottom:2px solid #111;padding-bottom:2px}
+  .row{display:flex;gap:10px;align-items:flex-end;margin:7px 0} .lab{min-width:190px;font-weight:600}
+  .line{flex:1;border-bottom:1px solid #333;min-height:22px;padding:0 4px;font-family:ui-monospace,Consolas,monospace}
+  .small{font-size:12px;color:#333;margin:0 0 4px 200px} .box{display:inline-block;width:14px;height:14px;border:1.5px solid #111;vertical-align:-2px;margin-right:4px}
+  .shaded{background:repeating-linear-gradient(135deg,#eee 0 6px,#f8f8f8 6px 12px);padding:4px 8px;border-radius:4px}
+  .note{font-size:12px;font-weight:600;margin:2px 0 4px}
+  .lost{border:1.5px solid #111;padding:6px 10px;margin-top:12px;font-size:13px}
+  .tools{margin:10px 0} .tools button{font:600 15px system-ui;padding:8px 14px;margin-right:8px}
+  @media print{.tools{display:none} .sheet{padding:0} body{font-size:12.5px} .row{margin:5px 0}}
+  @media (max-width:600px){.lab{min-width:120px} .small{margin-left:0}}
+</style></head><body><div class="sheet">
+<div class="tools"><button type="button" onclick="window.print()" title="Print, or choose Save as PDF in the print box">Print or save as PDF</button>
+  <span style="font-size:13px">No printer: take a photo of this page with a phone.</span></div>
+
+<h1>Station Record</h1>
+<div class="conf">Confidential. Keep this sheet somewhere safe, away from the station. One folder per station.</div>
+
+{% macro field(label, value='', small='') -%}
+<div class="row"><span class="lab">{{ label }}</span><span class="line">{{ value }}</span></div>
+{% if small %}<p class="small">{{ small }}</p>{% endif %}
+{%- endmacro %}
+{% macro not_here(on) -%}{% if not on and not blank %}<p class="note">Not set up on this station when printed ({{ f.printed }}). The lines are kept for later.</p>{% endif %}{%- endmacro %}
+
+<h2>The station</h2>
+{{ field('Station name', '' if blank else f.name) }}
+{{ field('Station serial', '' if blank else f.serial) }}
+{{ field('Type', '' if blank else f.type, 'home station / go box / Raspberry Pi / boot stick') }}
+{{ field('Date set up', '' if blank else f.set_up) }}
+{{ field('Software version', '' if blank else f.version) }}
+{{ field('Manager address', '' if blank else f.address) }}
+{{ field('Site or home location', '', "Leave blank if this kit is portable and goes wherever it's needed.") }}
+
+<div class="{{ '' if (blank or f.has_computer_login) else 'shaded' }}">
+<h2>Computer login (for PuTTY, WinSCP and sudo reset-admin)</h2>
+{{ not_here(f.has_computer_login) }}
+{{ field('User name') }}{{ field('Password') }}
+</div>
+
+<h2>Manager</h2>
+{{ field('Main admin: user name') }}{{ field('Main admin: password') }}
+{{ field('Recovery code', '', 'Users tab: Make a recovery code. Write the new one here each time a code is used.') }}
+{{ field('Second admin (recommended): user name') }}{{ field('Second admin: password') }}
+{{ field('Other users (name, user name, role)', '', 'No passwords here: each person keeps their own.') }}
+{{ field('') }}{{ field('') }}
+
+<div class="{{ '' if (blank or f.has_wifi) else 'shaded' }}">
+<h2>Wi-Fi</h2>
+{{ not_here(f.has_wifi) }}
+{% for title, ours, example in [
+   ('1. Public: messages and information', 'Ours is open (no password).', 'KJ6TTN Info (no internet)'),
+   ('2. Public: Wi-Fi calling + messages and information', 'Ours is open (no password).', 'KJ6TTN Calls + Info'),
+   ('3. Ops: trusted volunteers and operators', 'Ours has a password.', 'KJ6TTN Ops')] %}
+<p style="margin:8px 0 2px;font-weight:600">{{ title }}</p>
+<div class="row"><span class="lab">Wi-Fi name</span><span class="line"></span><span><span class="box"></span>Open (no password)</span></div>
+{{ field('Password', '', ours ~ ' Example name: ' ~ example ~ '.') }}
+{% endfor %}
+</div>
+
+<div class="{{ '' if (blank or f.has_netadmin) else 'shaded' }}">
+<h2>Network admin (if the station has its own router or access point controller)</h2>
+{{ not_here(f.has_netadmin) }}
+{{ field('What it is') }}{{ field('User name') }}{{ field('Password') }}
+</div>
+
+<div class="lost"><strong>If a password is lost</strong> (user guide: "Lost password"):<br>
+1. Another admin sets a new one on the Users tab.<br>
+2. At the server: <code>sudo reset-admin</code> (uses the computer login above).<br>
+3. Sign-in page: Forgot password?, with the recovery code above.</div>
+
+{{ field('Filled in by') }}{{ field('Date') }}
+</div></body></html>

@@ -1,0 +1,273 @@
+{# Waiting to Send (2026-10-13, 14 and 17).  Everything that has not
+   left the server, in two groups, in this order:
+
+     Messages from Served Agency link            forms saved on the server to
+                                                 download by hand, and their
+                                                 copies in the Winlink outbox
+     Messages from Public Health and Welfare Link  held messages, queue groups,
+                                                 single messages and batch files
+                                                 in the Winlink outbox
+
+   No collapse arrows: up to 10 messages show in each list, more scroll inside
+   it with "find by number or name" above.  Built by outbox_view.outgoing(). #}
+{% set o = outgoing %}
+{% set public_single = o.ready|selectattr('kind', 'equalto', 'Public message')|list %}
+{% set public_batches = o.ready|rejectattr('kind', 'equalto', 'Served agency or other')|rejectattr('kind', 'equalto', 'Public message')|list %}
+<style>
+  .out-group-title { font-size: 1.05rem; }
+  .out-scroll { overflow-x: auto; }
+  .out-scroll-capped { max-height: 23.5rem; overflow-y: auto; }
+  .out-scroll-capped thead th { position: sticky; top: 0; background: #fbfbfc; z-index: 1; }
+  .out-block { border: 1px solid #dee2e6; border-radius: .375rem; margin-bottom: .75rem; overflow: hidden; }
+  .out-block-head { background: #f1f3f5; padding: .4rem .6rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .out-block-head.out-red { background: #f8d7da; }
+  .out-block-head.out-yellow { background: #fff3cd; }
+  .out-divider { border-top: 3px solid #adb5bd; margin: 1.75rem 0 1.25rem; }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+  <span class="small text-muted"><span class="ktz">Times UTC.</span> Yellow after 15 minutes, red after 30. Click a column heading to sort.
+    <i class="bi bi-exclamation-triangle-fill text-danger"></i> needs a fix.</span>
+  <a class="small" href="{{ url_for('rri_batch.console') }}"><i class="bi bi-inboxes"></i> Advanced: Batch console</a>
+</div>
+
+{% include '_numbers_box.html' %}
+
+{# Pat down: a badge in each card's own header, not a box (2026-10-29, note 30). #}
+
+{# ================================================ 1. served agency link #}
+<div class="card mb-2 border-secondary">
+  <div class="card-header bg-secondary-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <strong class="out-group-title"><i class="bi bi-building"></i> Messages from Served Agency link ({{ o.counts.by_hand }})</strong>
+    {% if not waiting.pat_answering and pat_route %}<span class="badge bg-danger pat-down" title="Pat is not answering, so what is in the Winlink outbox cannot be listed or added to right now. See the Winlink (Pat) card on General.">Pat not running</span>{% endif %}
+    {# 30 Oct 2026 : USB-stick-only Pi kit: no Winlink outbox there, the stick takes them. #}
+    {% if usb_only or not pat_route %}<span class="small text-muted">forms filled in on the Forms page; each goes on the next Message Transfer USB stick. Downloading one by hand moves it to Sent Messages.</span>
+    {% else %}<span class="small text-muted">forms filled in on the Forms page; each is also in the Winlink outbox and goes at the next Winlink connection. Downloading one by hand moves it to Sent Messages.</span>{% endif %}
+  </div>
+  <div class="card-body p-2">
+    {% if o.by_hand %}
+    {# The same columns as the public list, always (2026-10-29, note 26): one shared layout, _msg_table.html. #}
+    <div class="border rounded">
+    {% with rows = agency_rows(o.by_hand), rid = 'outAgency', can_edit = true, kind = 'agency', where_text = '' %}{% include '_msg_table.html' %}{% endwith %}
+    </div>
+    <div class="text-end mt-2">
+      <form method="POST" action="{{ url_for('download_all') }}" class="d-inline m-0">{{ csrf_field() if csrf_field is defined else '' }}<button type="submit" title="Download every waiting form as one zip file (they are taken out of the Winlink outbox)" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Download all</button></form>
+      <a title="Pick which forms to download" class="btn btn-outline-secondary btn-sm ms-1" href="{{ url_for('list_files') }}">Choose several</a>
+    </div>
+    {% else %}
+    <p class="text-muted small m-1">No served-agency forms waiting to download.</p>
+    {% endif %}
+
+    {# The list of Pat's copies (one per form) was taken off, the owner 2026-10-18 21:40: the Winlink outbox
+       column says it for each form.  Only copies that match no waiting form are listed, as a warning
+       (what to do with them: plan to come). #}
+    {% set agency_extra = agency_orphans(o.ready|selectattr('kind', 'equalto', 'Served agency or other')|list) %}
+    {% if agency_extra %}
+    <div class="alert alert-warning small mt-3 mb-0 py-2">
+      <div class="fw-semibold"><i class="bi bi-exclamation-triangle"></i> In the Winlink outbox but not from a waiting form ({{ agency_extra|length }})</div>
+      <div class="mb-1">These go at the next Winlink connection, but there is no form here to View, Edit or Delete.
+        Open Pat's outbox to check them.</div>
+      <ul class="mb-0">{% for r in agency_extra %}<li>{{ r.subject or r.text }} <span class="text-muted">({{ r.when|ktime }})</span></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="out-divider"></div>
+
+{# ================================================ 2. public link #}
+<div class="card mb-4 border-primary" id="publicOutCard">
+  <div class="card-header bg-primary-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <strong class="out-group-title"><i class="bi bi-people"></i> Messages from Public Health and Welfare Link ({{ o.counts.queued + public_single|length + handoff_waiting()|length }}{% if public_batches %} + {{ public_batches|length }} batch file{{ '' if public_batches|length == 1 else 's' }}{% endif %})</strong>
+    {# The current setting, as an indicator only: it is changed on Public Messages (2026-10-29, note 24). #}
+    {% if not waiting.pat_answering and pat_route %}<span class="badge bg-danger pat-down" title="Pat is not answering, so what is in the Winlink outbox cannot be listed or added to right now. See the Winlink (Pat) card on General.">Pat not running</span>{% endif %}
+    <span class="small" id="newPrecedence">{% if current_precedence is defined and current_precedence %}New messages are filed as
+      {% set lbl = precedence_labels.get(current_precedence, current_precedence) if precedence_labels is defined else current_precedence %}
+      <span class="badge {% if test_precedences is defined and current_precedence in test_precedences %}bg-warning text-dark{% else %}bg-danger{% endif %}"
+            title="{{ 'A test: every new public message is marked ' ~ current_precedence ~ ', not real traffic.' if test_precedences is defined and current_precedence in test_precedences else 'Real traffic: new public messages go into the NTS as ' ~ lbl ~ '.' }} Set on the Public Messages tab.">{{ lbl }}</span>{% endif %}{% if o.counts.attention %} &middot; <span class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i> {{ o.counts.attention }} need a fix</span>{% endif %}</span>
+  </div>
+  <div class="card-body p-2">
+    {% if not (o.held or o.queued or public_single or public_batches or handoff_waiting()) %}
+    <p class="text-muted small m-1">No public messages waiting.</p>
+    {% endif %}
+
+    {# --- held: the address needs checking #}
+    {% if o.held %}
+    <div class="out-block border-danger">
+      <div class="out-block-head out-red"><strong><i class="bi bi-exclamation-triangle-fill text-danger"></i> Held: the address needs checking ({{ o.held|length }})</strong></div>
+      <div class="out-scroll{% if o.held|length > 10 %} out-scroll-capped{% endif %}">
+      <table class="table table-sm align-middle mb-0 out-inner">
+        <thead><tr><th class="out-sort" data-type="num" style="width:5rem">No.</th><th class="out-sort" data-type="text">Prec.</th><th class="out-sort" data-type="text">From &rarr; For</th><th>Waiting</th><th class="text-end">Action</th></tr></thead>
+        <tbody>
+        {% for m in o.held %}
+        <tr>
+          <td>{{ m.seq }}</td>
+          <td class="text-nowrap">{{ m.precedence }}</td>
+          <td>{{ m['from'] }} &rarr; {{ m.to }} {% if m.place %}<span class="text-muted small">({{ m.place }})</span>{% endif %}
+            <div class="small text-danger">{{ m.problem }}</div>
+            <form method="POST" action="{{ url_for('rri_batch.console_route', record_id=m.id) }}" class="d-flex gap-1 mt-1 align-items-center">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="hidden" name="back" value="waiting">
+              <input type="text" name="state" class="form-control form-control-sm" style="width:4rem" placeholder="ST" maxlength="2"
+                     oninput="this.value = this.value.toUpperCase()" aria-label="State">
+              <input type="text" name="zip" class="form-control form-control-sm" style="width:6rem" placeholder="ZIP" aria-label="ZIP code">
+              <button title="Route this message to the state and ZIP typed here" class="btn btn-sm btn-primary" type="submit">Route</button>
+            </form>
+          </td>
+          <td><span class="badge {% if m.wait.level == 'red' %}bg-danger{% elif m.wait.level == 'yellow' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">{{ m.wait.waited or 'just now' }}</span></td>
+          <td class="text-end text-nowrap">
+            {% if m.file %}<a title="Open this message in its form" class="btn btn-link btn-sm p-0 me-2" href="{{ url_for('form_view.view_public', filename=m.file, back=url_for('manager', tab='waiting')) }}" target="_blank" rel="noopener">View</a><a class="btn btn-link btn-sm p-0 me-2" href="{{ url_for('edit_view.edit_public', filename=m.file) }}" title="Change it in the real radiogram form">Edit</a><a class="btn btn-link btn-sm p-0 me-2" href="{{ url_for('form_view.winlink_public', filename=m.file) }}" title="The file to LOAD in Winlink Express (RRI Welfare Radiogram form, LOAD). A copy: the message stays here, and the copy is written down with your login.">Winlink file</a>{% endif %}
+            {% if m.file %}
+            <form method="POST" action="{{ url_for('agency_queue.delete_public', filename=m.file) }}" class="d-inline out-delete"
+                  data-what="message {{ m.seq }} for {{ m.to }}">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="hidden" name="reason" value="">
+              <button class="btn btn-sm btn-outline-danger" type="submit" title="Delete: it will not be sent"><i class="bi bi-trash"></i></button>
+            </form>
+            {% else %}
+            <form method="POST" action="{{ url_for('rri_batch.console_drop', record_id=m.id) }}" class="d-inline"
+                  onsubmit="return confirm('Drop message {{ m.seq }}? It will not be sent.')">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="hidden" name="back" value="waiting">
+              <button title="Drop this message: it will not be sent" class="btn btn-sm btn-link text-danger p-0" type="submit">Drop</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+    {% endif %}
+
+    {# --- queued for a batch file, one block per precedence group #}
+    {% for g in o.queued %}
+    {% set gid = 'outq-' ~ loop.index %}
+    <div class="out-block">
+      <div class="out-block-head {% if g.wait.level == 'red' %}table-danger out-red{% elif g.wait.level == 'yellow' %}table-warning out-yellow{% endif %}">
+        <strong><i class="bi bi-hourglass-split"></i> Queued for batch: {{ g.precedence }}</strong>
+        <span class="text-nowrap">{{ g.count }} of {{ g.of }}</span>
+        <span class="small text-muted">{{ g.regions|join(', ') }}</span>
+        <span class="badge {% if g.wait.level == 'red' %}bg-danger{% elif g.wait.level == 'yellow' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">{{ g.wait.waited or 'just now' }}</span>
+        <form method="POST" action="{{ url_for('rri_batch.console_build') }}" class="ms-auto">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="group" value="{{ g.group }}">
+          <input type="hidden" name="back" value="waiting">
+          <button title="Build the batch file for this group now, without waiting for it to fill" class="btn btn-sm btn-outline-primary" type="submit">Build now</button>
+        </form>
+      </div>
+      {% with rows = g.messages, rid = gid, can_edit = true, kind = 'public', where_text = 'Queued for a batch file' %}{% include '_msg_table.html' %}{% endwith %}
+    </div>
+    {% endfor %}
+
+    {# --- kept for the USB hand-off (2026-10-17) #}
+    {% set usb_rows = handoff_waiting() %}
+    {% if usb_rows %}
+    <div class="out-block">
+      <div class="out-block-head">
+        <strong><i class="bi bi-usb-drive"></i> Waiting for a USB stick ({{ usb_rows|length }})</strong>
+        <span class="small text-muted">USB hand-off is on: these go to the stick, not to Pat.
+          <a href="{{ url_for('manager', tab='general') }}#handoff">Hand-off card</a></span>
+      </div>
+      {% with rows = usb_rows, rid = 'outusb', can_edit = true, kind = 'public', where_text = 'Not by Winlink: waiting for a USB stick' %}{% include '_msg_table.html' %}{% endwith %}
+    </div>
+    {% endif %}
+
+    {# --- single messages in the Winlink outbox #}
+    {% if public_single %}
+    <div class="out-block">
+      <div class="out-block-head">
+        <strong><i class="bi bi-envelope-paper"></i> In the Winlink outbox, one at a time ({{ public_single|length }})</strong>
+        <span class="small text-muted">handed over at the next pickup by the station answering as <code>{{ pat_to }}</code></span>
+      </div>
+      {% with rows = public_single, rid = 'outsingle', can_edit = true, kind = 'public', where_text = 'In the Winlink outbox' %}{% include '_msg_table.html' %}{% endwith %}
+    </div>
+    {% endif %}
+
+    {# --- batch files, in the Winlink outbox or the batch folder #}
+    {% for r in public_batches %}
+    {% set bid = 'outb-' ~ loop.index %}
+    <div class="out-block">
+      <div class="out-block-head {% if r.wait.level == 'red' %}table-danger out-red{% elif r.wait.level == 'yellow' %}table-warning out-yellow{% endif %}">
+        <strong><i class="bi bi-file-earmark-text"></i> {{ ('Batch file for the next USB stick' if (pat_route is defined and not pat_route) else 'Batch file in the batch folder') if r.kind == 'Batch file (folder)' else 'Batch file in the Winlink outbox' }}: {{ r.precedence }}</strong>
+        <span class="text-nowrap">{{ r.messages|length }} messages</span>
+        <code class="small text-break">{{ r.files[0] if r.files else (r.filename or r.subject) }}</code>
+        {% if r.wait.waited %}<span class="badge {% if r.wait.level == 'red' %}bg-danger{% elif r.wait.level == 'yellow' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">{{ r.wait.waited }}</span>{% endif %}
+        {% if r.kind == 'Batch file (folder)' %}<a title="Open the Batch console to download batch files" class="btn btn-sm btn-outline-primary ms-auto" href="{{ url_for('rri_batch.console') }}"><i class="bi bi-download"></i> Batch console</a>{% endif %}
+      </div>
+      {% if r.messages %}{% with rows = r.messages, rid = bid, can_edit = true, kind = 'public', where_text = (('In a batch file: goes on the next USB stick' if (pat_route is defined and not pat_route) else 'In a batch file in the batch folder') if r.kind == 'Batch file (folder)' else 'In a batch file in the Winlink outbox') %}{% include '_msg_table.html' %}{% endwith %}{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if waiting.stranded.count %}
+  <p class="small text-warning m-3"><i class="bi bi-exclamation-triangle"></i>
+    {{ waiting.stranded.count }} older message(s) sit in Pat's mailbox under
+    {{ waiting.stranded.folders|join(', ') }}, a call sign Pat no longer uses, so they will
+    not be handed over.</p>
+  {% endif %}
+  {# The batch folder path is no longer shown (2026-10-29): it is in the User Guide, Waiting to Send. #}
+</div>
+
+{% with edits_back = 'waiting' %}{% include '_edits.html' %}{% endwith %}
+
+<script>
+/* Delete (2026-10-18 20:54): asks first, and asks why; Sent Messages records who and why. */
+(function () {
+  document.querySelectorAll('form.out-delete').forEach(function (f) {
+    f.addEventListener('submit', function (ev) {
+      var what = f.getAttribute('data-what') || 'this message';
+      if (!confirm('Delete ' + what + '?\n\nIt will NOT be sent. Sent Messages will record that you deleted it.')) {
+        ev.preventDefault(); return;
+      }
+      var why = prompt('Why is it being deleted? (optional, goes in the log)', '');
+      if (why === null) { ev.preventDefault(); return; }
+      f.querySelector('input[name="reason"]').value = why;
+    });
+  });
+})();
+/* Click a column heading to sort (2026-10-18 20:51); again to reverse. */
+(function () {
+  function key(td, type) {
+    var v = td ? (td.getAttribute('data-sort') !== null ? td.getAttribute('data-sort') : td.textContent) : '';
+    v = v.trim();
+    if (type === 'num') { var n = parseFloat(v.replace(/[^0-9.\-]/g, '')); return isNaN(n) ? -Infinity : n; }
+    return v.toLowerCase();
+  }
+  document.querySelectorAll('th.out-sort').forEach(function (th) {
+    th.style.cursor = 'pointer';
+    th.setAttribute('title', 'Sort');
+    th.insertAdjacentHTML('beforeend', ' <i class="bi bi-arrow-down-up small text-muted"></i>');
+    th.addEventListener('click', function () {
+      var table = th.closest('table'), body = table.tBodies[0];
+      if (!body) { return; }
+      var col = Array.prototype.indexOf.call(th.parentNode.children, th), type = th.getAttribute('data-type');
+      var asc = th.getAttribute('aria-sort') !== 'ascending';
+      th.parentNode.querySelectorAll('th').forEach(function (o) { o.removeAttribute('aria-sort'); });
+      th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+      var rows = Array.prototype.slice.call(body.rows);
+      rows.sort(function (a, b) {
+        var x = key(a.cells[col], type), y = key(b.cells[col], type);
+        return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1);
+      });
+      rows.forEach(function (r) { body.appendChild(r); });
+    });
+  });
+})();
+/* "Find by number or name" above a list of more than 10 messages. */
+(function () {
+  document.querySelectorAll('input.out-find').forEach(function (box) {
+    var body = document.getElementById(box.getAttribute('data-target'));
+    var count = document.querySelector('.out-count[data-for="' + box.getAttribute('data-target') + '"]');
+    if (!body) { return; }
+    box.addEventListener('input', function () {
+      var q = box.value.trim().toLowerCase(), shown = 0;
+      Array.prototype.forEach.call(body.rows, function (tr) {
+        var hit = !q || tr.textContent.toLowerCase().indexOf(q) !== -1;
+        tr.style.display = hit ? '' : 'none';
+        if (hit) { shown++; }
+      });
+      if (count) {
+        var total = count.getAttribute('data-total');
+        count.textContent = q ? (shown + ' of ' + total + ' match') : (total + ' ' + (count.getAttribute('data-word') || 'messages') + ', scroll for more');
+      }
+    });
+  });
+})();
+</script>

@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='400' viewBox='0 0 760 400' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13'>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#d1242f'/></marker></defs>
+<text x='24' y='28' font-size='15' font-weight='600' fill='#1f2328'>Step 1: download the image and the USB tool from the server</text>
+<text x='24' y='48' font-size='11.5' fill='#59636e'>Manager, Offline Resources tab, card "Download Ready Operating Systems" (recreated)</text>
+<rect x='24' y='64' width='712' height='262' rx='8' fill='none' stroke='#8c959f' stroke-width='1.25'/>
+<rect x='24' y='64' width='712' height='40' rx='8' fill='#f0f3f6'/>
+<text x='40' y='89' font-weight='600' fill='#1f2328'>Download Ready Operating Systems</text>
+<rect x='584' y='73' width='136' height='24' rx='6' fill='none' stroke='#0969da'/><text x='652' y='89' text-anchor='middle' font-size='11.5' fill='#1f2328'>Open the kit</text>
+<text x='40' y='132' font-weight='600' fill='#1f2328'>Operating systems (12)</text>
+<line x1='40' x2='720' y1='148' y2='148' stroke='#d0d7de'/>
+<text x='40' y='174' fill='#1f2328'>Ubuntu Desktop (LTS)</text><text x='300' y='174' font-size='11.5' fill='#59636e'><tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan></text><text x='372' y='174' font-size='11.5' fill='#59636e'><tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹size›</tspan></text>
+<rect x='436' y='160' width='76' height='20' rx='4' fill='#1a7f37' fill-opacity='0.18'/><text x='474' y='174' text-anchor='middle' font-size='11.5' fill='#1f2328'>In the kit</text>
+<rect x='560' y='160' width='96' height='22' rx='5' fill='none' stroke='#1a7f37'/><text x='608' y='175' text-anchor='middle' font-size='11.5' fill='#1f2328'>Download</text>
+<line x1='40' x2='720' y1='190' y2='190' stroke='#d0d7de'/>
+<rect x='36' y='194' width='688' height='38' rx='6' fill='#0969da' fill-opacity='0.08'/>
+<text x='40' y='218' font-weight='600' fill='#1f2328'>Ubuntu Server (LTS)</text><text x='300' y='218' font-size='11.5' fill='#59636e'><tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan></text><text x='372' y='218' font-size='11.5' fill='#59636e'><tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹size›</tspan></text>
+<rect x='436' y='204' width='76' height='20' rx='4' fill='#1a7f37' fill-opacity='0.18'/><text x='474' y='218' text-anchor='middle' font-size='11.5' fill='#1f2328'>In the kit</text>
+<rect x='560' y='203' width='96' height='22' rx='5' fill='#1a7f37' fill-opacity='0.18' stroke='#1a7f37' stroke-width='2'/><text x='608' y='218' text-anchor='middle' font-size='11.5' font-weight='600' fill='#1f2328'>Download</text>
+<line x1='40' x2='720' y1='240' y2='240' stroke='#d0d7de'/>
+<text x='40' y='266' fill='#1f2328'>Rufus (in Rescue tools)</text><text x='300' y='266' font-size='11.5' fill='#59636e'><tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan></text><text x='372' y='266' font-size='11.5' fill='#59636e'>3 MB</text>
+<rect x='436' y='252' width='76' height='20' rx='4' fill='#1a7f37' fill-opacity='0.18'/><text x='474' y='266' text-anchor='middle' font-size='11.5' fill='#1f2328'>In the kit</text>
+<rect x='544' y='252' width='112' height='22' rx='5' fill='none' stroke='#1a7f37'/><text x='600' y='267' text-anchor='middle' font-size='11.5' fill='#1f2328'>Download (2)</text>
+<text x='548' y='292' font-size='11.5' fill='#59636e'>rufus-<tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan>.exe</text>
+<text x='548' y='310' font-size='11.5' font-weight='600' fill='#1f2328'>rufus-<tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan>p.exe (portable)</text>
+<path d='M700 360 C 712 300, 712 250, 660 222' fill='none' stroke='#d1242f' stroke-width='2.5' marker-end='url(#a)'/>
+<path d='M470 362 C 480 340, 500 320, 540 306' fill='none' stroke='#d1242f' stroke-width='2.5' marker-end='url(#a)'/>
+<text x='24' y='358' font-size='13' font-weight='600' fill='#d1242f'>1. Ubuntu Server (LTS) &#8594; Download</text>
+<text x='24' y='378' font-size='13' font-weight='600' fill='#d1242f'>2. Rescue tools → Rufus → Download (2) → rufus-<tspan fill='#d1242f' font-style='italic' font-weight='700'>‹version›</tspan>p.exe</text>
+<text x='736' y='394' text-anchor='end' font-size='10.5' fill='#59636e'>Recreated screen, not a photo</text>
+</svg>

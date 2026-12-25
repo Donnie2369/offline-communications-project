@@ -1,0 +1,6 @@
+{% extends 'site/base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% if show_title and title %}<h1>{{ title }}</h1>{% endif %}
+<div class="st-body">{{ body }}</div>
+{% endblock %}

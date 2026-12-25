@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""KJ6TTN: which physical port a USB stick is in (2026-10-27, usbsticks-20261027).
+
+Called by kj6ttn-usb-mount (root, from udev) just before a stick is opened:
+
+    kj6ttn-usb-port /dev/sdb1 CE3B-6277
+
+It writes /media/kj6ttn-usb/.ports/<UUID>.json for the USB helper and the Manager.  With --refused
+(24 Nov 2026) it writes .ports/refused-<UUID>.json instead, for a stick not opened because of its format:
+
+    {"uuid", "key", "bus_version", "devpath", "controller", "speed", "hub": {...} or null, "at"}
+
+"key" is the same every time a stick goes into the same port of the same computer (the USB
+controller, whether the bus is USB 2 or USB 3, and the chain of port numbers), so the Manager
+can remember which port on its drawing that is.  "hub" says when the stick is in a USB hub
+(the hub's name, how many ports, and the key of the port the hub itself is in).
+
+It also writes .ports/machine.json: this computer's model (a Raspberry Pi says which one), its
+name, and whether it has a light the server may use (the Pi's green ACT light).
+
+Only reads /sys and /proc; writes only those two files.  The folder is shared with the USB
+helper's container, so nothing is ever written through a link (O_NOFOLLOW, a folder opened
+once and used by its handle).
+"""
+import json
+import os
+import re
+import socket
+import sys
+import time
+
+TOP = os.environ.get('KJ6TTN_USB_TOP', '/media/kj6ttn-usb')
+SYS = os.environ.get('KJ6TTN_SYS', '/sys')
+PROC = os.environ.get('KJ6TTN_PROC', '/proc')
+NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
+
+
+def _read(path, most=200):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            return f.read(most).replace('\x00', '').strip()
+    except OSError:
+        return ''
+
+
+def usb_device(dev_name):
+    """The sysfs folder of the USB device (not the interface) holding this block device."""
+    p = os.path.realpath(os.path.join(SYS, 'class', 'block', dev_name))
+    while p and p != '/' and p.startswith(os.path.realpath(SYS)):
+        if os.path.isfile(os.path.join(p, 'busnum')) and os.path.isfile(os.path.join(p, 'devpath')):
+            return p
+        p = os.path.dirname(p)
+    return None
+
+
+def port_key(dev_dir):
+    """controller | usb2 or usb3 bus | port chain, e.g. 'pci-0000:01:00.0|usb3|2'."""
+    devpath = _read(os.path.join(dev_dir, 'devpath'))
+    busnum = _read(os.path.join(dev_dir, 'busnum'))
+    root = os.path.join(SYS, 'bus', 'usb', 'devices', 'usb%s' % busnum)
+    version = _read(os.path.join(root, 'version'))
+    bus = 'usb3' if version.lstrip().startswith('3') else 'usb2'
+    controller = os.path.basename(os.path.dirname(os.path.realpath(root))) or 'usb'
+    return '%s|%s|%s' % (controller, bus, devpath), devpath, bus, controller
+
+
+def hub_info(dev_dir):
+    parent = os.path.dirname(dev_dir)
+    if not os.path.isfile(os.path.join(parent, 'devpath')):
+        return None
+    if _read(os.path.join(parent, 'devpath')) in ('', '0'):
+        return None                      # the computer's own root hub: no hub between
+    key, devpath, bus, controller = port_key(parent)
+    return {'key': key, 'devpath': devpath, 'ports': int(_read(os.path.join(parent, 'maxchild')) or 0),
+            'product': _read(os.path.join(parent, 'product'), 60),
+            'maker': _read(os.path.join(parent, 'manufacturer'), 60)}
+
+
+def machine():
+    model = _read(os.path.join(PROC, 'device-tree', 'model'), 120)
+    vendor = _read(os.path.join(SYS, 'class', 'dmi', 'id', 'sys_vendor'), 80)
+    product = _read(os.path.join(SYS, 'class', 'dmi', 'id', 'product_name'), 80)
+    kind = 'pc'
+    m = model.lower()
+    if 'raspberry pi 5' in m:
+        kind = 'pi5'
+    elif 'raspberry pi 4' in m:
+        kind = 'pi4'
+    elif 'raspberry pi 3 model b plus' in m or 'raspberry pi 3 model b+' in m:
+        kind = 'pi3bplus'
+    elif 'raspberry pi' in m:
+        kind = 'pi-other'
+    light = ''
+    for name in ('ACT', 'led0'):
+        if os.path.isfile(os.path.join(SYS, 'class', 'leds', name, 'brightness')):
+            light = name
+            break
+    return {'kind': kind, 'model': model or ' '.join(x for x in (vendor, product) if x),
+            'vendor': vendor, 'product': product, 'name': socket.gethostname()[:40], 'light': light}
+
+
+def put(dir_fd, name, data):
+    tmp = '.%s.tmp' % name
+    try:
+        os.unlink(tmp, dir_fd=dir_fd)
+    except OSError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW, 0o644, dir_fd=dir_fd)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        json.dump(data, f)
+    os.replace(tmp, name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+
+
+def main(argv):
+    if len(argv) == 2 and argv[1] == '--machine':       # the installer: just note this computer
+        return write_files(None, None)
+    if len(argv) == 5 and argv[1] == '--refused':
+        # 24 Nov 2026: a stick the server did not open because of its format, for the Manager's USB card.
+        dev, uuid, fs = argv[2], argv[3], argv[4]
+        if not re.match(r'^/dev/sd[a-z]{1,2}[0-9]*$', dev) or not re.match(r'^[A-Za-z0-9-]{1,64}$', uuid):
+            return 0
+        out = {'uuid': uuid, 'fs': re.sub(r'[^A-Za-z0-9_-]', '', fs)[:16], 'refused': 'format',
+               'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+        d = usb_device(os.path.basename(dev))
+        if d:
+            out['key'] = port_key(d)[0]
+        return write_files('refused-' + uuid, out)
+    if len(argv) < 3:
+        return 0
+    dev, uuid = argv[1], argv[2]
+    if not re.match(r'^/dev/sd[a-z]{1,2}[0-9]*$', dev) or not re.match(r'^[A-Za-z0-9-]{1,64}$', uuid):
+        return 0
+    out = {'uuid': uuid, 'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'key': '', 'hub': None}
+    d = usb_device(os.path.basename(dev))
+    if d:
+        key, devpath, bus, controller = port_key(d)
+        out.update(key=key, devpath=devpath, bus=bus, controller=controller,
+                   speed=_read(os.path.join(d, 'speed'), 10), hub=hub_info(d))
+    return write_files(uuid, out)
+
+
+def write_files(uuid, out):
+    folder = os.path.join(TOP, '.ports')
+    os.makedirs(TOP, exist_ok=True)
+    if os.path.islink(folder):
+        return 0
+    try:
+        os.mkdir(folder, 0o755)
+    except FileExistsError:
+        pass
+    dir_fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | NOFOLLOW)
+    try:
+        if uuid:
+            put(dir_fd, uuid + '.json', out)
+        put(dir_fd, 'machine.json', machine())
+    finally:
+        os.close(dir_fd)
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv))
+    except Exception as e:                # never stop a stick from opening
+        print('kj6ttn-usb-port: %s' % e, file=sys.stderr)
+        sys.exit(0)

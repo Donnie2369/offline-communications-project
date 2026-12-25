@@ -1,0 +1,81 @@
+#!/bin/bash
+# Boot stick LOG ON THE STICK (19 Nov 2026; was the test-build-only log of 14 Nov 2026).
+# In every boot stick, but asleep unless /run/kj6ttn/log-level says full or light.  kj6ttn-prepare sets it from the
+# stick's record: the station that made the stick wrote the level its channel uses (R&D full, Field Test light,
+# Stable off); LOGGING-FULL.txt / LOGGING-LIGHT.txt / LOGGING-OFF.txt on the stick set it by hand.
+#
+# Every minute (and at shut down) the log of this start is written to KJ6TTN-boot-stick/logs/<laptop>-<start>.txt:
+#   - on the boot stick(s) plugged in (the boot stick stays in and keeps its laptop's log);
+#   - only when no boot stick is in: on each approved KJ6TTN message stick instead (never on a stick nobody approved,
+#     never on a backup drive).
+# The file is written under another name and then renamed, so pulling a stick loses at most the last minute.
+# No message contents: the log holds what the programs did (pages asked for, sticks opened, errors), not what people
+# typed.  Nothing is sent anywhere from here: a station the stick is plugged into collects the logs for the hub.
+level="$(cat "${STICKLOG_LEVEL_FILE:-/run/kj6ttn/log-level}" 2>/dev/null)"
+case "$level" in full|light) ;; *) exit 0 ;; esac
+top="${STICKLOG_USB_ROOT:-/media/kj6ttn-usb}"
+cap_mb="${STICKLOG_CAP_MB:-100}"                 # the logs folder on a stick is kept under this size
+max_mb="${STICKLOG_MAX_MB:-20}"                  # one start's log is cut to its newest part above this size
+lap="$( { tr -cd 'A-Za-z0-9_-' < /sys/class/dmi/id/product_serial; } 2>/dev/null | cut -c1-24)"
+[ -n "$lap" ] || lap="$( { tr -cd 'A-Za-z0-9_-' < /sys/class/dmi/id/product_name; } 2>/dev/null | cut -c1-24)"
+[ -n "$lap" ] || lap=laptop
+start="$(date -d "$(uptime -s)" +%Y%m%d-%H%M 2>/dev/null || date +%Y%m%d-%H%M)"
+name="$lap-$start.txt"
+tmp="$(mktemp)"
+{
+  echo "KJ6TTN boot stick LOG ($level) - $(cat /opt/kj6ttn/bootstick/VERSION 2>/dev/null) - program $(cat /app/VERSION 2>/dev/null)"
+  echo "written $(date -Is), started $(uptime -s), laptop $lap ($(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\n' ' '))"
+  echo "level $level"
+  echo; echo "== memory";  free -m
+  echo; echo "== drives";  lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINT 2>/dev/null
+  echo; echo "== sticks";  ls -la "$top" 2>/dev/null
+  echo; echo "== programs"; systemctl --no-pager --plain list-units 'kj6ttn-*' nginx.service 2>/dev/null
+  echo; echo "== failed";  systemctl --no-pager --plain --failed 2>/dev/null
+  if [ "$level" = full ]; then
+    echo; echo "== network"; ip -br a 2>/dev/null
+    echo; echo "== web server errors (last 200 lines)"; tail -n 200 /var/log/nginx/error.log 2>/dev/null
+    echo; echo "== whole log of this start"; journalctl -b --no-pager -o short-iso 2>/dev/null
+  else
+    echo; echo "== our programs (this start)"; journalctl -b --no-pager -o short-iso -p info \
+        -u 'kj6ttn-*' -t kj6ttn-usb -t kj6ttn-bootstick 2>/dev/null | grep -v ' "GET /static/' | tail -n 5000
+    echo; echo "== warnings and errors (this start)"; journalctl -b --no-pager -o short-iso -p warning 2>/dev/null | tail -n 3000
+  fi
+} > "$tmp" 2>&1
+# one start's log is never more than max_mb: keep the top (what the laptop is) and the newest lines
+if [ "$(stat -c %s "$tmp")" -gt $((max_mb * 1000000)) ]; then
+  { head -c 200000 "$tmp"; echo; echo "== (cut: the middle of this log was left out, it was over ${max_mb} MB) =="; tail -c $(((max_mb - 1) * 1000000)) "$tmp"; } > "$tmp.cut" && mv -f "$tmp.cut" "$tmp"
+fi
+
+is_boot() { [ -f "$1casper/filesystem.squashfs" ] || [ -f "$1KJ6TTN-boot-stick/stick-record.json" ]; }
+targets=()
+for m in "$top"/*/; do
+  [ -d "$m" ] && [ -w "$m" ] && is_boot "$m" && targets+=("$m")
+done
+if [ ${#targets[@]} -eq 0 ]; then
+  for m in "$top"/*/; do
+    [ -d "$m" ] && [ -w "$m" ] && [ -f "$m.kj6ttn-handoff" ] && [ ! -e "${m}KJ6TTN-backup" ] && targets+=("$m")
+  done
+fi
+
+keep_under_cap() {   # oldest first; logs the station already collected (collected.txt) go before any others
+  local d="$1" total f
+  total=$(du -sk "$d" 2>/dev/null | cut -f1)
+  [ -n "$total" ] && [ "$total" -gt $((cap_mb * 1000)) ] || return 0
+  for pass in collected any; do
+    for f in $(ls -1tr "$d" 2>/dev/null | grep -E '\.txt$' | grep -v -e '^collected\.txt$' -e "^$name\$"); do
+      if [ "$pass" = collected ] && ! grep -q "^$f " "$d/collected.txt" 2>/dev/null; then continue; fi
+      rm -f "$d/$f"
+      total=$(du -sk "$d" 2>/dev/null | cut -f1)
+      [ "$total" -gt $((cap_mb * 1000)) ] || return 0
+    done
+  done
+}
+
+for m in "${targets[@]}"; do
+  d="${m}KJ6TTN-boot-stick/logs"
+  mkdir -p "$d" 2>/dev/null || continue
+  cp "$tmp" "$d/.$name.part" 2>/dev/null && mv -f "$d/.$name.part" "$d/$name" 2>/dev/null
+  keep_under_cap "$d"
+done
+sync
+rm -f "$tmp"

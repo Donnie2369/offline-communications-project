@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Falling Blocks</title><link rel="stylesheet" href="../games.css">
+<style>
+  /* Falling Blocks (2026-10-25): turn and drop the shapes to fill whole rows. Plain ES5. */
+  .wrap { max-width: 520px; }
+  .play { display: flex; gap: 10px; justify-content: center; align-items: flex-start; }
+  canvas#well { background: #1d2832; border-radius: 8px; touch-action: none; display: block; height: min(62vh, 560px); aspect-ratio: 1 / 2; width: auto; }
+  .sidebar { display: flex; flex-direction: column; gap: 8px; min-width: 92px; }
+  .sidebar .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-weight: 700; }
+  .sidebar .stat small { display: block; color: var(--soft); font-weight: 400; font-size: 13px; }
+  canvas#next { background: #1d2832; border-radius: 8px; width: 92px; height: 92px; }
+  .ctl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px; }
+  .ctl button { height: 58px; font-size: 24px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .ctl button.drop { background: var(--lamp); color: var(--lamp-ink); border-color: var(--lamp); }
+  @supports not (aspect-ratio: 1 / 2) { canvas#well { width: 45vw; max-width: 260px; height: 90vw; max-height: 520px; } }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="/info/entertainment/#games">&#8592; Games</a>
+  <h1>Falling Blocks</h1>
+  <p class="how">Turn and move the falling shapes. Fill a whole row to clear it. Keys: arrows, Up to turn, Space to drop, P to pause.</p>
+  <div class="play">
+    <canvas id="well" width="200" height="400" aria-label="Game area"></canvas>
+    <div class="sidebar">
+      <div class="stat"><small>Score</small><span id="score">0</span></div>
+      <div class="stat"><small>Rows</small><span id="lines">0</span></div>
+      <div class="stat"><small>Level</small><span id="level">1</span></div>
+      <div class="stat"><small>Best</small><span id="best">0</span></div>
+      <div><small style="color:var(--soft);font-size:13px">Next</small><canvas id="next" width="92" height="92"></canvas></div>
+      <button class="ghost" id="pause">Pause</button>
+      <button class="btn" id="new">New game</button>
+    </div>
+  </div>
+  <div class="ctl">
+    <button data-a="left" aria-label="Left">&#9664;</button>
+    <button data-a="rot" aria-label="Turn">&#10227;</button>
+    <button data-a="right" aria-label="Right">&#9654;</button>
+    <button data-a="down" aria-label="Down">&#9660;</button>
+    <button data-a="drop" class="drop" aria-label="Drop">&#10515;</button>
+  </div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+</div>
+<script>
+'use strict';
+var W = 10, H = 20, CELL = 20;
+var SHAPES = {
+  I: [[0,1],[1,1],[2,1],[3,1]], O: [[1,0],[2,0],[1,1],[2,1]], T: [[1,0],[0,1],[1,1],[2,1]],
+  S: [[1,0],[2,0],[0,1],[1,1]], Z: [[0,0],[1,0],[1,1],[2,1]], J: [[0,0],[0,1],[1,1],[2,1]], L: [[2,0],[0,1],[1,1],[2,1]]
+};
+var COLORS = {I: '#4fc3d9', O: '#f2c94c', T: '#b06ad9', S: '#5ccf7a', Z: '#ef6a5a', J: '#4f7df0', L: '#f2994a'};
+var SIZE = {I: 4, O: 4, T: 3, S: 3, Z: 3, J: 3, L: 3};
+var well, ctx, nctx, grid, cur, next, bag = [], score, lines, level, over, paused, dropMs, acc, lastT, raf;
+function $(id) { return document.getElementById(id); }
+function best(v) { try { if (v !== undefined) localStorage.setItem('blocks-best', v); return +localStorage.getItem('blocks-best') || 0; } catch (e) { return 0; } }
+function fromBag() {
+  if (!bag.length) { bag = Object.keys(SHAPES); for (var i = bag.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = bag[i]; bag[i] = bag[j]; bag[j] = t; } }
+  return bag.pop();
+}
+function piece(k) { return {k: k, cells: SHAPES[k].map(function (c) { return c.slice(); }), x: k === 'O' ? 3 : 3, y: k === 'I' ? -1 : 0}; }
+function cellsAt(p, dx, dy, cells) { return (cells || p.cells).map(function (c) { return [c[0] + p.x + (dx || 0), c[1] + p.y + (dy || 0)]; }); }
+function fits(p, dx, dy, cells) {
+  return cellsAt(p, dx, dy, cells).every(function (c) { return c[0] >= 0 && c[0] < W && c[1] < H && (c[1] < 0 || !grid[c[1]][c[0]]); });
+}
+function rotated(p) { var n = SIZE[p.k] - 1; if (p.k === 'O') return p.cells; return p.cells.map(function (c) { return [n - c[1], c[0]]; }); }
+function start() {
+  grid = []; for (var y = 0; y < H; y++) { grid.push([]); for (var x = 0; x < W; x++) grid[y].push(null); }
+  bag = []; score = 0; lines = 0; level = 1; over = false; paused = false; acc = 0; lastT = 0;
+  cur = piece(fromBag()); next = piece(fromBag()); speed();
+  $('msg').textContent = ''; $('pause').textContent = 'Pause'; stats(); draw();
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+}
+function speed() { dropMs = Math.max(70, Math.round(800 * Math.pow(0.82, level - 1))); }
+function stats() { $('score').textContent = score; $('lines').textContent = lines; $('level').textContent = level; $('best').textContent = best(); }
+function lock() {
+  var above = false;
+  cellsAt(cur).forEach(function (c) { if (c[1] < 0) above = true; else grid[c[1]][c[0]] = cur.k; });
+  var cleared = 0;
+  for (var y = H - 1; y >= 0; y--) {
+    if (grid[y].every(function (v) { return v; })) { grid.splice(y, 1); var row = []; for (var x = 0; x < W; x++) row.push(null); grid.unshift(row); cleared++; y++; }
+  }
+  if (cleared) {
+    score += [0, 100, 300, 500, 800][cleared] * level; lines += cleared;
+    var nl = Math.floor(lines / 10) + 1; if (nl !== level) { level = nl; speed(); }
+  }
+  cur = next; next = piece(fromBag());
+  if (above || !fits(cur, 0, 0)) { over = true; if (score > best()) best(score); $('msg').textContent = 'Game over. Score ' + score + '. Tap New game to play again.'; }
+  stats();
+}
+function move(a) {
+  if (over || paused) return;
+  if (a === 'left' && fits(cur, -1, 0)) cur.x--;
+  else if (a === 'right' && fits(cur, 1, 0)) cur.x++;
+  else if (a === 'down') { if (fits(cur, 0, 1)) { cur.y++; score += 1; acc = 0; } else lock(); }
+  else if (a === 'drop') { var n = 0; while (fits(cur, 0, 1)) { cur.y++; n++; } score += 2 * n; lock(); acc = 0; }
+  else if (a === 'rot') {
+    var r = rotated(cur), kicks = [0, -1, 1, -2, 2];
+    for (var i = 0; i < kicks.length; i++) if (fits(cur, kicks[i], 0, r)) { cur.cells = r; cur.x += kicks[i]; break; }
+  }
+  stats(); draw();
+}
+function box(c, x, y, s, color) { c.fillStyle = color; c.fillRect(x * s + 1, y * s + 1, s - 2, s - 2); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x * s + 1, y * s + 1, s - 2, 3); }
+function draw() {
+  ctx.clearRect(0, 0, W * CELL, H * CELL);
+  ctx.strokeStyle = 'rgba(255,255,255,.04)';
+  for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { ctx.strokeRect(x * CELL + .5, y * CELL + .5, CELL - 1, CELL - 1); if (grid[y][x]) box(ctx, x, y, CELL, COLORS[grid[y][x]]); }
+  if (!over) {
+    var gy = 0; while (fits(cur, 0, gy + 1)) gy++;          // ghost: where it will land
+    cellsAt(cur, 0, gy).forEach(function (c) { if (c[1] >= 0) { ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.strokeRect(c[0] * CELL + 2.5, c[1] * CELL + 2.5, CELL - 5, CELL - 5); } });
+    cellsAt(cur).forEach(function (c) { if (c[1] >= 0) box(ctx, c[0], c[1], CELL, COLORS[cur.k]); });
+  }
+  nctx.clearRect(0, 0, 92, 92);
+  var s = 18, minx = 9, maxx = 0, miny = 9, maxy = 0;
+  next.cells.forEach(function (c) { minx = Math.min(minx, c[0]); maxx = Math.max(maxx, c[0]); miny = Math.min(miny, c[1]); maxy = Math.max(maxy, c[1]); });
+  var ox = (92 - (maxx - minx + 1) * s) / 2 - minx * s, oy = (92 - (maxy - miny + 1) * s) / 2 - miny * s;
+  next.cells.forEach(function (c) { nctx.save(); nctx.translate(ox, oy); box(nctx, c[0], c[1], s, COLORS[next.k]); nctx.restore(); });
+  if (paused && !over) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W * CELL, H * CELL); ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Paused', W * CELL / 2, H * CELL / 2); }
+}
+function loop(t) {
+  raf = requestAnimationFrame(loop);
+  if (!lastT) lastT = t;
+  var dt = t - lastT; lastT = t;
+  if (over || paused) return;
+  acc += dt;
+  if (acc >= dropMs) { acc = 0; if (fits(cur, 0, 1)) cur.y++; else lock(); draw(); }
+}
+function pause(on) { if (over) return; paused = on === undefined ? !paused : on; $('pause').textContent = paused ? 'Resume' : 'Pause'; draw(); }
+well = $('well'); ctx = well.getContext('2d'); nctx = $('next').getContext('2d');
+// buttons repeat while held (left, right, down)
+Array.prototype.forEach.call(document.querySelectorAll('.ctl button'), function (b) {
+  var a = b.getAttribute('data-a'), rep = null, wait = null;
+  function stop() { clearTimeout(wait); clearInterval(rep); wait = rep = null; }
+  function go(e) { e.preventDefault(); move(a); if (a === 'left' || a === 'right' || a === 'down') { stop(); wait = setTimeout(function () { rep = setInterval(function () { move(a); }, 60); }, 220); } }
+  b.addEventListener('touchstart', go, {passive: false});
+  b.addEventListener('mousedown', go);
+  ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (n) { b.addEventListener(n, stop); });
+});
+// swipes on the game area: sideways moves, down drops, tap turns
+(function () {
+  var sx, sy, st, moved;
+  well.addEventListener('touchstart', function (e) { var t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); moved = 0; e.preventDefault(); }, {passive: false});
+  well.addEventListener('touchmove', function (e) {
+    var t = e.touches[0], dx = t.clientX - sx, step = well.clientWidth / W;
+    while (dx > step) { move('right'); sx += step; dx -= step; moved++; }
+    while (dx < -step) { move('left'); sx -= step; dx += step; moved++; }
+    e.preventDefault();
+  }, {passive: false});
+  well.addEventListener('touchend', function (e) {
+    var t = e.changedTouches[0], dy = t.clientY - sy;
+    if (dy > 60 && Date.now() - st < 400) move('drop'); else if (!moved && Math.abs(dy) < 12) move('rot');
+    e.preventDefault();
+  }, {passive: false});
+})();
+document.addEventListener('keydown', function (e) {
+  var k = e.key, m = {ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'rot', ' ': 'drop', x: 'rot', X: 'rot'};
+  if (m[k]) { e.preventDefault(); move(m[k]); }
+  else if (k === 'p' || k === 'P') pause();
+});
+document.addEventListener('visibilitychange', function () { if (document.hidden) pause(true); });
+$('pause').addEventListener('click', function () { pause(); });
+$('new').addEventListener('click', start);
+start();
+</script>
+</body></html>

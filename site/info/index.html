@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shelter Information</title>
+<meta name="description" content="Everything on this server in one place: health, government help, how-to, manuals, books, music and games. No internet needed.">
+<style>
+  /* Same palette as the Entertainment and Manuals pages. */
+  :root {
+    --bg: #eef1ee; --panel: #ffffff; --ink: #1d2832; --soft: #56646d; --line: #d5dbd7;
+    --teal: #1d5c66; --teal-soft: #dbe9ea; --lamp: #e3a21a; --lamp-ink: #2a1d00;
+    --radius-big: 18px; --radius-small: 10px; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+      --teal: #7cc4cc; --teal-soft: #213840; --lamp: #f0b43a; --lamp-ink: #241800; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+    --teal: #7cc4cc; --teal-soft: #213840; --lamp: #f0b43a; --lamp-ink: #241800; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; padding-bottom: 64px; }
+  a { color: var(--teal); }
+  :focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; border-radius: 6px; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+
+  header.top { padding: 22px 0 4px; }
+  .home { font-size: 15px; text-decoration: none; display: inline-block; padding: 6px 0; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 4px; letter-spacing: -0.01em; font-weight: 750; }
+  .lede { color: var(--soft); margin: 0 0 16px; max-width: 60ch; }
+
+  /* The three things people come for first. */
+  .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); grid-gap: 10px; gap: 10px; margin: 0 0 18px; }
+  .quick a { display: block; text-decoration: none; text-align: center; padding: 14px 8px; border-radius: var(--radius-small);
+    font-weight: 700; font-size: 16px; line-height: 1.25; background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+  .quick a.main { background: var(--lamp); color: var(--lamp-ink); border-color: var(--lamp); }
+  .quick small { display: block; font-weight: 500; font-size: 13.5px; opacity: .85; margin-top: 2px; }
+
+  .search { position: -webkit-sticky; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 10px; }
+  .search input { width: 100%; font: inherit; font-size: 18px; padding: 13px 14px; border-radius: var(--radius-small);
+    border: 2px solid var(--line); background: var(--panel); color: var(--ink); }
+  .search input:focus { border-color: var(--teal); outline: none; }
+
+  h2 { font-size: 20px; margin: 22px 0 10px; }
+  .note { color: var(--soft); font-size: 15px; margin: 0 0 12px; }
+
+  /* Topic buttons */
+  .topics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); grid-gap: 10px; gap: 10px; }
+  .topics a { display: grid; grid-template-columns: 44px 1fr; grid-gap: 12px; gap: 12px; align-items: start; height: 100%;
+    padding: 14px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-big);
+    text-decoration: none; color: var(--ink); }
+  .topics .icon { width: 44px; height: 44px; border-radius: 12px; background: var(--teal-soft); display: grid; place-items: center; font-size: 24px; }
+  .topics strong { display: block; font-size: 18px; line-height: 1.25; }
+  .topics span.what { display: block; color: var(--soft); font-size: 14.5px; margin-top: 2px; }
+  .topics .count { display: block; color: var(--teal); font-size: 13.5px; font-weight: 600; margin-top: 4px; min-height: 1.2em; }
+  .also { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .also a { display: inline-block; padding: 9px 13px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+    text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 600; }
+
+  /* Search results */
+  #results[hidden], #browse[hidden] { display: none; }
+  .group { margin: 0 0 18px; }
+  .group h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--soft); margin: 16px 0 6px; }
+  .rows { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-small); overflow: hidden; }
+  .rows li + li { border-top: 1px solid var(--line); }
+  .rows a { display: block; padding: 11px 14px; text-decoration: none; color: var(--ink); }
+  .rows a small { display: block; color: var(--soft); font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips a { padding: 8px 12px; border-radius: 999px; background: var(--teal-soft); color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .empty { color: var(--soft); }
+  .wait { color: var(--soft); font-size: 15px; }
+
+  footer { color: var(--soft); font-size: 14px; margin-top: 28px; }
+
+  @media (max-width: 560px) {
+    h1 { font-size: 26px; }
+    .topics { grid-template-columns: 1fr; }
+    .quick a { font-size: 15px; padding: 12px 4px; }
+  }
+</style>
+<link rel="icon" href="/info/look/favicon.png">
+<link rel="stylesheet" href="/info/look/station.css">
+<script src="/info/look/station.js"></script>
+</head>
+<body class="st-page">
+<!-- station-look -->
+<div class="st-wrap">
+  <nav class="st-menu" aria-label="Menu" data-st-auto>
+    <h2>Menu</h2>
+    <a href="/info/">Information resources</a>
+    <a href="/forms/login">Staff sign-in</a>
+  </nav>
+  <main class="st-main"><div class="st-inner">
+    <button class="st-toggle" type="button" aria-label="Menu" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <header class="st-header">
+      <a class="st-brand" href="/"><svg viewBox="0 0 132 132" role="img" aria-label="Civil defense badge"><circle cx="66" cy="66" r="65" fill="#003080"/><path d="M66,5 L118,95 L14,95 Z" fill="#ffffff"/><circle cx="66" cy="67" r="22" fill="none" stroke="#c8000c" stroke-width="9.5"/><clipPath id="stCD"><circle cx="66" cy="67" r="26.75"/></clipPath><rect x="61" y="39" width="4.6" height="56" fill="#ffffff"/><rect x="65.6" y="39" width="9" height="56" fill="#c8000c" clip-path="url(#stCD)"/></svg> Communication Center</a>
+      <p class="st-site" data-st-title>Shelter information</p>
+    </header>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Shelter information</h1>
+    <p class="lede">Everything here works with no internet. Pick a topic, or search for anything.</p>
+  </header>
+
+  <nav class="quick" aria-label="Most used">
+    <a class="main" href="/" data-st-needs="current" hidden>Shelter news<small>the bulletin board</small></a>
+    <a id="mapLink" href="/resources/self-reliance/">Map<small>streets, anywhere</small></a>
+    <a href="/info/noaa/" data-st-needs="noaa" hidden>Weather radio<small>NOAA, live</small></a>
+  </nav>
+
+  <div class="search" role="search">
+    <label for="q" class="note" style="display:block;margin:0 0 4px">Search everything: books, pages, manuals, music, games and Wikipedia</label>
+    <input id="q" type="search" placeholder="e.g. first aid, generator, FEMA, Beatles, Lincoln" autocomplete="off" enterkeyhint="search">
+  </div>
+
+  <section id="results" aria-live="polite" hidden></section>
+
+  <section id="browse">
+    <h2>Topics</h2>
+    <ul class="topics" id="topics"></ul>
+    <ul class="also" aria-label="Also here">
+      <li><a href="/info/clock/">World clock &amp; day/night map</a></li>
+      <li><a href="/info/translate/">Translate (type or listen)</a></li>
+      <li><a href="/info/tools/">Calculator, unit converter &amp; measuring</a></li>
+      <li><a href="/info/food/">Food &amp; water storage calculator</a></li>
+      <li><a href="/resources/stackoverflow/">Stack Overflow (programming answers)</a></li>
+      <li><a href="/recovery/">Recovery Kit: system installers and tools</a></li>
+      <li><a href="/info/entertainment/#videos">Videos</a></li>
+    </ul>
+    <footer>Books open in the library reader. Manuals open as PDFs or pictures. Nothing here needs an account. <a href="/info/source/">Source code and licence</a></footer>
+  </section>
+</div>
+
+<script>
+'use strict';
+// Topics, in the order people look for them.  "shelf" is a library shelf
+// (its book count is read live); "page" is one of the Info pages.
+var TOPICS = [
+  {id: 'medical', name: 'Health & Medicine', icon: '⚕️', what: 'First aid, medicines, illnesses, mental health.', shelf: '/resources/medical/'},
+  {id: 'government', name: 'Government help', icon: '🏛️', what: 'FEMA, disaster aid, benefits, your rights.', shelf: '/resources/government/'},
+  {id: 'self-reliance', name: 'Practical skills', icon: '🛠️', what: 'How-to, food, water, shelter, the world map.', shelf: '/resources/self-reliance/'},
+  {id: 'manuals', name: 'Manuals & repair', icon: '📘', what: 'Vehicles, generators, solar and radios.', page: '/info/manuals/'},
+  {id: 'reference', name: 'Reference', icon: '📚', what: 'Wikipedia, dictionaries, travel guides.', shelf: '/resources/reference/'},
+  {id: 'learning', name: 'Learning', icon: '🎓', what: 'Lessons for children and adults.', shelf: '/resources/learning/'},
+  {id: 'entertainment', name: 'Books, music & games', icon: '🎵', what: 'Stories, songs, games and videos.', page: '/info/entertainment/'},
+  {id: 'faith', name: 'Faith & spirituality', icon: '🕊️', what: 'Scripture and religious texts.', shelf: '/resources/faith/'},
+  {id: 'tech', name: 'Computers & tech', icon: '💻', what: 'Phones, computers, programming, ham radio.', shelf: '/resources/tech/'}
+];
+// Every library shelf, for searching book titles.
+var SHELVES = [
+  ['/resources/medical/', 'Health & Medicine'], ['/resources/government/', 'Government'],
+  ['/resources/self-reliance/', 'Practical Skills'], ['/resources/reference/', 'Reference'],
+  ['/resources/learning/', 'Learning'], ['/resources/entertainment/', 'Books, Music & Games'],
+  ['/resources/videos/', 'Videos'], ['/resources/faith/', 'Faith & Spirituality'],
+  ['/resources/tech/', 'Computers & Tech'], ['/resources/stackoverflow/', 'Stack Overflow']
+];
+var GAMES = [['solitaire', 'Solitaire'], ['2048', '2048'], ['sudoku', 'Sudoku'], ['minesweeper', 'Minesweeper'],
+  ['connect4', 'Four in a row'], ['tictactoe', 'Tic-tac-toe'], ['memory', 'Memory'], ['snake', 'Snake'],
+  ['poker', 'Poker (Texas Hold\u2019em cards)'], ['chess', 'Chess'], ['blocks', 'Falling Blocks'], ['hextris', 'Hextris'],
+  ['adarkroom', 'A Dark Room (story game)'], ['puzzles', 'Puzzles (38 puzzle games)'],
+  ['puzzles/fifteen.html', 'Fifteen puzzle'],
+  ['puzzles/sixteen.html', 'Sixteen puzzle'],
+  ['puzzles/flip.html', 'Flip puzzle'],
+  ['puzzles/flood.html', 'Flood puzzle'],
+  ['puzzles/samegame.html', 'Same Game puzzle'],
+  ['puzzles/pegs.html', 'Pegs (peg solitaire) puzzle'],
+  ['puzzles/untangle.html', 'Untangle puzzle'],
+  ['puzzles/net.html', 'Net puzzle'],
+  ['puzzles/netslide.html', 'Netslide puzzle'],
+  ['puzzles/twiddle.html', 'Twiddle puzzle'],
+  ['puzzles/inertia.html', 'Inertia puzzle'],
+  ['puzzles/cube.html', 'Cube puzzle'],
+  ['puzzles/mines.html', 'Mines puzzle'],
+  ['puzzles/solo.html', 'Solo (sudoku) puzzle'],
+  ['puzzles/keen.html', 'Keen (maths puzzle) puzzle'],
+  ['puzzles/towers.html', 'Towers puzzle'],
+  ['puzzles/unequal.html', 'Unequal puzzle'],
+  ['puzzles/filling.html', 'Filling puzzle'],
+  ['puzzles/dominosa.html', 'Dominosa (dominoes) puzzle'],
+  ['puzzles/magnets.html', 'Magnets puzzle'],
+  ['puzzles/pattern.html', 'Pattern (picture puzzle) puzzle'],
+  ['puzzles/lightup.html', 'Light Up puzzle'],
+  ['puzzles/loopy.html', 'Loopy puzzle'],
+  ['puzzles/pearl.html', 'Pearl puzzle'],
+  ['puzzles/bridges.html', 'Bridges puzzle'],
+  ['puzzles/tents.html', 'Tents puzzle'],
+  ['puzzles/singles.html', 'Singles puzzle'],
+  ['puzzles/unruly.html', 'Unruly puzzle'],
+  ['puzzles/range.html', 'Range puzzle'],
+  ['puzzles/slant.html', 'Slant puzzle'],
+  ['puzzles/tracks.html', 'Tracks (railway) puzzle'],
+  ['puzzles/map.html', 'Map colouring puzzle'],
+  ['puzzles/rect.html', 'Rectangles puzzle'],
+  ['puzzles/galaxies.html', 'Galaxies puzzle'],
+  ['puzzles/signpost.html', 'Signpost puzzle'],
+  ['puzzles/undead.html', 'Undead puzzle'],
+  ['puzzles/blackbox.html', 'Black Box puzzle'],
+  ['puzzles/guess.html', 'Guess (code breaking) puzzle']];
+// Pages on this site (2026-10-26, live search bar): title, address, extra search words.
+var PAGES = [
+  ['Shelter news and updates', '/', 'current events feed notices home'],
+  ['Information Resources: every shelf', '/information-recources-test', 'library resources shelves'],
+  ['Weather at the station', '/weather', 'weather temperature wind rain'],
+  ['NOAA Weather Radio (live)', '/info/noaa/', 'weather radio noaa alerts storm'],
+  ['Map of the world', '/info/map/', 'map maps streets roads directions'],
+  ['World clock and day/night map', '/info/clock/', 'time clock timezone'],
+  ['Translate (type or listen)', '/info/translate/', 'translate language spanish chinese interpreter'],
+  ['Calculator, unit converter and measuring', '/info/tools/', 'calculator convert units measure math'],
+  ['Food and water storage calculator', '/info/food/', 'food water storage pantry prepare supply emergency year'],
+  ['Manuals and repair', '/info/manuals/', 'manual repair generator vehicle solar radio pdf'],
+  ['Books, music and games', '/info/entertainment/', 'music songs games books stories kids'],
+  ['Videos', '/info/entertainment/#videos', 'video videos youtube watch'],
+  ['Games', '/info/games/', 'games play kids'],
+  ['Simple page (large text)', '/info/basic.html', 'simple easy large text basic'],
+  ['Recovery Kit: system installers and tools', '/recovery/', 'recovery install software tools download']
+];
+
+function el(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k === 'text') e.textContent = attrs[k];
+    else if (k === 'class') e.className = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+
+// ---- topic buttons ----
+var topicsEl = document.getElementById('topics');
+TOPICS.forEach(function (t) {
+  var count = el('span', {class: 'count', id: 'count-' + t.id});
+  topicsEl.appendChild(el('li', {}, [el('a', {href: t.shelf || t.page}, [
+    el('span', {class: 'icon', 'aria-hidden': 'true', text: t.icon}),
+    el('span', {}, [el('strong', {text: t.name}), el('span', {class: 'what', text: t.what}), count])
+  ])]));
+});
+
+// ---- the library catalogs (read live from each shelf) ----
+var catalogs = {};
+function catalog(root) {
+  if (catalogs[root]) return catalogs[root];
+  catalogs[root] = fetch(root + 'catalog/v2/entries?count=-1').then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
+  }).then(function (xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml');
+    return Array.prototype.map.call(doc.getElementsByTagName('entry'), function (en) {
+      var get = function (t) { var x = en.getElementsByTagName(t)[0]; return x ? x.textContent.trim() : ''; };
+      var open = '';
+      Array.prototype.forEach.call(en.getElementsByTagName('link'), function (l) {
+        if ((l.getAttribute('type') || '').indexOf('text/html') === 0 && !open) open = l.getAttribute('href');
+      });
+      var name = get('name');
+      if (!open && name) open = root + 'content/' + name;
+      var who = function (t) { var x = en.getElementsByTagName(t)[0]; return x ? (x.textContent || '').trim() : ''; };
+      var id = (open || '').replace(/\/+$/, '').split('/').pop() || name;
+      return {title: get('title') || name, summary: get('summary'), open: open, name: name, id: id,
+              more: [who('author'), who('publisher'), get('tags').replace(/_[a-z]+:[a-z]+/g, ' ').replace(/;/g, ' ')].join(' ')};
+    });
+  });
+  catalogs[root].catch(function () { delete catalogs[root]; });
+  return catalogs[root];
+}
+function plural(n, one, many) { return n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many); }
+
+// Book counts on the topic buttons, and the map link (its address has the map's date in it).
+TOPICS.forEach(function (t) {
+  if (!t.shelf) return;
+  catalog(t.shelf).then(function (books) {
+    document.getElementById('count-' + t.id).textContent = plural(books.length, 'book', 'books');
+    if (t.id === 'self-reliance') {
+      var map = books.filter(function (b) { return /^maps?_/i.test(b.name) || /openstreetmap|world map/i.test(b.title); })[0];
+      if (map && map.open) document.getElementById('mapLink').href = map.open;
+    }
+  }).catch(function () {
+    document.getElementById('count-' + t.id).textContent = 'opening…';
+  });
+});
+var docsP = null, musicP = null;
+function docs() { return docsP || (docsP = fetch('/info/data/docs-index.json', {cache: 'no-cache'}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })); }
+function music() { return musicP || (musicP = fetch('/info/data/music-index.json', {cache: 'no-cache'}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })); }
+docs().then(function (d) {
+  var n = 0; d.tabs.forEach(function (t) { n += t.count || 0; });
+  document.getElementById('count-manuals').textContent = plural(n, 'manual', 'manuals');
+}).catch(function () { docsP = null; });
+music().then(function (m) {
+  document.getElementById('count-entertainment').textContent = plural(m.songs || 0, 'song', 'songs') + ', ' + plural(GAMES.length, 'game', 'games');
+}).catch(function () { musicP = null; });
+
+// ---- search ----
+var q = document.getElementById('q'), results = document.getElementById('results'), browse = document.getElementById('browse');
+function has(text, words) { text = (text || '').toLowerCase(); return words.every(function (w) { return text.indexOf(w) !== -1; }); }
+function group(title, items) {
+  if (!items.length) return null;
+  return el('div', {class: 'group'}, [el('h3', {text: title}), el('ul', {class: 'rows'}, items)]);
+}
+function row(href, main, sub, newTab) {
+  var a = el('a', {href: href}, [main, sub ? el('small', {text: sub}) : null]);
+  if (newTab) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
+  return el('li', {}, [a]);
+}
+// The first book on any shelf whose name matches (e.g. wikipedia_en_all_maxi): [shelf root, book].
+function findBook(re) {
+  return Promise.all(SHELVES.map(function (s) {
+    return catalog(s[0]).then(function (bs) { var b = bs.filter(function (x) { return re.test(x.name) || re.test(x.id); })[0]; return b ? [s[0], b] : null; })
+      .catch(function () { return null; });
+  })).then(function (all) { return all.filter(Boolean)[0] || null; });
+}
+// kiwix-serve title suggestions.  Older versions take ?content=<book id>, newer ?books.name=.
+function suggest(root, book, term, n) {
+  var tail = '&term=' + encodeURIComponent(term) + '&count=' + n;
+  function get(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  return get(root + 'suggest?content=' + encodeURIComponent(book.id) + tail)
+    .catch(function () { return get(root + 'suggest?books.name=' + encodeURIComponent(book.name) + tail); })
+    .then(function (list) {
+      return (list || []).filter(function (x) { return x && x.kind !== 'pattern' && x.path; }).slice(0, n).map(function (x) {
+        var p = x.path, base = root.replace(/\/+$/, '');
+        var href = /^https?:/.test(p) ? p
+          : p.charAt(0) === '/' ? (p.indexOf(base + '/') === 0 ? p : base + p)
+          : /^content\//.test(p) ? base + '/' + p
+          : base + '/content/' + book.id + '/' + p;
+        // kiwix sends the label with its bold marks escaped (&lt;b&gt;): use the plain title (value),
+        // or decode the label and drop the marks (26 Oct fix).
+        var tmp = document.createElement('textarea'); tmp.innerHTML = x.label || '';
+        var label = (x.value || tmp.value || '').replace(/<[^>]*>/g, '').trim();
+        return {href: href, label: label};
+      });
+    });
+}
+var searchNo = 0;
+function search(term) {
+  var my = ++searchNo, words = term.toLowerCase().split(/\s+/).filter(Boolean);
+  results.hidden = false; browse.hidden = true; results.textContent = '';
+  var parts = {pages: null, topics: null, books: null, wiki: null, gutenberg: null, docs: null, music: null, games: null}, pending = 5;
+  var waitEl = el('p', {class: 'wait', text: 'Searching the library…'});
+  function draw() {
+    if (my !== searchNo) return;
+    results.textContent = '';
+    ['pages', 'topics', 'books', 'wiki', 'gutenberg', 'docs', 'music', 'games'].forEach(function (k) { if (parts[k]) results.appendChild(parts[k]); });
+    var found = Object.keys(parts).some(function (k) { return parts[k]; });
+    if (pending) results.appendChild(waitEl);
+    else if (!found) results.appendChild(el('p', {class: 'empty', text: 'Nothing has “' + term + '” in its title. Try a shorter word, or look inside the books below.'}));
+    // Kiwix can also search the text inside the books of one shelf.
+    results.appendChild(el('div', {class: 'group'}, [
+      el('h3', {text: 'Search inside the books on a shelf'}),
+      el('div', {class: 'chips'}, SHELVES.map(function (s) {
+        return el('a', {href: s[0] + 'search?pattern=' + encodeURIComponent(term), text: s[1]});
+      }))
+    ]));
+  }
+  // the weather radio only when it is working, the news only where there is a Shelter Feed (station.js says which)
+  var root = document.documentElement;
+  parts.pages = group('Pages on this site', PAGES.filter(function (p) {
+      if (p[1] === '/info/noaa/' && !root.classList.contains('st-has-noaa')) return false;
+      if (p[1] === '/' && !root.classList.contains('st-has-current')) return false;
+      return has(p[0] + ' ' + p[2], words); })
+    .map(function (p) { return row(p[1], p[0]); }));
+  parts.topics = group('Topics', TOPICS.filter(function (t) { return has(t.name + ' ' + t.what, words); })
+    .map(function (t) { return row(t.shelf || t.page, t.name, t.what); }));
+  parts.games = group('Games', GAMES.filter(function (g) { return has(g[1], words); })
+    .map(function (g) { return row('/info/games/' + g[0] + (/\.html$/.test(g[0]) ? '' : '/'), g[1], 'Game'); }));
+  draw();
+  Promise.all(SHELVES.map(function (s) {
+    return catalog(s[0]).then(function (books) {
+      return books.filter(function (b) { return has(b.title + ' ' + b.summary + ' ' + b.more + ' ' + b.name.replace(/[_-]/g, ' '), words); }).map(function (b) { return [b, s[1]]; });
+    }).catch(function () { return []; });
+  })).then(function (lists) {
+    var hits = [].concat.apply([], lists).sort(function (a, b) { return a[0].title.localeCompare(b[0].title); });
+    parts.books = group('Library books' + (hits.length > 40 ? ' (first 40 of ' + hits.length + ')' : ''),
+      hits.slice(0, 40).map(function (h) { return row(h[0].open, h[0].title, h[1]); }));
+    pending--; draw();
+  });
+  // Article titles inside Wikipedia and Project Gutenberg (2026-10-26): kiwix-serve's own
+  // title suggestions, a few at a time, so they stay light on the server.
+  // The full Wikipedia first (wikipedia_en_all...), not a topic edition such as WikiMed (26 Oct fix).
+  [['wiki', [/^wikipedia_en_all/i, /^wikipedia_en/i], 'Wikipedia articles', 6],
+   ['gutenberg', [/^gutenberg_(en|mul)_all/i, /^gutenberg_/i], 'Project Gutenberg books', 6]].forEach(function (w) {
+    findBook(w[1][0]).then(function (hit) { return hit || findBook(w[1][1]); }).then(function (hit) {
+      if (!hit) return [];
+      return suggest(hit[0], hit[1], term, w[3]).then(function (list) {
+        return list.map(function (x) { return row(x.href, x.label, hit[1].title); });
+      });
+    }).catch(function () { return []; }).then(function (rows) {
+      if (my !== searchNo) return;
+      parts[w[0]] = group(w[2], rows); pending--; draw();
+    });
+  });
+  docs().then(function (d) {
+    var hits = [];
+    d.tabs.forEach(function (tab) {
+      (function walk(node, trail) {
+        node.files.forEach(function (f) {
+          if (has(f.n + ' ' + trail, words)) hits.push([tab, f, tab.label + (trail ? ' / ' + trail : '')]);
+        });
+        node.dirs.forEach(function (c) { walk(c, trail ? trail + ' / ' + c.name : c.name); });
+      })(tab.tree || {files: [], dirs: []}, '');
+    });
+    parts.docs = group('Manuals & documents' + (hits.length > 30 ? ' (first 30 of ' + hits.length + ')' : ''),
+      hits.slice(0, 30).map(function (h) {
+        var href = '/media/docs/' + [h[0].folder].concat(h[1].p.split('/')).map(encodeURIComponent).join('/');
+        return row(href, h[1].n, h[2], true);
+      }));
+  }).catch(function () {}).then(function () { pending--; draw(); });
+  music().then(function (m) {
+    var hits = [];
+    m.artists.forEach(function (a, i) {
+      if (has(a.name, words)) hits.push(row('/info/entertainment/#music/artist/' + i, a.name, plural(a.albums.length, 'album', 'albums')));
+      a.albums.forEach(function (al, j) {
+        if (has(al.name, words) && !has(a.name, words)) hits.push(row('/info/entertainment/#music/album/' + i + '/' + j, al.name, 'Album by ' + a.name));
+      });
+    });
+    parts.music = group('Music' + (hits.length > 20 ? ' (first 20 of ' + hits.length + ')' : ''), hits.slice(0, 20));
+  }).catch(function () {}).then(function () { pending--; draw(); });
+}
+var timer = null;
+// Arriving from the search box on another page (/info/?q=...): fill it in and search right away.
+(function () {
+  var m = /[?&]q=([^&#]*)/.exec(location.search);
+  if (m) { q.value = decodeURIComponent(m[1].replace(/\+/g, ' ')).trim(); if (q.value.length >= 2) search(q.value); }
+})();
+q.addEventListener('input', function () {
+  clearTimeout(timer);
+  timer = setTimeout(function () {
+    var t = q.value.trim();
+    if (t.length >= 2) search(t); else { searchNo++; results.hidden = true; browse.hidden = false; }
+  }, 250);
+});
+</script>
+    <footer class="st-foot"><a href="/info/source/">Source code and licence</a></footer>
+  </div></main>
+</div>
+</body>
+</html>

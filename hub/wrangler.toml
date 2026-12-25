@@ -1,0 +1,24 @@
+# emcomm-hub on Cloudflare (the owner's account). See hub/README.md for the steps; the owner does the sign-ins.
+name = "emcomm-hub"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = false
+
+routes = [{ pattern = "hub.hamradiocomms.org", custom_domain = true }]
+
+[vars]
+ACCESS_TEAM = "emcomm-hub"          # emcomm-hub.cloudflareaccess.com
+# ACCESS_AUD and ADMIN_EMAILS are set in the Cloudflare dashboard (Worker > Settings > Variables),
+# not here, so the email address is not in GitHub. With no ACCESS_AUD the admin page stays shut.
+# GITHUB_TOKEN_EXPIRES (2026.11.13, e.g. 2027-02-03) is set there too: the hub reminds the owner 10 days before.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "emcomm-hub-db"
+database_id = "PUT-YOUR-D1-DATABASE-ID-HERE"   # Cloudflare dashboard > D1
+migrations_dir = "migrations"
+
+# Later (program updates through the hub):
+# [[r2_buckets]]
+# binding = "RELEASES"
+# bucket_name = "emcomm-hub-releases"

@@ -1,0 +1,52 @@
+enabled: true
+dropdown:
+  enabled: true
+production-mode: true
+sidebar_open: true
+right_sidebar: false
+google_fonts_local: false
+copyright:
+  text: null
+themeSlogan: null
+custom_logo_enabled: true
+custom_logo_width: 348
+custom_css: '1'
+custom_js: '1'
+menu_langswitcher: false
+menu_search: false
+menu_login: false
+sidebar_showtaxonomy: '0'
+sidebar_showarchives: '0'
+sidebar_showrelatedpages: '0'
+sidebar_showfeeds: '0'
+sidebar_showrandom: '0'
+blog-page: /blog
+featured: false
+featured_tag: featured
+featured_number: 3
+enable_contact: false
+contact:
+  text: null
+  email: null
+  phone: null
+  street: null
+  city: null
+  state: null
+  zip: null
+social_enabled: false
+custommenu_enabled: false
+favicon:
+  user/themes/editorial/images/favicon.png:
+    name: favicon.png
+    full_path: favicon.png
+    type: image/png
+    size: 6491
+    path: user/themes/editorial/images/favicon.png
+custom_logo:
+  user/themes/editorial/images/logo/logo.png:
+    name: logo.png
+    full_path: logo.png
+    type: image/png
+    size: 5088
+    path: user/themes/editorial/images/logo/logo.png
+custom_logo_mobile: {  }

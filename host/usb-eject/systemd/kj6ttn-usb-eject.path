@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN Safely remove: run when the Manager asks to close a USB drive
+
+[Path]
+PathExists=@DATA@/forms/submissions/manager/usb/eject.json
+Unit=kj6ttn-usb-eject.service
+
+[Install]
+WantedBy=multi-user.target

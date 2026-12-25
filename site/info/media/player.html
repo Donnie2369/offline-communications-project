@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelter video</title>
+<style>
+  :root { --bg: #000; --fg: #f2f2f2; --muted: #b5b5b5; --red: #e63946; --panel: #1b1b1b; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 16px system-ui, sans-serif; }
+  .box { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  video, audio { width: 100%; height: 100%; max-height: 100vh; background: #000; }
+  audio { height: auto; }
+  .msg { padding: 16px; text-align: center; max-width: 34em; }
+  .msg .big { font-size: 1.15em; font-weight: 700; margin-bottom: 6px; }
+  .badge { position: absolute; top: 8px; left: 8px; background: var(--red); color: #fff; font-weight: 700; padding: 2px 8px;
+           border-radius: 4px; font-size: 14px; letter-spacing: .05em; z-index: 2; pointer-events: none; }
+  .badge.rec { background: rgba(60,60,60,.85); font-weight: 600; letter-spacing: 0; }
+  .bar { position: absolute; bottom: 0; left: 0; right: 0; height: 4px; background: #333; }
+  .bar > div { height: 100%; background: #4ea8de; width: 0; }
+  .links { position: absolute; top: 8px; right: 8px; font-size: 13px; }
+  .links a { color: #fff; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 4px; text-decoration: none; }
+  .transcript { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: var(--panel); color: var(--fg); overflow: auto; padding: 16px; line-height: 1.5; }
+  .transcript button { font: inherit; margin-bottom: 10px; }
+  .muted { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="box" id="box"><div class="msg"><div class="big">Loading…</div></div></div>
+<script src="/info/js/hls-1.5.17.min.js"></script>
+<script>
+(function () {
+  var id = (new URLSearchParams(location.search).get('id') || '').replace(/[^a-z0-9-]/g, '');
+  var base = '/info/media/' + id + '/';
+  var box = document.getElementById('box');
+  var shown = '', hls = null, timer = null;
+
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function message(big, small, pct) {
+    shown = 'msg';
+    box.innerHTML = '<div class="msg"><div class="big">' + esc(big) + '</div><div class="muted">' + esc(small || '') + '</div></div>' +
+      (pct != null ? '<div class="bar"><div style="width:' + pct + '%"></div></div>' : '');
+  }
+  function showLive(st) {
+    if (shown === 'live') return;
+    shown = 'live';
+    box.innerHTML = '<span class="badge">● LIVE</span><video id="v" controls autoplay muted playsinline></video>';
+    var v = document.getElementById('v'), src = base + st.hls;
+    if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = src; }
+    else if (window.Hls && Hls.isSupported()) {
+      hls = new Hls({liveSyncDurationCount: 3, lowLatencyMode: false});
+      hls.loadSource(src); hls.attachMedia(v);
+    } else { message('This browser cannot play the live video.', 'Try Chrome, Safari or Firefox.'); return; }
+    v.play().catch(function () {});
+    v.addEventListener('click', function () { v.muted = false; }, {once: true});
+  }
+  function showReady(st) {
+    if (shown === 'ready:' + (st.captions || '')) return;
+    var playing = document.querySelector('video:not([id])');
+    if (playing && shown.indexOf('ready:') === 0 && st.captions === 'ready') {
+      // Captions arrived while someone is watching: add them without restarting the video.
+      var t = document.createElement('track');
+      t.kind = 'captions'; t.src = base + 'captions.vtt'; t.srclang = 'und'; t.label = 'Captions'; t.default = true;
+      playing.appendChild(t);
+      shown = 'ready:ready';
+      return;
+    }
+    if (hls) { hls.destroy(); hls = null; }
+    shown = 'ready:' + (st.captions || '');
+    var cap = st.captions === 'ready' ? '<track kind="captions" src="' + base + 'captions.vtt" srclang="und" label="Captions" default>' : '';
+    var when = '';
+    var stamp = st.live_ended || st.started || '';
+    if (stamp) { try { when = new Date(stamp).toLocaleString([], {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); } catch (e) { when = ''; } }
+    var badge = '<span class="badge rec">Recorded earlier' + (st.live_ended && when ? ' · was live ' + esc(when) : '') + '</span>';
+    var links = badge + '<div class="links">' + (st.transcript ? '<a href="#" id="tr">Read the words</a> ' : '') +
+                '<a href="' + base + st.file + '" download>Save</a></div>';
+    if (st.kind === 'audio') {
+      box.innerHTML = links + '<div class="msg" style="width:100%"><div class="big">' + esc(st.title || 'Sound recording') + '</div>' +
+        '<audio controls preload="metadata" src="' + base + st.file + '"></audio></div>';
+    } else {
+      box.innerHTML = links + '<video controls playsinline preload="metadata" crossorigin="anonymous"' +
+        (st.poster ? ' poster="' + base + st.poster + '"' : '') + ' src="' + base + st.file + '">' + cap + '</video>';
+    }
+    var tr = document.getElementById('tr');
+    if (tr) tr.onclick = function (e) {
+      e.preventDefault();
+      fetch(base + st.transcript, {cache: 'no-store'}).then(function (r) { return r.text(); }).then(function (t) {
+        var d = document.createElement('div'); d.className = 'transcript';
+        d.innerHTML = '<button type="button">Close</button><div class="muted">Made by computer on this server; it may have mistakes.</div><p>' + esc(t) + '</p>';
+        d.querySelector('button').onclick = function () { d.remove(); };
+        document.body.appendChild(d);
+      });
+    };
+  }
+  function check() {
+    fetch(base + 'status.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+      if (!st) { message('Getting the video ready…', 'It shows here as soon as the server has it.'); return; }
+      if (st.state === 'live' || (st.state === 'waiting' && shown === 'live')) { showLive(st); }
+      else if (st.state === 'starting' || st.state === 'waiting') { message('Going live in a moment…', st.title || ''); }
+      else if (st.state === 'processing') { message(st.kind === 'live' || st.live_ended ? 'The live has ended. The recording will play here soon.' : 'This video is being prepared…',
+                                                    (st.phase || '') + (st.progress ? ' ' + st.progress + '%' : ''), st.progress || 0); }
+      else if (st.state === 'ready') { showReady(st); if (st.captions !== 'waiting' && st.captions !== 'working') clearInterval(timer); }
+      else if (st.state === 'ended') { message('This live has ended.', ''); clearInterval(timer); }
+      else if (st.state === 'error') { message('This video could not be shown.', st.error || ''); clearInterval(timer); }
+    }).catch(function () { message('Cannot reach the server just now.', 'It tries again by itself.'); });
+  }
+  if (!id) { message('No video chosen.'); return; }
+  check();
+  timer = setInterval(check, 4000);
+})();
+</script>
+</body>
+</html>

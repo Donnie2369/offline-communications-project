@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Restart or shut down the server when an admin asks on the Manager (30 Oct 2026; built 31 Oct).
+
+The Manager (in Docker) cannot restart the computer.  It leaves one small file in
+<data>/forms/submissions/manager/power/requests/; systemd starts this helper at once (kj6ttn-power.path).
+The helper:
+  - takes only "restart" or "shutdown" (anything else is set aside, nothing done);
+  - ignores a request older than 10 minutes (e.g. one left from before a power cut), so the server never
+    restarts by itself later;
+  - 13 Nov 2026: does nothing while an update is installing (the update service is running, its lock is held, or
+    its progress says running and is under an hour old); the request is dropped, never kept for later;
+  - a restart asked by the update itself ("Restart when the update finishes", after_update) waits up to 20 minutes
+    for that update to end fully, then restarts only if it finished cleanly;
+  - writes what it did to power/log.jsonl, then restarts or shuts down the computer (Docker stops every program
+    properly first, as for any shutdown).
+  - 22 Nov 2026 (the first Shut down press on the Pi never ran this helper): a timer (kj6ttn-power.timer) also runs it
+    every 30 seconds, so a request the folder watch missed is still done.  A request written before this start of the
+    computer is never acted on (it was meant for the last start), even if it is under 10 minutes old.
+"""
+import calendar
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import time
+
+DATA = os.environ.get('KJ6TTN_DATA', '/home/kj6ttn/docker/auxcomm/data')
+FOLDER = os.path.join(DATA, 'forms', 'submissions', 'manager', 'power')
+REQ = os.path.join(FOLDER, 'requests')
+MAX_AGE = 600
+UPDATE_STATUS = os.path.join(DATA, 'forms', 'submissions', 'manager', 'update', 'status.json')
+UPDATE_LOCK = os.environ.get('KJ6TTN_UPDATE_LOCK', '')
+WAIT_AFTER_UPDATE = float(os.environ.get('KJ6TTN_WAIT_AFTER_UPDATE', '1200'))
+COMMANDS = {'restart': ['systemctl', 'reboot'], 'shutdown': ['systemctl', 'poweroff']}
+
+
+def log(entry):
+    entry['at_server'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    path = os.path.join(FOLDER, 'log.jsonl')
+    if os.path.islink(path):
+        return
+    with open(path, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(entry) + '\n')
+
+
+def update_state():
+    try:
+        if os.path.islink(UPDATE_STATUS):
+            return ''
+        with open(UPDATE_STATUS, encoding='utf-8') as f:
+            st = json.load(f)
+        return str(st.get('state', '')) if isinstance(st, dict) else ''
+    except (OSError, ValueError):
+        return ''
+
+
+def update_running():
+    """13 Nov 2026: '' when no update is installing, otherwise the reason (plain words)."""
+    try:
+        st = subprocess.run(['systemctl', 'is-active', 'kj6ttn-update.service'], capture_output=True, text=True,
+                            timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        st = ''
+    if st in ('active', 'activating', 'reloading'):
+        return 'the update service is running'
+    if UPDATE_LOCK and os.path.isfile(UPDATE_LOCK) and not os.path.islink(UPDATE_LOCK):
+        try:
+            with open(UPDATE_LOCK, 'rb') as fh:
+                try:
+                    fcntl.flock(fh, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    fcntl.flock(fh, fcntl.LOCK_UN)
+                except OSError:
+                    return 'an update holds the update lock'
+        except OSError:
+            pass
+    try:
+        if not os.path.islink(UPDATE_STATUS) and os.path.getsize(UPDATE_STATUS) < 65536:
+            with open(UPDATE_STATUS, encoding='utf-8') as f:
+                st = json.load(f)
+            if isinstance(st, dict) and st.get('state') == 'running':
+                at = calendar.timegm(time.strptime(str(st.get('at', '')), '%Y-%m-%dT%H:%M:%SZ'))
+                if time.time() - at < 3600:
+                    return 'the Updates card says an update is installing'
+    except (OSError, ValueError, OverflowError):
+        pass
+    return ''
+
+
+def boot_time() -> float:
+    """When this start of the computer began (seconds since 1970), or 0 if it can't be read."""
+    try:
+        with open('/proc/uptime', encoding='ascii') as f:
+            return time.time() - float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return 0.0
+
+
+def main():
+    if os.path.islink(FOLDER) or os.path.islink(REQ) or not os.path.isdir(REQ):
+        return 0
+    names = sorted(n for n in os.listdir(REQ) if n.endswith('.json'))
+    todo = None
+    for n in names:
+        p = os.path.join(REQ, n)
+        try:
+            if os.path.islink(p) or os.path.getsize(p) > 4096:
+                raise ValueError('not a plain small file')
+            with open(p, encoding='utf-8') as f:
+                req = json.load(f)
+            mtime = os.path.getmtime(p)
+            age = time.time() - mtime
+        except (OSError, ValueError) as e:
+            log({'done': 'nothing', 'why': 'unreadable request (%s)' % e, 'file': n})
+            os.remove(p)
+            continue
+        os.remove(p)
+        action = req.get('action') if isinstance(req, dict) else None
+        if action not in COMMANDS:
+            log({'done': 'nothing', 'why': 'unknown action', 'file': n})
+        elif age > MAX_AGE:
+            log({'done': 'nothing', 'why': 'request older than 10 minutes', 'action': action, 'by': str(req.get('by', ''))[:40]})
+        elif boot_time() and mtime < boot_time() - 5:
+            log({'done': 'nothing', 'why': 'request from before this start of the computer', 'action': action,
+                 'by': str(req.get('by', ''))[:40]})
+        else:
+            todo = (action, str(req.get('by', ''))[:40], str(req.get('at', ''))[:25], req.get('after_update') is True)
+    if todo:
+        busy = update_running()
+        if todo[3]:                            # asked by the update itself: wait for it to end, then check it
+            end = time.time() + WAIT_AFTER_UPDATE
+            while busy and time.time() < end:
+                time.sleep(2)
+                busy = update_running()
+            if not busy and update_state() != 'done':
+                log({'done': 'nothing', 'why': 'the update did not finish cleanly, so no restart after it',
+                     'action': todo[0], 'by': todo[1]})
+                print('nothing done: the update did not finish cleanly')
+                return 0
+        if busy:
+            log({'done': 'nothing', 'why': 'an update is installing (%s); ask again when it finishes' % busy,
+                 'action': todo[0], 'by': todo[1]})
+            print('nothing done: %s' % busy)
+            return 0
+        log({'done': todo[0], 'by': todo[1], 'asked_at': todo[2]})
+        subprocess.call(['sync'])
+        if '--dry-run' in sys.argv:
+            print('would run: %s' % ' '.join(COMMANDS[todo[0]]))
+            return 0
+        return subprocess.call(COMMANDS[todo[0]])
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

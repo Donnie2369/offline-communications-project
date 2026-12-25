@@ -1,0 +1,10 @@
+{# System problems at the top of the System tab (2026-10-19, system_status.py). The tab shows their count in red. #}
+{% set sp = system_problems() if system_problems is defined else [] %}
+{% if sp %}
+<div class="alert {{ 'alert-danger' if sp|selectattr('level', 'equalto', 'red')|list else 'alert-warning' }} mb-3" role="alert" id="systemProblems">
+  <div class="fw-bold mb-1"><i class="bi bi-exclamation-octagon-fill"></i> {{ sp|length }} system problem{{ '' if sp|length == 1 else 's' }}</div>
+  <ul class="mb-0">
+    {% for p in sp %}<li><strong>{{ p.short }}:</strong> {{ p.text }} <a class="alert-link" href="{{ p.link }}">Go there</a></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}

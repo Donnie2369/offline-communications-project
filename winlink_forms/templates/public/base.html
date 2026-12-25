@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Send a Message{% endblock %}</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/bootstrap-icons.css') }}" rel="stylesheet">
+    {# 6 Nov 2026: the one station look (menu, header, colours) around every public page; see station_look.py. #}
+    {% from '_station_frame.html' import head_links, frame_open, frame_close with context %}
+    {{ head_links() }}
+</head>
+<body class="st-page">
+    {{ frame_open() }}
+    <div class="st-form">
+        {% block content %}{% endblock %}
+    </div>
+    {{ frame_close() }}
+    {# 2026-10-19: no Bootstrap JavaScript on the public pages (none of them uses it, and it stops with a
+       syntax error on iPhones and iPads older than iOS 11.3). #}
+</body>
+</html>

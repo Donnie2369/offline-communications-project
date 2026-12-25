@@ -1,0 +1,206 @@
+{# Kit clock card (2026-10-18, time_view.py). The server is the kit's one trusted clock (chrony);
+   the time watch on the server writes the status every minute. Plan: project note time-plan-20261018.md #}
+{# Labels and values side by side (2026-10-18 22:34: "move these closer together"). #}
+<style>.kv { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1.5rem; }
+  .kv dt { font-weight: 600; } .kv dd { margin: 0; }
+  @media (max-width: 420px) { .kv { grid-template-columns: 1fr; gap: 0; } .kv dd { margin-bottom: .35rem; } }</style>
+<div class="card mb-4" id="timeCard" data-fold="kitclock">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-clock-history"></i> Kit clock</strong>
+    <span class="d-flex align-items-center gap-2">
+      {% if not t.known %}<span class="badge bg-secondary">Not reporting yet</span>
+      {% elif t.level == 'red' %}<span class="badge bg-danger">Needs attention</span>
+      {% elif t.level == 'yellow' %}<span class="badge bg-warning text-dark">Check</span>
+      {% elif t.source_kind == 'gps' %}<span class="badge bg-success">On GPS time</span>
+      {% else %}<span class="badge bg-success">On time</span>{% endif %}
+      <a class="small" href="/info/clock/" target="_blank" rel="noopener">World clock</a>
+    </span>
+  </div>
+  <div class="card-body fold-body">
+    {% for a in t.alarms %}
+    <div class="alert {{ 'alert-danger' if a.level == 'red' else 'alert-warning' }} py-2 small mb-2" role="alert">
+      <i class="bi {{ 'bi-exclamation-octagon-fill' if a.level == 'red' else 'bi-exclamation-triangle' }}"></i> {{ a.text }}
+    </div>
+    {% endfor %}
+
+    {% if t.known %}
+    <dl class="kv small mb-2">
+      <dt>Time source</dt>
+      <dd>{{ t.kind_label }}{% if t.source_name %} <span class="text-muted">({{ t.source_name }}{% if t.stratum %}, stratum {{ t.stratum }}{% endif %})</span>{% endif %}</dd>
+      <dt>Server clock</dt>
+      <dd>{{ t.offset_text }}, estimated error {{ t.error_text }}</dd>
+      <dt>Drift (used when cut off)</dt>
+      <dd>{{ t.drift_text }}</dd>
+      <dt>Authenticated servers</dt>
+      <dd>{{ t.nts_count if t.nts_count is not none else '?' }} (NTS){% if t.agree_count is not none %}, {{ t.agree_count }} in agreement{% endif %}</dd>
+      <dt>GPS</dt>
+      <dd>{% if not t.gps.present %}<span class="text-muted">Not fitted yet</span>
+        {% elif t.gps.held %}<span class="text-danger fw-bold">Switched off</span>
+        {% elif t.gps.used %}In use{% if t.gps.vs_internet is not none %}, {{ '%+.3f'|format(t.gps.vs_internet) }} s from the internet servers{% endif %}
+        {% else %}Fitted, not in use now{% endif %}</dd>
+      {% if t.holdover_since %}<dt>On its own clock since</dt><dd>{{ t.holdover_since|ktime }}</dd>{% endif %}
+      <dt>Last check</dt>
+      <dd>{{ t.age }} ago{% if t.pending %} <span class="text-muted">(a request is waiting)</span>{% endif %}</dd>
+    </dl>
+    {% endif %}
+
+    {# 30 Oct 2026 : compare with the device in hand, and let an admin set the server from it. #}
+    <div id="timeDevice" class="small mb-2" data-server-ms="{{ server_ms }}" hidden>
+      <span id="timeDeviceLine"></span>
+      {% if is_admin %}
+      <form method="POST" action="{{ url_for('time_view.time_action', action='set') }}" id="timeSetForm" class="mt-2" hidden>{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="device_ms" id="timeDeviceMs" value="">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="checked" value="1" id="timeSetChecked" required>
+          <label class="form-check-label" for="timeSetChecked">I checked this device's time against another clock (a phone, WWV)</label>
+        </div>
+        <button title="Set the server's clock to the time on this phone or laptop" class="btn btn-danger btn-sm" type="submit"><i class="bi bi-phone"></i> Set the server clock to this device's time</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if is_admin %}
+    {# 30 Oct 2026 : or type the time by hand, from WWV or a trusted clock, and press Set on that second. #}
+    <details class="mb-2 small" id="timeHandBox">
+      <summary>Set the time by hand (WWV, a watch)</summary>
+      <form method="POST" action="{{ url_for('time_view.time_action', action='set') }}" id="timeHandForm" class="mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <p class="mb-2">Type the date and time a little ahead, then press <strong>Set</strong> exactly as that second arrives
+          (WWV: at the tone, and WWV gives <strong>UTC</strong>).</p>
+        <div class="d-flex flex-wrap gap-2 align-items-end mb-2">
+          <label class="m-0">Date<br><input type="date" id="timeHandDate" class="form-control form-control-sm" required></label>
+          <label class="m-0">Time<br><input type="time" step="1" id="timeHandTime" class="form-control form-control-sm" required></label>
+          <label class="m-0">Zone<br><select id="timeHandZone" class="form-select form-select-sm">
+            <option value="local">Local (this device's zone)</option><option value="utc">UTC (as WWV says it)</option></select></label>
+        </div>
+        <input type="hidden" name="typed_ms" id="timeHandMs" value="">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="checked" value="1" id="timeHandChecked" required>
+          <label class="form-check-label" for="timeHandChecked">I checked this time against WWV or a trusted clock</label>
+        </div>
+        <button class="btn btn-danger btn-sm" type="submit" title="Press exactly when the typed second arrives"><i class="bi bi-clock"></i> Set</button>
+      </form>
+    </details>
+    <script>
+    (function () {
+      var f = document.getElementById('timeHandForm'); if (!f) return;
+      var d = document.getElementById('timeHandDate'), t = document.getElementById('timeHandTime'),
+          z = document.getElementById('timeHandZone'), out = document.getElementById('timeHandMs');
+      function two(n) { return (n < 10 ? '0' : '') + n; }
+      function fill() {   // the next full minute, in the chosen zone, as a starting point
+        var n = new Date(Date.now() + 60000), u = z.value === 'utc';
+        d.value = (u ? n.getUTCFullYear() : n.getFullYear()) + '-' + two((u ? n.getUTCMonth() : n.getMonth()) + 1) + '-' + two(u ? n.getUTCDate() : n.getDate());
+        t.value = two(u ? n.getUTCHours() : n.getHours()) + ':' + two(u ? n.getUTCMinutes() : n.getMinutes()) + ':00';
+      }
+      fill(); z.addEventListener('change', fill);
+      f.addEventListener('submit', function () {
+        var p = d.value.split('-').map(Number), q = (t.value + ':00').split(':').map(Number), ms;
+        if (p.length !== 3 || q.length < 3) { out.value = ''; return; }
+        ms = z.value === 'utc' ? Date.UTC(p[0], p[1] - 1, p[2], q[0], q[1], q[2]) : new Date(p[0], p[1] - 1, p[2], q[0], q[1], q[2]).getTime();
+        out.value = isNaN(ms) ? '' : String(ms);
+      });
+    })();
+    </script>
+    {% endif %}
+    <script>
+    (function () {
+      var box = document.getElementById('timeDevice'); if (!box) return;
+      var loaded = performance.now(), serverMs = Number(box.dataset.serverMs);
+      function fmt(ms) { return new Date(ms).toLocaleString([], {dateStyle: 'medium', timeStyle: 'medium'}); }
+      function draw() {
+        var now = Date.now(), server = serverMs + (performance.now() - loaded), diff = (server - now) / 1000;
+        var line = document.getElementById('timeDeviceLine'), form = document.getElementById('timeSetForm');
+        if (Math.abs(diff) < 60) {
+          line.innerHTML = '<i class="bi bi-check-circle text-success"></i> The server matches this device (within a minute).';
+          if (form) form.hidden = true;
+        } else {
+          var a = Math.abs(diff), w = a >= 86400 ? Math.round(a / 86400) + ' days' : a >= 3600 ? Math.round(a / 3600) + ' hours' : Math.round(a / 60) + ' minutes';
+          line.innerHTML = '<span class="text-danger fw-bold"><i class="bi bi-exclamation-octagon-fill"></i> The server is ' + w + ' ' +
+            (diff < 0 ? 'behind' : 'ahead of') + ' this device.</span><br>Server: ' + fmt(server) + '<br>This device: ' + fmt(now);
+          if (form) form.hidden = false;
+        }
+        box.hidden = false;
+      }
+      draw(); setInterval(draw, 5000);
+      var f = document.getElementById('timeSetForm');
+      if (f) f.addEventListener('submit', function () { document.getElementById('timeDeviceMs').value = String(Date.now()); });
+    })();
+    </script>
+
+    {% if is_staff %}
+    <div class="d-flex flex-wrap gap-2 align-items-start mb-2">
+      <form method="POST" action="{{ url_for('time_view.time_action', action='check') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+        <button title="Check the server clock against its time sources now" class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-arrow-repeat"></i> Check now</button>
+      </form>
+      {% if is_admin and t.gps.present %}
+        {% if t.gps.held %}
+        <form method="POST" action="{{ url_for('time_view.time_action', action='gps_on') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Take the time from the GPS again" class="btn btn-outline-success btn-sm" type="submit"><i class="bi bi-geo-alt"></i> Use GPS again</button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ url_for('time_view.time_action', action='gps_off') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Stop taking the time from the GPS" class="btn btn-outline-warning btn-sm" type="submit"><i class="bi bi-geo-alt"></i> Stop using GPS</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </div>
+    {% if is_admin %}
+    <details class="mb-2"{% if t.alarms|selectattr('code', 'equalto', 'refused_jump')|list %} open{% endif %}>
+      <summary class="small">Accept the new time (only after checking)</summary>
+      <form method="POST" action="{{ url_for('time_view.time_action', action='accept') }}" class="mt-2 small">{{ csrf_field() if csrf_field is defined else '' }}
+        <p class="mb-1">The clock refuses any correction bigger than 5 seconds, so a faked time source can't move it.
+          If the server itself is wrong (for example after days with no time source), check the time first, then accept:
+          the time service restarts and its first update may set the clock.</p>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="checked" value="1" id="timeChecked" required>
+          <label class="form-check-label" for="timeChecked">I checked the time against WWV or a phone</label>
+        </div>
+        <button title="Set the server clock to the new time" class="btn btn-outline-danger btn-sm" type="submit">Accept the new time</button>
+      </form>
+    </details>
+    {% endif %}
+    {% endif %}
+
+    <details class="mb-2">
+      <summary class="small">If the clock banner turns red: what to do</summary>
+      <ol class="small mt-2 mb-1">
+        <li><strong>Don't change anything yet.</strong> The server is already holding its own steady clock.</li>
+        <li><strong>Check the time yourself.</strong> Tune the HF radio to <strong>WWV</strong> on 2.5, 5, 10, 15 or 20 MHz
+          (or WWVH): a voice gives the time in UTC every minute, no internet needed. A cell phone's time is a second opinion.</li>
+        <li><strong>Server right:</strong> leave GPS off until the cause is found; press "Use GPS again" when it agrees.
+          <strong>Server wrong:</strong> tick the box and press "Accept the new time", or set it by hand from WWV.</li>
+        <li>Check the PBX and phones show the right time (they take it from this server, 192.168.208.83).</li>
+      </ol>
+    </details>
+
+    {% if t.sources %}
+    <details class="mb-2">
+      <summary class="small">{{ t.sources|length }} time source{{ '' if t.sources|length == 1 else 's' }}</summary>
+      <div class="table-responsive">
+      <table class="table table-sm small mb-0 mt-1">
+        <thead><tr><th>Source</th><th>State</th><th>Reach</th><th>Offset</th><th>Error</th><th>Auth</th></tr></thead>
+        <tbody>
+        {% for s in t.sources %}
+          <tr>
+            <td>{{ s.name }}{% if s.kind == 'gps' %} <span class="badge bg-info text-dark">GPS</span>{% endif %}</td>
+            <td>{% if s.held %}switched off{% elif s.state == '*' %}<strong>in use</strong>{% elif s.state == '+' %}agrees{% elif s.state == '-' %}standby{% elif s.state == 'x' %}<span class="text-danger">disagrees</span>{% elif s.state == '~' %}too unsteady{% else %}not answering{% endif %}</td>
+            <td>{{ s.reach_pct }}%</td>
+            <td>{{ s.offset_text }}</td>
+            <td>{{ s.error_text }}</td>
+            <td>{% if s.nts %}<i class="bi bi-shield-check text-success" title="Authenticated (NTS)"></i>{% elif s.kind == 'internet' %}<span class="text-muted">no</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if t.events %}
+    <details>
+      <summary class="small">Recent clock events</summary>
+      <ul class="small mt-1 mb-0">
+        {% for e in t.events[:10] %}<li><span class="text-muted">{{ e.at|ktime }}</span> {{ e.text }}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+</div>

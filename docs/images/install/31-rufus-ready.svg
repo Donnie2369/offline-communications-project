@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='240' viewBox='0 0 760 240' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13'>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#d1242f'/></marker></defs>
+<text x='24' y='28' font-size='15' font-weight='600' fill='#1f2328'>Rufus has finished when the bar is full and says READY</text>
+<rect x='24' y='44' width='470' height='170' rx='6' fill='#f3f3f3' stroke='#8c959f' stroke-width='1'/>
+<rect x='24' y='44' width='470' height='28' rx='6' fill='#e6ecf5' stroke='#e6ecf5' stroke-width='1'/>
+<text x='36' y='63' font-size='12' fill='#1f2328'>Rufus <tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan></text>
+<text x='44' y='94' font-size='17' fill='#1f2328' font-weight='600'>Status</text>
+<rect x='44' y='108' width='430' height='26' rx='2' fill='#2da44e' stroke='#2da44e' stroke-width='1'/>
+<text x='259' y='126' font-size='13' fill='#ffffff' font-weight='700' text-anchor='middle'>READY</text>
+<rect x='40' y='104' width='438' height='34' rx='4' fill='none' stroke='#d1242f' stroke-width='3'/>
+<rect x='300' y='162' width='80' height='28' rx='4' fill='#ffffff' stroke='#8c959f' stroke-width='1'/>
+<text x='340' y='181' font-size='12' fill='#57606a' text-anchor='middle'>START</text>
+<rect x='392' y='162' width='80' height='28' rx='4' fill='#ffffff' stroke='#8c959f' stroke-width='1'/>
+<text x='432' y='181' font-size='12' fill='#1f2328' text-anchor='middle'>CLOSE</text>
+<rect x='512' y='84' width='230' height='66' rx='6' fill='#fff8f0' stroke='#d1242f' stroke-width='1'/>
+<text x='522' y='106' font-size='12' fill='#1f2328'>Done. Press CLOSE, then take</text>
+<text x='522' y='124' font-size='12' fill='#1f2328'>the stick out (safely remove</text>
+<text x='522' y='142' font-size='12' fill='#1f2328'>it first if Windows offers).</text>
+<line x1='512' y1='110' x2='480' y2='118' stroke='#d1242f' stroke-width='2.5' marker-end='url(#a)'/>
+</svg>

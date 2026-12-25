@@ -1,0 +1,209 @@
+{% extends "public/base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+
+    <div class="card mb-4">
+      <div class="card-header">
+        <h2 class="mb-1">Send a welfare message</h2>
+        <p class="mb-0 text-muted">
+          Let someone outside the affected area know you are safe. Amateur radio
+          operators relay these messages by hand, free of charge.
+        </p>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-secondary small mb-0">
+          <strong>Before you start.</strong> This is a one-way message and there is no
+          guarantee of delivery &mdash; volunteers make their best effort on every one.
+          Keep it to {{ max_groups }} words or fewer. Tell us as much as you know about
+          the person you are writing to: a name, a town and a state are enough to start,
+          and a phone number or email makes delivery far more likely.
+        </div>
+      </div>
+    </div>
+
+    {% if no_stick %}
+    {# 17 Nov 2026: a boot stick laptop with no message stick in keeps messages only in memory #}
+    <div class="alert alert-warning" role="status" id="noStickNote">
+      <strong>Please tell a volunteer before you start:</strong> the message stick is not plugged in.
+      You can still write your message, but it is only safe once a volunteer puts the stick in.
+    </div>
+    {% endif %}
+
+    {% if errors %}
+    {# 25 Oct 2026: amber, not red. A box to fix is not an emergency (see docs/WELLBEING-GUIDE.md). #}
+    <div class="alert alert-warning" role="alert">
+      <strong>Almost there. Please check:</strong>
+      <ul class="mb-0 mt-2">
+        {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <form method="POST" novalidate>{{ csrf_field() if csrf_field is defined else '' }}
+      <p class="small text-muted mb-2">Boxes marked * are needed. Everything else helps but is optional.</p>
+
+      <div class="card mb-3">
+        <div class="card-header"><strong>Who is the message for?</strong></div>
+        <div class="card-body">
+
+          <div class="mb-3">
+            <label for="name" class="form-label">Their full name <span class="text-secondary">*</span></label>
+            <input type="text" class="form-control" id="name" name="name" maxlength="35"
+                   value="{{ form_data.get('name', '') }}" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="address" class="form-label">Street address</label>
+            <input type="text" class="form-control" id="address" name="address" maxlength="75"
+                   value="{{ form_data.get('address', '') }}">
+          </div>
+
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label for="city" class="form-label">City or town <span class="text-secondary">*</span></label>
+              <input type="text" class="form-control" id="city" name="city" maxlength="50"
+                     value="{{ form_data.get('city', '') }}" required>
+            </div>
+            <div class="col-md-4 mb-3">
+              <label for="state" class="form-label">State or province <span class="text-secondary">*</span></label>
+              <select class="form-select" id="state" name="state" required>
+                <option value="">Choose one&hellip;</option>
+                {% for group in states %}
+                <optgroup label="{{ group.label }}">
+                  {% for option in group.options %}
+                  <option value="{{ option.code }}"
+                          {% if form_data.get('state') == option.code %}selected{% endif %}>
+                    {{ option.name }} ({{ option.code }})
+                  </option>
+                  {% endfor %}
+                </optgroup>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4 mb-3">
+              <label for="zip" class="form-label">ZIP or postal code</label>
+              <input type="text" class="form-control" id="zip" name="zip" maxlength="10"
+                     value="{{ form_data.get('zip', '') }}">
+              <small class="text-muted">Leave blank if unsure.</small>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label for="phone" class="form-label">Their phone number</label>
+              <input type="tel" class="form-control" id="phone" name="phone"
+                     placeholder="555 555 5555" value="{{ form_data.get('phone', '') }}">
+              <small class="text-muted">10 digits. Leave blank rather than guessing.</small>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label for="email" class="form-label">Their email address</label>
+              <input type="email" class="form-control" id="email" name="email"
+                     value="{{ form_data.get('email', '') }}">
+            </div>
+          </div>
+
+          <p class="small text-muted mb-0">
+            Give at least one of: street address, phone number, or email.
+          </p>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header">
+          <strong>What do you want to tell them?</strong>
+        </div>
+        <div class="card-body">
+
+          <p class="small text-muted">Tap any of these to add it to your message:</p>
+          <div class="mb-3 d-flex flex-wrap gap-1">
+            {% for text in short_texts %}
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    onclick="addText(this.textContent.trim())">{{ text }}</button>
+            {% endfor %}
+          </div>
+
+          <div class="mb-2">
+            <label for="message_text" class="form-label">Message <span class="text-secondary">*</span></label>
+            <textarea class="form-control" id="message_text" name="message_text" rows="4"
+                      required oninput="countGroups()">{{ form_data.get('message_text', '') }}</textarea>
+          </div>
+          <div id="groupCount" class="small text-muted mb-3">&nbsp;</div>
+
+          <div class="mb-3">
+            <label for="op_note" class="form-label">Note for delivery <span class="text-muted small">(optional: you can skip this)</span></label>
+            <select class="form-select" id="op_note" name="op_note"
+                    onchange="var o=document.getElementById('opNoteOtherBox');o.hidden=(this.value!=='OTHER');if(!o.hidden)document.getElementById('op_note_other').focus();">
+              <option value="">No note (fine for most messages)</option>
+              {% for value, label in delivery_note_options %}
+              <option value="{{ value }}" {% if form_data.get('op_note') == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+              <option value="OTHER" {% if form_data.get('op_note') == 'OTHER' %}selected{% endif %}>Other (type your own)</option>
+            </select>
+            <div id="opNoteOtherBox" class="mt-2" {% if form_data.get('op_note') != 'OTHER' %}hidden{% endif %}>
+              <input type="text" class="form-control" id="op_note_other" name="op_note_other" maxlength="{{ delivery_note_max }}"
+                     value="{{ form_data.get('op_note_other', '') }}" placeholder="e.g. MAY BE AT WORK UNTIL 5 PM"
+                     oninput="document.getElementById('opNoteCount').textContent=this.value.length">
+              <small class="text-muted"><span id="opNoteCount">{{ form_data.get('op_note_other', '')|length }}</span> of {{ delivery_note_max }} characters. Capital letters, numbers, spaces and / only.</small>
+            </div>
+            <small class="text-muted d-block">Tells the radio volunteer how best to deliver it. Not part of your message. The volunteer may call or text from a number they don't know.</small>
+          </div>
+
+          <div class="mb-3">
+            <label for="signature" class="form-label">Your full name <span class="text-secondary">*</span></label>
+            <input type="text" class="form-control" id="signature" name="signature" maxlength="35"
+                   value="{{ form_data.get('signature', '') }}" required>
+            <small class="text-muted">Every message is signed, so they know who it is from.</small>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mb-5">
+        <a href="/" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary btn-lg">Send message</button>
+      </div>
+      <p class="small text-muted text-end mb-5" style="margin-top:-2rem">This is a shared, public system. It records the device and network used to send each message (kept by the radio operators, not sent with your message).</p>
+    </form>
+
+  </div>
+</div>
+
+<script>
+  var MAX_GROUPS = {{ max_groups }};
+
+  // Mirrors rri_radiogram.format_message_text closely enough to warn the sender
+  // before they submit. The server's count is the one that decides.
+  function countGroups() {
+    var field = document.getElementById('message_text');
+    var text = field.value
+      .replace(/(\d)\.(\d)/g, '$1R$2')
+      .replace(/([^\d])\.(\S)/g, '$1 DOT $2')
+      .replace(/([^\d])\.\s/g, '$1 X ')
+      .replace(/\.\s*$/, '')
+      .replace(/-/g, ' DASH ')
+      .replace(/\?/g, ' QUERY ')
+      .replace(/@/g, ' ATSIGN ')
+      .replace(/_/g, ' UNDERSCORE ')
+      .replace(/\\/g, ' BACKSLASH ')
+      .replace(/[,!:"+;~'#%()&*<$^{}\[\]`|=]/g, '')
+      .replace(/>/g, ' ')
+      .trim();
+    var groups = text ? text.split(/\s+/).length : 0;
+
+    var label = document.getElementById('groupCount');
+    label.textContent = groups + ' of ' + MAX_GROUPS + ' words';
+    label.className = 'small mb-3 ' + (groups > MAX_GROUPS ? 'text-danger fw-bold' : 'text-muted');
+  }
+
+  function addText(text) {
+    var field = document.getElementById('message_text');
+    field.value = (field.value.trim() + ' ' + text).trim();
+    countGroups();
+    field.focus();
+  }
+
+  countGroups();
+</script>
+{% endblock %}

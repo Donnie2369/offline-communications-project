@@ -1,0 +1,12 @@
+{% extends 'site/base.html' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+{% if intro %}<p>{{ intro }}</p>{% endif %}
+<h1>{{ heading }}</h1>
+{% if info %}{{ info }}{% endif %}
+{% for p in posts %}
+<div class="st-post">{{ p.html }}</div>
+{% else %}
+<p class="st-muted">Nothing has been posted yet.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube – Puzzles</title><link rel="stylesheet" href="../games.css"><link rel="stylesheet" href="puzzles.css">
+<script src="cube.js"></script>
+</head>
+<body><div class="wrap">
+  <a class="back" href="./">&#8592; Puzzles</a>
+  <h1>Cube</h1>
+  <p class="how">Roll the cube to pick up all the blue squares.</p>
+  <div id="puzzle" style="display: none">
+    <div class="tools">
+      <button type="button" class="ghost" id="new">New</button>
+      <button type="button" class="ghost" id="restart">Restart</button>
+      <button type="button" class="ghost" id="undo">Undo</button>
+      <button type="button" class="ghost" id="redo">Redo</button>
+      <button type="button" class="ghost" id="solve">Solve</button>
+      <select id="gametype" aria-label="Size and difficulty"></select>
+    </div>
+    <div class="board"><div id="resizable" style="position:relative; left:0; top:0">
+      <canvas style="display: block" id="puzzlecanvas" width="1" height="1" tabindex="1" aria-label="Cube puzzle"></canvas>
+      <div id="statusbarholder" style="display: block"></div>
+    </div></div>
+    
+    
+    <div hidden><button type="button" id="specific">Game ID</button><button type="button" id="random">Seed</button>
+      <a id="permalink-desc">id</a><a id="permalink-seed">seed</a></div>
+  </div>
+  <div id="apology" class="msg">Loading the puzzle… If it never appears, this browser is too old for it; try another game.</div>
+  <details open><summary>How to play</summary>
+  <p><strong>On a phone or tablet:</strong> tap where the instructions say "click"; drag works too. Use the menu above the puzzle for other sizes and difficulty levels.</p>
+  <p>
+Roll the cube around the grid, picking up the blue squares on its
+faces. Try to get all the blue squares on to the object at the same
+time, in as few moves as possible.
+<p>
+Use the arrow keys to roll the cube, or click the mouse where you
+want it to roll towards. After every roll, the grid square and cube
+face that you brought into contact swap their colours, so that a
+non-blue cube face can pick up a blue square, but a blue face rolled
+on to a non-blue square puts it down again.
+<p>
+When you have mastered the cube, use the Type menu to select other
+regular solids!
+
+  </details>
+  <p class="credit">From Simon Tatham's Portable Puzzle Collection (free software, MIT licence). <a href="credits.html">Credits</a></p>
+</div>
+<script src="phone.js"></script>
+</body></html>

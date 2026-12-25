@@ -1,0 +1,8 @@
+# KJ6TTN server (2026-10-17): open any USB drive or stick by itself, at
+# /media/kj6ttn-usb/<UUID>, so the Manager can use it for the data backup
+# (several numbered drives) and, later, the USB message hand-off.
+# Nothing is written to a drive until an admin chooses it on the Manager.
+# Drives listed in /etc/fstab (the first backup drive) are left to fstab.
+# 2026-10-20: match on the USB parent (SUBSYSTEMS=="usb") instead of ID_BUS=="usb": fast drives that use
+# the "uas" driver (SanDisk Extreme and most USB 3 SSDs) report ID_BUS=scsi and were never opened.
+ACTION=="add", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_UUID}=="?*", RUN+="/usr/local/sbin/kj6ttn-usb-mount $env{DEVNAME} $env{ID_FS_UUID} $env{ID_FS_TYPE}"

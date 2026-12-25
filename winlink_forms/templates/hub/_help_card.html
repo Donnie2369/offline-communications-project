@@ -1,0 +1,181 @@
+{# Get help (8 Nov 2026): help_request.py.  Admins and operators send a help request to the project team, with the
+   station's report if ticked.  Joined stations send it at once; otherwise it waits for the next check-in.  Admins see
+   every request and its state; an operator sees the ones they sent.  Download gives the saved file (USB stick, email).
+   24 Nov 2026: pictures and text logs (drag and drop, choose, or paste a screenshot; help_files.py makes them safe),
+   reply-to email, kind of problem, urgent, a character counter, the text kept if the page reloads, and whether the
+   internet is there right now. #}
+<div class="card mb-4" id="helpCard">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-life-preserver"></i> Get help</strong>
+    {% if waiting %}<span class="badge bg-warning text-dark">{{ waiting }} waiting to send</span>{% endif %}
+  </div>
+  <div class="card-body small">
+    <p class="mb-2">Something not working? Tell the project team here. They see which station it is, its version and its
+      contact, and reply by email.</p>
+    <p class="mb-2" id="helpInternet"><i class="bi bi-wifi"></i> <b>Sending needs an internet connection.</b> With none, your
+      request is saved here and goes by itself the next time this server is online (or press <b>Download</b> and email the file).
+      <span id="helpOnline" class="badge bg-light text-dark border" title="Checks whether the project hub answers right now">Checking the connection&hellip;</span></p>
+    {% if not joined %}<div class="alert alert-warning py-1 mb-2" id="helpNotJoined">This server has not joined the project hub,
+      so a request is saved here and goes once it joins and checks in (System &rsaquo; Hub). Meanwhile press <b>Download</b>
+      and email the file to the project team, or carry it on a USB stick.</div>{% endif %}
+    <form method="POST" action="{{ url_for('help_request.send_view') }}" class="mb-2" enctype="multipart/form-data" id="helpForm">{{ csrf_field() if csrf_field is defined else '' }}
+      <label class="form-label mb-0" for="helpMessage">What is wrong?</label>
+      <textarea id="helpMessage" name="message" rows="4" maxlength="5000" class="form-control form-control-sm" required
+        placeholder="What you did, what you expected, and what happened instead"></textarea>
+      <div class="d-flex justify-content-between flex-wrap gap-2 mt-1">
+        <span class="text-muted">Please don't type passwords or the names of people at the shelter.</span>
+        <span class="text-muted" id="helpCount" aria-live="polite">0 of 5,000 characters</span>
+      </div>
+      <div class="row g-2 mt-1">
+        <div class="col-sm-5">
+          <label class="form-label mb-0" for="helpKind">What kind of problem? <span class="text-muted">(optional)</span></label>
+          <select class="form-select form-select-sm" id="helpKind" name="kind" title="Helps the project team sort requests">
+            <option value="">Choose&hellip;</option>
+            {% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-7">
+          <span class="form-label mb-0 d-block">Is this stopping you right now?</span>
+          <div class="form-check form-check-inline mt-1"><input class="form-check-input" type="radio" name="urgent" id="helpUrgentYes" value="yes">
+            <label class="form-check-label" for="helpUrgentYes">Yes, urgent</label></div>
+          <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="urgent" id="helpUrgentNo" value="no" checked>
+            <label class="form-check-label" for="helpUrgentNo">No</label></div>
+        </div>
+      </div>
+      <label class="form-label mb-0 mt-2" for="helpReplyTo">Reply to <span class="text-muted">(optional; the station's contact if left as it is)</span></label>
+      <input type="email" class="form-control form-control-sm" id="helpReplyTo" name="reply_to" maxlength="254" value="{{ contact_email }}"
+             placeholder="jo@example.org" autocomplete="email" style="max-width: 28rem">
+
+      {# Pictures and text logs: drag and drop, choose, or paste (Ctrl+V) a screenshot #}
+      <div class="mt-2"><span class="form-label mb-0 d-block">Pictures or logs <span class="text-muted">(optional)</span></span>
+        <div class="text-muted mb-1" id="helpLimits">{{ limit_text }} {{ accept_text }}. Not taken: SVG, PDF, Office files, zips, programs.
+          <a href="{{ url_for('guide.guide_page') }}#taking-a-screenshot" target="_blank" rel="noopener" title="Windows, Mac, iPhone and Android">How to take a screenshot</a></div>
+        <label for="helpFiles" class="help-drop d-block text-center p-2 mb-1" id="helpDrop" tabindex="0">
+          <i class="bi bi-images fs-4 d-block"></i>
+          <span class="fw-semibold">Drag pictures or logs here</span>, click to choose them, or press <b>Ctrl+V</b> to paste a screenshot
+        </label>
+        <input type="file" class="d-none" id="helpFiles" name="files" multiple
+               accept="{{ (pictures + texts)|join(',') }},image/png,image/jpeg,image/webp,image/gif,text/plain">
+        <div class="alert alert-danger small py-1 px-2 mb-1 d-none" id="helpRefused" role="alert"></div>
+        <div class="d-flex flex-wrap gap-2" id="helpThumbs"></div>
+        <div class="text-muted d-none" id="helpPrivacy"><i class="bi bi-eye"></i> Check your pictures don't show people's names, messages or passwords. Photos lose their location and camera details before they are sent.</div>
+      </div>
+
+      <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="helpReport" name="include_report" value="yes" checked>
+        <label class="form-check-label" for="helpReport">Include the station's report (no passwords; phone numbers and emails blanked)</label></div>
+      <button class="btn btn-sm btn-primary mt-1" id="helpSend" title="Send it now; with no internet it waits for the next check-in"><i class="bi bi-send"></i> Send to the project team</button>
+    </form>
+    {% if rows %}
+    <div class="table-responsive"><table class="table table-sm mb-0" id="helpHistory">
+      <tr><th>Written</th><th>What is wrong</th><th>State</th><th></th></tr>
+      {% for r in rows %}<tr>
+        <td class="text-nowrap">{{ r.made_at|ktime }}{% if is_admin and r.role %}<br><span class="text-muted">by an {{ r.role }}</span>{% endif %}</td>
+        <td>{% if r.urgent %}<span class="badge bg-danger">urgent</span> {% endif %}{{ r.message[:120] }}{% if r.message|length > 120 %}...{% endif %}
+          {% if r.with_report or r.files_text %}<br><span class="text-muted">with {% if r.with_report %}the station's report{% endif %}{% if r.with_report and r.files_text %} and {% endif %}{{ r.files_text }}</span>{% endif %}</td>
+        <td>{% if r.state == 'sent' %}<span class="text-success">Sent</span> {{ r.sent_at|ktime }}{% if r.files_waiting %}<br><span class="text-warning">a file is still going</span>{% endif %}{% if r.hub_state == 'seen' %}<br>seen by the project team{% elif r.hub_state == 'done' %}<br>done{% endif %}
+          {% elif r.state == 'refused' %}<span class="text-danger">Not sent</span>: {{ r.last_error }}. Download it and email it.
+          {% else %}<span class="text-warning">Waiting to send</span>{% if r.last_error %}<br><span class="text-muted">last try: {{ r.last_error }}</span>{% endif %}{% endif %}</td>
+        <td><a class="btn btn-sm btn-outline-secondary" title="Download this request{% if r.files_text %} and its files as a zip{% else %} as a text file{% endif %} (to email it or carry it on a USB stick)"
+               href="{{ url_for('help_request.download_view', ref=r.ref) }}"><i class="bi bi-download"></i> Download</a></td>
+      </tr>{% endfor %}
+    </table></div>
+    {% endif %}
+  </div>
+</div>
+<style>
+  .help-drop { border: 2px dashed #9aa5ae; border-radius: 10px; background: #f8f9fa; cursor: pointer; max-width: 32rem; }
+  .help-drop:hover, .help-drop:focus, .help-drop-on { border-color: #0d6efd; background: #e7f1ff; outline: none; }
+  .help-thumb { position: relative; width: 96px; border: 1px solid #ccd; border-radius: 6px; padding: 3px; background: #fff; font-size: .75rem; }
+  .help-thumb img { width: 88px; height: 66px; object-fit: cover; display: block; border-radius: 3px; }
+  .help-thumb .help-x { position: absolute; top: -8px; right: -8px; border: 0; border-radius: 50%; width: 22px; height: 22px;
+                        background: #dc3545; color: #fff; line-height: 20px; padding: 0; font-weight: bold; }
+  .help-thumb .help-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+<script>
+(function () {
+  var form = document.getElementById('helpForm'); if (!form) return;
+  var text = document.getElementById('helpMessage'), count = document.getElementById('helpCount');
+  var input = document.getElementById('helpFiles'), drop = document.getElementById('helpDrop');
+  var thumbs = document.getElementById('helpThumbs'), refused = document.getElementById('helpRefused');
+  var privacy = document.getElementById('helpPrivacy');
+  var MAX = {{ max_files }}, MAXSIZE = {{ max_upload }};
+  var OK = {{ (pictures + texts)|tojson }};
+  var WHY = [[['.svg', '.svgz', '.pdf', '.ai', '.eps', '.ps'], 'drawing files can carry hidden code; take a screenshot (PNG) instead'],
+             [['.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.odt', '.ods', '.rtf'], 'Office files can carry code; take a screenshot, or copy the text into the box'],
+             [['.zip', '.7z', '.rar', '.tar', '.gz', '.tgz', '.bz2', '.xz'], 'archives are not taken; send the files inside one by one']];
+  var chosen = [];
+  var KEY = 'kj6ttn-help-draft';
+
+  // The typed text is kept if the page reloads or a send is refused (this browser tab only).
+  try { if (!text.value && sessionStorage.getItem(KEY)) text.value = sessionStorage.getItem(KEY); } catch (e) {}
+  function counted() {
+    count.textContent = text.value.length.toLocaleString() + ' of 5,000 characters';
+    try { sessionStorage.setItem(KEY, text.value); } catch (e) {}
+  }
+  text.addEventListener('input', counted); counted();
+  var flashOk = document.querySelector('.alert-success');
+  if (flashOk && /^\s*Sent/.test(flashOk.textContent)) { try { sessionStorage.removeItem(KEY); } catch (e) {} text.value = ''; counted(); }
+
+  function ext(name) { var i = name.lastIndexOf('.'); return i < 0 ? '' : name.slice(i).toLowerCase(); }
+  function say(msg) { refused.textContent = msg; refused.classList.toggle('d-none', !msg); }
+  function why(file) {
+    var e = ext(file.name);
+    if (OK.indexOf(e) >= 0) {
+      return file.size > MAXSIZE ? '"' + file.name + '" is ' + Math.round(file.size / 1e6) + ' MB; the most is 15 MB before shrinking. Take a screenshot instead.' : '';
+    }
+    for (var i = 0; i < WHY.length; i++) if (WHY[i][0].indexOf(e) >= 0) return '"' + file.name + '": ' + (e || 'these').toUpperCase().replace('.', '') + ' files are not taken: ' + WHY[i][1] + '.';
+    return '"' + file.name + '": ' + (e ? e.toUpperCase().replace('.', '') + ' files are' : 'files with no extension are') + ' not taken. Pictures (PNG, JPG, WebP, GIF, HEIC) or text logs (.txt, .log, .csv) only.';
+  }
+  function sync() {
+    try { var dt = new DataTransfer(); chosen.forEach(function (f) { dt.items.add(f); }); input.files = dt.files; } catch (e) {}
+    thumbs.innerHTML = '';
+    chosen.forEach(function (f, i) {
+      var box = document.createElement('div'); box.className = 'help-thumb';
+      if (/^image\//.test(f.type) && /\.(png|jpe?g|webp|gif)$/i.test(f.name)) {
+        var img = document.createElement('img'); img.alt = f.name; img.src = URL.createObjectURL(f); box.appendChild(img);
+      } else {
+        var ic = document.createElement('div'); ic.className = 'text-center fs-3'; ic.innerHTML = '<i class="bi bi-file-text"></i>'; box.appendChild(ic);
+      }
+      var n = document.createElement('span'); n.className = 'help-name'; n.textContent = f.name; n.title = f.name; box.appendChild(n);
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'help-x'; x.textContent = '×';
+      x.title = 'Remove ' + f.name; x.setAttribute('aria-label', 'Remove ' + f.name);
+      x.addEventListener('click', function () { chosen.splice(i, 1); say(''); sync(); });
+      box.appendChild(x); thumbs.appendChild(box);
+    });
+    privacy.classList.toggle('d-none', !chosen.length);
+  }
+  function add(list) {
+    say('');
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i], w = why(f);
+      if (w) { say(w); continue; }
+      if (chosen.length >= MAX) { say('At most ' + MAX + ' files: remove one first.'); break; }
+      chosen.push(f);
+    }
+    sync();
+  }
+  input.addEventListener('change', function () { var l = Array.prototype.slice.call(input.files); chosen = []; add(l); });
+  ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('help-drop-on'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('help-drop-on'); }); });
+  drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) add(e.dataTransfer.files); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  // Paste a screenshot (Ctrl+V) anywhere on the card.
+  document.getElementById('helpCard').addEventListener('paste', function (e) {
+    var items = (e.clipboardData && e.clipboardData.items) || [], got = [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].kind === 'file' && /^image\/(png|jpeg|gif|webp)$/.test(items[i].type)) {
+        var f = items[i].getAsFile(), stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+        got.push(new File([f], 'screenshot-' + stamp + (items[i].type === 'image/jpeg' ? '.jpg' : '.png'), {type: items[i].type}));
+      }
+    }
+    if (got.length) { e.preventDefault(); add(got); }
+  });
+
+  // Is the internet there right now?  (The project hub answers or not; at most once a minute on the server.)
+  var badge = document.getElementById('helpOnline');
+  fetch({{ url_for('help_request.online_view')|tojson }}, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+    if (j.ok) { badge.className = 'badge bg-success'; badge.textContent = 'Online now'; }
+    else { badge.className = 'badge bg-warning text-dark'; badge.textContent = 'No internet right now: it will wait'; }
+  }).catch(function () { badge.className = 'badge bg-warning text-dark'; badge.textContent = 'No internet right now: it will wait'; });
+})();
+</script>

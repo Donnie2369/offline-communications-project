@@ -1,0 +1,72 @@
+[
+ {
+  "folder": "government",
+  "container": "kiwix_shelf_government",
+  "label": "Government",
+  "url": "/resources/government/",
+  "description": "Official emergency guidance: ready.gov and disaster and water advice"
+ },
+ {
+  "folder": "medical",
+  "container": "kiwix_shelf_medical",
+  "label": "Health & Medicine",
+  "url": "/resources/medical/",
+  "description": "Medical references, first aid and medicines"
+ },
+ {
+  "folder": "self-reliance",
+  "container": "kiwix_shelf_self_reliance",
+  "label": "Practical Skills",
+  "url": "/resources/self-reliance/",
+  "description": "How-to guides, repair, food, survival and the World map"
+ },
+ {
+  "folder": "reference",
+  "container": "kiwix_shelf_reference",
+  "label": "Reference",
+  "url": "/resources/reference/",
+  "description": "Wikipedia, dictionary, travel guide and quotations"
+ },
+ {
+  "folder": "learning",
+  "container": "kiwix_shelf_learning",
+  "label": "Learning",
+  "url": "/resources/learning/",
+  "description": "Courses, textbooks and school subjects"
+ },
+ {
+  "folder": "entertainment",
+  "container": "kiwix_shelf_entertainment",
+  "label": "Books, Music & Games",
+  "url": "/resources/entertainment/",
+  "description": "Books to read, music and hobbies"
+ },
+ {
+  "folder": "videos",
+  "container": "kiwix_shelf_videos",
+  "label": "Videos",
+  "url": "/resources/videos/",
+  "description": "Talks and short courses to watch"
+ },
+ {
+  "folder": "faith",
+  "container": "kiwix_shelf_faith",
+  "label": "Faith & Spirituality",
+  "url": "/resources/faith/",
+  "description": "Questions and answers on faith traditions"
+ },
+ {
+  "folder": "tech",
+  "container": "kiwix_shelf_tech",
+  "label": "Computers & Tech",
+  "url": "/resources/tech/",
+  "description": "Computers, networks, programming and radio Q&A, developer manuals"
+ },
+ {
+  "folder": "stackoverflow",
+  "container": "kiwix_shelf_stackoverflow",
+  "label": "Stack Overflow",
+  "url": "/resources/stackoverflow/",
+  "description": "Programming questions and answers (one very large book)"
+ }
+]

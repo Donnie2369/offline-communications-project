@@ -1,0 +1,85 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Raspberry Pi: start-up step by step</title>
+<style>
+@page{size:Letter;margin:0.45in}
+body{font:11.5px/1.38 "Segoe UI",system-ui,Arial,sans-serif;color:#1f2328;margin:0}
+h1{font-size:21px;margin:0}.sub{color:#57606a;margin:2px 0 8px}
+h2{font-size:13.5px;margin:12px 0 4px;padding:3px 8px;background:#1f3a5f;color:#fff;border-radius:4px;break-after:avoid}
+ol{margin:2px 0 4px 20px;padding:0}li{margin:2px 0}ul{margin:2px 0 4px 18px;padding:0}
+code{font-family:Consolas,monospace;font-size:11px;background:#f0f2f5;padding:0 3px;border-radius:3px}
+pre{font-family:Consolas,monospace;font-size:10.5px;background:#f0f2f5;padding:5px 8px;border-radius:4px;margin:3px 0;white-space:pre-wrap}
+.box{border:1px solid #d0d7de;border-radius:6px;padding:5px 9px;margin:6px 0}
+.warn{border-color:#d4a72c;background:#fff8e6}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d0d7de;padding:2px 5px;text-align:left;vertical-align:top}th{font-size:10.5px;color:#57606a}
+.sec{break-inside:avoid}.pb{break-before:page}
+</style></head><body>
+<h1>Raspberry Pi kit: start-up step by step</h1>
+<p class="sub">KJ6TTN · 01NOV26 · USB-stick-only Pi kit (kj6ttn-pi). Work top to bottom. Passwords are not in this sheet.</p>
+
+<div class="box warn"><b>Two rules.</b> The Pi <b>is</b> the network: plug laptops and a plain switch into it, never into a home router or the EOC's network. And <b>never pull the Pi's power while it runs</b>: shut it down first (section 6).</div>
+
+<div class="sec"><h2>1. Pack list</h2>
+<ul><li>Pi in its case with the microSD card in, fan connected; the <b>official 27 W USB-C supply</b> (5.1 V 5 A). A plain 12 V→5 V converter froze a first start in testing.</li>
+<li>Network cable; a plain switch if more than one laptop or an access point.</li>
+<li>Laptop(s) for the public; a <b>USB stick</b> for messages (16 GB or more, exFAT); a spare written microSD card in a labelled case.</li>
+<li>For trouble only: micro-HDMI cable + USB keyboard; an SDXC card reader.</li></ul></div>
+
+<div class="sec"><h2>2. Power up (about 3 minutes)</h2>
+<ol><li>Cable: Pi network port → the laptop (or → plain switch → laptops and access point).</li>
+<li>Laptop: <b>Wi-Fi off</b>, so it uses the cable. Its Ethernet must be set to "Obtain an address automatically".</li>
+<li>Plug the Pi's USB-C power in. <b>Red light on, green flickers</b> = starting. Wait <b>3 minutes</b>.</li>
+<li>Laptop browser: <code>http://kj6ttn.com</code>. You should see the front page with <b>Send a message to family</b> and <b>Served agency forms</b>. Name doesn't open? Use <code>http://192.168.208.83</code>.</li>
+<li>Staff: <b>Staff sign-in</b> at the foot of the page → Manager.</li></ol></div>
+
+<div class="sec"><h2>3. Check the clock (every start)</h2>
+<p style="margin:2px 0">With no internet and no clock battery, the Pi forgets the time when unplugged. Wrong times go on every radiogram and the ICS-309.</p>
+<ol><li>Manager → <b>System</b> tab → <b>Kit clock</b> card. A red banner, a date in the past, or "differs from this device by more than a minute" = fix it.</li>
+<li>Use your <b>own phone</b> (cell signal, automatic time on) to open the Manager. Tick <b>"I checked this device's time"</b> → <b>Set the server clock to this device's time</b>. Recent clock events shows the change.</li>
+<li>No phone signal: open <b>Set the time by hand</b>, type a time a little ahead, and press <b>Set</b> exactly as that second arrives (UTC if you are reading WWV).</li>
+<li>Manager won't open? With screen and keyboard on the Pi, signed in as your own user, type <code>sudo setup</code> and answer its clock question ("is the clock right?": no, then type the date and time). It saves the time to the clock chip. This is what we used on 30 and 31 Oct.</li></ol>
+<p style="margin:2px 0">Known: without the clock battery the Pi comes back at <b>27 Jul</b> after being unplugged. That is expected until the battery is fitted.</p></div>
+
+<div class="sec"><h2>4. Messages on a USB stick</h2>
+<ol><li>Plug the stick into a <b>blue</b> USB port. Manager → General → <b>USB sticks and message copies</b> (shows within about 20 s).</li>
+<li>New stick: choose <b>Message Transfer USB: goes to the radio operator</b>. Don't pull it while it says "being named".</li>
+<li>People fill in messages on the laptop; each one is written to the stick as it is saved.</li>
+<li>Before pulling: <b>Safely remove</b> → wait for <b>OK to pull</b>. The stick goes to any Winlink Express station: <b>Load</b> each file.</li>
+<li>A stick from another server (say the go box) shows "belongs to another server": press <b>Leave it alone</b>. Don't take it over.</li></ol></div>
+
+<div class="sec"><h2>5. Expected problems</h2>
+<table><tr><th>What you see</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Laptop shows 169.254.x.x (Windows key → cmd → <code>ipconfig</code>)</td><td>Pi still starting</td><td>Wait 2 min; unplug and replug the cable, or <code>ipconfig /renew</code>.</td></tr>
+<tr><td>kj6ttn.com opens the wrong site, or nothing</td><td>Laptop Wi-Fi is on, or another network</td><td>Wi-Fi off; use <code>http://192.168.208.83</code>.</td></tr>
+<tr><td>Red light only, green never flickers; or it freezes at start</td><td>Power supply</td><td>Official 27 W supply. Unplug 10 s, plug back in.</td></tr>
+<tr><td>Times or dates wrong, red clock banner</td><td>Clock lost while unplugged</td><td>Section 3.</td></tr>
+<tr><td>USB stick not shown</td><td>Black port, or still opening</td><td>Blue port; wait 20 s; try another stick (exFAT).</td></tr>
+<tr><td>"Authentication token manipulation error" at sign-in</td><td>First-ever start still working</td><td>Wait a minute, sign in again.</td></tr>
+<tr><td>Hot case, slow pages</td><td>Heat: the Pi slows near 185 °F</td><td>Fan connected; give the case air and shade.</td></tr></table></div>
+
+<div class="sec"><h2>6. Shut down</h2>
+<ol><li>Manager → System → <b>Restart or shut down the server</b> → tick "No one is in the middle of a message or a backup" → <b>Shut down</b>.</li>
+<li>Wait until the <b>green light stops</b> (red stays on: "power, but off"). Then unplug. To start again: unplug and plug back in.</li>
+<li>No Manager? Screen and keyboard: <code>sudo poweroff</code>.</li></ol></div>
+
+<div class="sec pb"><h2>7. The very first start, from a blank card (about 50 minutes)</h2>
+<p style="margin:2px 0"><b>On the laptop (15 min)</b></p>
+<ol><li>Raspberry Pi Imager installed on the laptop's own C: drive (not the card's drive).</li>
+<li>Card in an <b>SDXC</b> reader. If it shows <b>system-boot</b> with files, it came from a working Pi: writing erases it.</li>
+<li>Imager: device <b>Raspberry Pi 5</b>, system <b>Ubuntu Server 26.04 (64-bit)</b>, storage = the card. Skip Imager's own settings. Windows asks to format the card while it writes: always <b>Cancel</b>.</li>
+<li>Write and verify (5–8 min). Pull the card out and put it back.</li>
+<li>Copy <code>vendor-data</code> (Recovery Kit → Install_a_new_server) onto <b>system-boot</b>. Name exactly <code>vendor-data</code>, no .txt. Eject.</li></ol>
+<p style="margin:2px 0"><b>On the Pi (10 min)</b></p>
+<ol start="6"><li>Card in, screen and keyboard on, nothing in the network port. Power on. Wait for the login prompt plus a minute.</li>
+<li>Sign in <code>ubuntu</code> / <code>ubuntu</code>; set a new password when asked (the prompt may show kj6ttn-pi: right).</li>
+<li>Press Enter; answer two questions: is the clock right; your own user's password.</li>
+<li>Sign out; sign in as your own user.</li></ol>
+<p style="margin:2px 0"><b>The server (25 min, with the Pi install stick made on the QTH)</b></p>
+<ol start="10"><li>Install stick in a blue port; type <code>install-server</code>.</li>
+<li>Answer setup: <b>n</b> internet · <b>1</b> USB stick only · forms <b>3</b> (or 1 or 2) · <b>y</b> kit network · <b>y</b> make it the network now · Wi-Fi: none, or the access point you have.</li>
+<li>At the end box press Enter. A laptop on the Pi's port opens <code>http://kj6ttn.com</code>. Then sections 3 and 4.</li></ol>
+<p style="margin:2px 0"><b>Later updates:</b> a newer install stick and <code>update-server</code>. Messages, answers and accounts stay. On 31 Oct the stick had opened by itself under <code>/media/kj6ttn-usb/</code>: if <code>update-server</code> can't find it, ask the project team for the one-line command.</p></div>
+
+<div class="sec"><h2>8. A second Pi</h2>
+<p style="margin:2px 0">A copied card is the <b>same server</b> (same message numbers, same stick ID and names, same accounts). Fine as a spare with only one running. For two Pis at the same time, install the second one fresh (section 7). The new card must be the same size or larger.</p></div>
+
+<div class="box"><b>Calling for help:</b> send the project team a photo of the screen, or the output of <code>cd ~/docker/auxcomm && bash setup/health-check.sh 2&gt;&amp;1 | tail -40</code>. SSH from a laptop on the cable: <code>kj6ttn-pi.local</code> (or <code>192.168.223.1</code>).</div>
+</body></html>

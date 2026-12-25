@@ -1,0 +1,10 @@
+[Unit]
+Description=KJ6TTN: save the time every 5 minutes (no clock battery)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30
+
+[Install]
+WantedBy=timers.target

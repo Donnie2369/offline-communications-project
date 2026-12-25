@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="mb-0"><i class="bi bi-gear"></i> Manage Visible Forms</h2>
+                    <div>
+                        <form method="POST" action="{{ url_for('reset_forms_config') }}" class="d-inline">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                    onclick="return confirm('Reset to show ALL forms?')">
+                                <i class="bi bi-arrow-counterclockwise"></i> Show All
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted mb-3">
+                        Check the forms you want visible on the <strong>Forms</strong> page.
+                        {% if enabled_forms is none %}
+                            Currently <span class="badge bg-success">all forms</span> are shown (no filter applied).
+                        {% else %}
+                            Currently <span class="badge bg-primary">{{ enabled_forms | length }}</span> of {{ forms | length }} form(s) enabled.
+                        {% endif %}
+                    </p>
+
+                    <form method="POST" action="{{ url_for('manage_forms') }}" id="manageFormsForm">
+                        <div class="mb-3">
+                            <div class="input-group input-group-sm" style="max-width: 400px;">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" class="form-control" id="formSearch" placeholder="Filter forms..." autocomplete="off">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="selectAll">Select All</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="selectNone">Select None</button>
+                        </div>
+
+                        {% set categories = forms | groupby('category') %}
+                        {% for category, category_forms in categories %}
+                        <div class="card mb-2 form-category-card">
+                            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                                <strong>{{ category }}</strong>
+                                <span class="badge bg-secondary">{{ category_forms | list | length }}</span>
+                            </div>
+                            <div class="card-body py-2">
+                                {% for form in category_forms %}
+                                <div class="form-check form-item" data-name="{{ form.display_name | lower }}{{ form.name | lower }}">
+                                    <input class="form-check-input form-visibility-cb" type="checkbox"
+                                           name="enabled_forms" value="{{ form.path }}"
+                                           id="form_{{ loop.index0 }}_{{ category | replace(' ', '_') }}"
+                                           {% if enabled_forms is none or form.path in enabled_forms %}checked{% endif %}>
+                                    <label class="form-check-label" for="form_{{ loop.index0 }}_{{ category | replace(' ', '_') }}">
+                                        {{ form.display_name }}
+                                        <small class="text-muted ms-1">({{ form.name }})</small>
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endfor %}
+
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg"></i> Save
+                            </button>
+                            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary ms-2">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var searchInput = document.getElementById('formSearch');
+    var items = document.querySelectorAll('.form-item');
+    var cards = document.querySelectorAll('.form-category-card');
+
+    searchInput.addEventListener('input', function() {
+        var q = this.value.toLowerCase();
+        cards.forEach(function(card) {
+            var visible = 0;
+            card.querySelectorAll('.form-item').forEach(function(item) {
+                var match = !q || item.dataset.name.indexOf(q) !== -1;
+                item.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+            card.style.display = visible ? '' : 'none';
+        });
+    });
+
+    document.getElementById('selectAll').addEventListener('click', function() {
+        items.forEach(function(item) {
+            if (item.style.display !== 'none') {
+                item.querySelector('input').checked = true;
+            }
+        });
+    });
+
+    document.getElementById('selectNone').addEventListener('click', function() {
+        items.forEach(function(item) {
+            if (item.style.display !== 'none') {
+                item.querySelector('input').checked = false;
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

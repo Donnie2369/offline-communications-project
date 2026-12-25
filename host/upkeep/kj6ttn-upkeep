@@ -1,0 +1,721 @@
+#!/usr/bin/env python3
+"""The station looks after itself, with no typed lines (13 Dec 2026).
+
+Two jobs, both run by systemd as root (kj6ttn-upkeep.timer about every hour, and kj6ttn-upkeep.path when the
+Manager leaves a request in <data>/forms/submissions/manager/upkeep/requests/):
+
+1. Helpers on Ubuntu itself.  Updates (Install now) run as the station's user, so they can't replace the helpers
+   that `setup.sh host` put in.  When the program's helpers differ from the installed ones (helpers.json, written
+   by helpers_stamp.py), this copies the station's program files into a root-only folder, checks the copy against
+   the signed release list with the keys root already holds (never keys from the download), and runs that copy's
+   `setup.sh host` as root on behalf of the station's user.  A copy that doesn't match the signature is refused.
+
+2. Install files for a new server (the Manager's Install sticks card), on every station while it has internet:
+   the PC set of programs, the Raspberry Pi set, this station's site settings (no passwords), then the PC and Pi
+   install folders (setup/make-device-folders.sh).  Made again after each update and whenever missing; Get it now
+   on the card starts it at once; Stop stops it.  The long steps run as the station's user (not root), from its
+   own folder, at low priority; only the site settings are read as root, by the checked copy.
+
+3. The kit network, again (24 Dec 2026, after the Trailer): the files of setup's network stage are written again
+   from the checked copy, with the answers the station gave then (its ports, Wi-Fi, ...), nothing asked.  On the
+   Manager's Network ports card (Apply the kit network again), and by itself once after an update that changed those
+   files (a kit set up before 2026.12.24 gets LAN 1 asking for an address, its ports tied to their names, and the Pat
+   firewall rule with no typed command).  Never with a port missing; old files are kept beside the new.
+
+4. A kit's web server settings (24 Dec 2026): updates never touch data/, so a kit kept the nginx.conf it started with
+   (the Trailer's came from another station and refused its own .local name).  On a kit, once per version, the live
+   file is made again from the release's nginx/nginx.conf plus this kit's own edits (its name; the USB-only kit's
+   tolerant edit), checked with nginx -t, and put back as it was if the check fails.  Never on the main station
+   (its own edits: certificates, the mesh); a file with the mesh website in it is left alone.
+
+Requests:  {"action": "installfiles"}   {"action": "stop"}   {"action": "helpers"}   {"action": "kitnet"}
+Status:    status.json (with a heartbeat while it works); the steps' output goes to installfiles.log.
+"""
+import fcntl
+import importlib.util
+import json
+import os
+import pwd
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+DATA = os.environ.get('KJ6TTN_DATA', '/home/kj6ttn/docker/auxcomm/data')
+APP = os.environ.get('KJ6TTN_APP', '/home/kj6ttn/docker/auxcomm')
+USER = os.environ.get('KJ6TTN_USER', 'kj6ttn')
+LIB = os.environ.get('KJ6TTN_LIB', '/usr/local/lib/kj6ttn')
+STATE = os.environ.get('KJ6TTN_UPKEEP_STATE', '/var/lib/kj6ttn/upkeep')          # root only (700)
+OUTBOX = os.environ.get('KJ6TTN_UPKEEP_OUT', '/var/lib/kj6ttn/upkeep-out')       # 711: files the user may read
+SUB = os.path.join(DATA, 'forms', 'submissions')
+FOLDER = os.path.join(SUB, 'manager', 'upkeep')
+REQ = os.path.join(FOLDER, 'requests')
+STATUS = os.path.join(FOLDER, 'status.json')
+LOG = os.path.join(FOLDER, 'installfiles.log')
+HLOG = os.path.join(FOLDER, 'helpers.log')
+RK = os.path.join(DATA, 'recovery-kit', '9-rebuild-this-server')
+PI_SET = os.path.join(RK, 'This_server_s_Docker_images', 'Raspberry_Pi_arm64')
+DEVICE_FOLDERS = os.path.join(RK, 'Install_on_each_device')
+READY = (os.path.join(DEVICE_FOLDERS, 'PC or laptop (Intel or AMD)', '2 - Add contents to USB drive', 'KJ6TTN-PC-INSTALL', 'SHA256SUMS'),
+         os.path.join(DEVICE_FOLDERS, 'Raspberry Pi 5', '3 - Add contents to USB drive', 'KJ6TTN-PI-INSTALL', 'SHA256SUMS'))
+RETRY_HOURS = 6
+TEST = os.environ.get('KJ6TTN_UPKEEP_TEST') == '1'        # the test file only; never set by the service
+ROOT = os.environ.get('KJ6TTN_UPKEEP_ROOT', '/') if TEST else '/'     # where /etc and /usr/local are (tests: a folder)
+SYSNET = os.environ.get('KIT_SYSNET', '/sys/class/net')
+KIT_SERVICES = ('kj6ttn-kit-firewall', 'kj6ttn-kit-dhcp', 'kj6ttn-kit-dns')
+MARK_KIT = '# kj6ttn kit (setup.sh start)'          # setup.sh KIT_MARK
+MESH_MARK = '# --- Website over the AREDN mesh (meshweb)'
+PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+
+
+def now():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def epoch(stamp):
+    try:
+        return time.mktime(time.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def read_json(path, default):
+    try:
+        with open(path, encoding='utf-8') as fh:
+            d = json.load(fh)
+        return d if isinstance(d, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    tmp = path + '.new'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(data, fh, indent=1)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+class Upkeep:
+    def __init__(self):
+        self.status = read_json(STATUS, {})
+        self.status['installed'] = True
+        self.status.setdefault('helpers', {})
+        self.status.setdefault('installfiles', {})
+        self.status.setdefault('kitnet', {})
+        self.stop_asked = False
+
+    # ---- status and requests
+
+    def save(self):
+        self.status['at'] = now()
+        write_json(STATUS, self.status)
+
+    def take_requests(self):
+        out = []
+        try:
+            names = sorted(n for n in os.listdir(REQ) if n.endswith('.json'))
+        except OSError:
+            return out
+        for n in names:
+            p = os.path.join(REQ, n)
+            try:
+                if os.path.islink(p):
+                    raise OSError('a link')
+                with open(p, encoding='utf-8') as fh:
+                    d = json.load(fh)
+                if isinstance(d, dict) and d.get('action') in ('installfiles', 'stop', 'helpers', 'kitnet'):
+                    out.append(d)
+            except (OSError, ValueError):
+                pass
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        return out
+
+    # ---- the checked copy of the program (root only)
+
+    def _verifier(self):
+        spec = importlib.util.spec_from_file_location('kj6ttn_release_verify', os.path.join(LIB, 'release_verify.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def checked_copy(self):
+        """A root-only copy of the station's program files that matches the signed release list, or raise."""
+        rv = self._verifier()
+        man = os.path.join(APP, 'release', 'MANIFEST.txt')
+        target = os.path.join(STATE, 'app')
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        os.chmod(STATE, 0o700)
+        try:
+            with open(man, 'rb') as fh:
+                data = fh.read()
+            with open(man + '.minisig', 'rb') as fh:
+                sig = fh.read()
+        except OSError:
+            raise RuntimeError('this station has no signed release list (it was not installed from a release)')
+        old = os.path.join(target, 'release', 'MANIFEST.txt')
+        try:
+            with open(old, 'rb') as fh, open(old + '.minisig', 'rb') as fs:
+                if fh.read() == data and fs.read() == sig:
+                    return target            # made and checked earlier, and only root can change it
+        except OSError:
+            pass
+        new = target + '.new'
+        shutil.rmtree(new, ignore_errors=True)
+        os.makedirs(os.path.join(new, 'release'), mode=0o700)
+        for line in data.decode('utf-8', 'replace').splitlines():
+            if not line or line.startswith('#'):
+                continue
+            _, _, rel = line.partition('  ')
+            if not rv.safe_name(rel) or rel.split('/')[0] == 'release':
+                raise RuntimeError('the release list has a name that is not allowed')
+            src, dst = os.path.join(APP, rel), os.path.join(new, rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            try:
+                fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW)
+            except OSError:
+                continue                     # missing or a link: the check below names it
+            with os.fdopen(fd, 'rb') as fi, open(dst, 'wb') as fo:
+                shutil.copyfileobj(fi, fo, 1 << 20)
+            if rel.endswith('.sh') or rel.endswith('.py') or '/host/' in '/' + rel:
+                os.chmod(dst, 0o700)
+        with open(os.path.join(new, 'release', 'MANIFEST.txt'), 'wb') as fh:
+            fh.write(data)
+        with open(os.path.join(new, 'release', 'MANIFEST.txt.minisig'), 'wb') as fh:
+            fh.write(sig)
+        why = rv.check(new, os.path.join(LIB, 'release-keys.pub'))
+        if why:
+            shutil.rmtree(new, ignore_errors=True)
+            raise RuntimeError('the program files did not match the signed release list: %s' % why)
+        shutil.rmtree(target, ignore_errors=True)
+        os.replace(new, target)
+        return target
+
+    # ---- job 1: helpers on Ubuntu itself
+
+    def helpers_old(self):
+        h = read_json(os.path.join(SUB, 'manager', 'helpers.json'), {})
+        return bool(h.get('wanted')) and h.get('wanted') != h.get('installed')
+
+    def refresh_helpers(self, asked=False):
+        hs = self.status['helpers']
+        if not (asked or self.helpers_old()):
+            return
+        h = read_json(os.path.join(SUB, 'manager', 'helpers.json'), {})
+        if not asked and hs.get('state') == 'failed' and hs.get('wanted') == h.get('wanted') \
+                and time.time() - epoch(hs.get('at')) < RETRY_HOURS * 3600:
+            return                           # the same change failed lately: try again later, not every hour
+        hs.update(state='running', at=now(), detail='checking the program files against the signature', wanted=h.get('wanted'))
+        self.save()
+        try:
+            copy = self.checked_copy()
+            env = {'PATH': PATH, 'LANG': 'C.UTF-8', 'SETUP_HOST_FOR': USER, 'SETUP_REAL_APP': APP}
+            with open(HLOG, 'w', encoding='utf-8') as log:
+                r = subprocess.run(['bash', os.path.join(copy, 'setup', 'setup.sh'), 'host'], cwd=copy, env=env,
+                                   stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=45 * 60)
+            ok = r.returncode == 0 and not self.helpers_old()
+            hs.update(state='ok' if ok else 'failed', at=now(),
+                      detail='helpers brought up to this version' if ok else 'the helpers could not be refreshed (see helpers.log)')
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            hs.update(state='failed', at=now(), detail=str(e)[:300])
+        self.save()
+
+    # ---- job 3: the kit network, again (24 Dec 2026)
+
+    @staticmethod
+    def env_file():
+        out = {}
+        try:
+            with open(os.path.join(APP, '.env'), encoding='utf-8') as fh:
+                for line in fh:
+                    k, sep, v = line.rstrip('\n').partition('=')
+                    if sep and k and not k.startswith('#'):
+                        out[k.strip()] = v.strip().strip('"').strip("'")
+        except OSError:
+            pass
+        return out
+
+    @staticmethod
+    def set_env(updates):
+        """Change KEY=value lines in the station's .env, keeping its owner and mode (600)."""
+        path = os.path.join(APP, '.env')
+        try:
+            st = os.stat(path)
+            with open(path, encoding='utf-8') as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            return
+        seen = set()
+        for i, line in enumerate(lines):
+            k = line.partition('=')[0]
+            if k in updates:
+                lines[i] = '%s=%s' % (k, updates[k])
+                seen.add(k)
+        lines += ['%s=%s' % (k, v) for k, v in updates.items() if k not in seen]
+        tmp = path + '.new'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            fh.write('\n'.join(lines) + '\n')
+        os.chmod(tmp, 0o600)
+        try:
+            os.chown(tmp, st.st_uid, st.st_gid)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+
+    def kitnet_args(self, copy, env):
+        """The kit_network.py arguments setup used, from what the station recorded."""
+        kn = os.path.join(copy, 'setup', 'kit_network.py')
+        lan1, lan2 = env.get('KIT_LAN1', ''), env.get('KIT_LAN2', '')
+        if not lan2:
+            r = subprocess.run([sys.executable, kn, 'ports', os.path.join(ROOT, 'etc', 'netplan', '60-kj6ttn-kit.yaml')],
+                               capture_output=True, text=True)
+            got = r.stdout.split()
+            if len(got) == 2:
+                lan1, lan2 = got
+        if not lan2:
+            raise RuntimeError('this kit\'s ports are not known (run setup\'s network stage once)')
+        for d in (lan1, lan2):
+            if d and d != 'none' and not os.path.exists(os.path.join(SYSNET, d)):
+                raise RuntimeError('the port %s is missing: the computer doesn\'t see it. Shut down, unplug the power for '
+                                   '30 seconds, start again, then press Apply the kit network again' % d)
+        args = ['--lan1', lan1 or 'none', '--lan2', lan2, '--host', socket.gethostname()]
+        if env.get('KIT_WIFI_IF'):
+            args += ['--wifi', env['KIT_WIFI_IF'], '--ssid', env.get('KIT_WIFI_NAME') or 'KJ6TTN Pi Info (no internet)',
+                     '--country', env.get('WIFI_COUNTRY') or 'US']
+            if not TEST and subprocess.run(['systemctl', 'is-active', '-q', 'NetworkManager']).returncode == 0:
+                args.append('--nm')
+        try:
+            with open(os.path.join(ROOT, 'etc', 'kj6ttn', 'dnsmasq-dhcp.conf'), encoding='utf-8') as fh:
+                if ',114,' in fh.read():
+                    args.append('--captive-api')        # setup gave the pop-up hint (a trusted certificate): keep it
+        except OSError:
+            pass
+        return kn, args
+
+    def kitnet_files(self, copy, env):
+        """(stage folder, [relative file names]) as setup's network stage would write them now."""
+        kn, args = self.kitnet_args(copy, env)
+        stage = tempfile.mkdtemp(prefix='kitnet-', dir=STATE)
+        r = subprocess.run([sys.executable, kn, 'write', stage] + args, capture_output=True, text=True,
+                           env=dict(os.environ, KIT_SYSNET=SYSNET))
+        if r.returncode:
+            shutil.rmtree(stage, ignore_errors=True)
+            raise RuntimeError('the kit network files could not be made: %s' % (r.stderr or r.stdout).strip()[-200:])
+        rels = sorted(os.path.relpath(os.path.join(d, f), stage) for d, _, fs in os.walk(stage) for f in fs)
+        return stage, rels, kn, args
+
+    @staticmethod
+    def same(a, b):
+        try:
+            with open(a, 'rb') as fa, open(b, 'rb') as fb:
+                return fa.read() == fb.read()
+        except OSError:
+            return False
+
+    @staticmethod
+    def kitnet_start(svcs):
+        if TEST:
+            return
+        subprocess.run(['netplan', 'apply'], capture_output=True, timeout=180)
+        subprocess.run(['systemctl', 'daemon-reload'], capture_output=True)
+        for sv in svcs:
+            subprocess.run(['systemctl', 'enable', sv], capture_output=True)
+            # the Wi-Fi waits for the welcome pop-up: don't hold the rest up for it (as setup does)
+            subprocess.run(['systemctl', 'restart'] + (['--no-block'] if sv == 'kj6ttn-kit-wifi' else []) + [sv],
+                           capture_output=True, timeout=120)
+
+    @staticmethod
+    def kitnet_check(args, env):
+        """'' when the kit network is up: LAN 2 holds 192.168.223.1 and the kit's services run.  Else what is wrong.
+        TEST: KJ6TTN_UPKEEP_KITNET_BAD pretends it isn't."""
+        if TEST:
+            return os.environ.get('KJ6TTN_UPKEEP_KITNET_BAD', '')
+        lan2 = args[args.index('--lan2') + 1]
+        why = ''
+        for _ in range(18):                              # up to 90 seconds
+            r = subprocess.run(['ip', '-4', '-o', 'addr', 'show', 'dev', lan2], capture_output=True, text=True)
+            down = [sv for sv in KIT_SERVICES if subprocess.run(['systemctl', 'is-active', '-q', sv]).returncode]
+            if ' 192.168.223.1/' in r.stdout and not down:
+                return ''
+            why = '%s has no 192.168.223.1' % lan2 if ' 192.168.223.1/' not in r.stdout else 'not running: %s' % ', '.join(down)
+            time.sleep(5)
+        return why
+
+    def apply_kitnet(self, asked=False):
+        env = self.env_file()
+        k = self.status['kitnet']
+        if env.get('KIT_NETWORK') != 'yes':
+            if asked:
+                k.update(state='failed', at=now(), detail='this station is not the kit network (setup\'s network stage)')
+                self.save()
+            return
+        ver = self.version()
+        if not asked and k.get('checked_version') == ver:
+            return                                  # by itself: once per version
+        k.update(state='running', at=now(), detail='checking the program files against the signature')
+        self.save()
+        stage = None
+        try:
+            copy = APP if TEST else self.checked_copy()
+            stage, rels, kn, args = self.kitnet_files(copy, env)
+            changed = [r for r in rels if not self.same(os.path.join(stage, r), os.path.join(ROOT, r))]
+            if not changed and not asked:
+                k.update(state='ok', at=now(), detail='already as this version writes it', checked_version=ver)
+                return
+            stamp = time.strftime('%Y%m%d%H%M')
+            # another netplan file naming one of the ports another way (an offline install): moved aside if safe
+            others = [os.path.join(ROOT, 'etc', 'netplan', n) for n in sorted(os.listdir(os.path.join(ROOT, 'etc', 'netplan')))
+                      if n.endswith('.yaml') and n != '60-kj6ttn-kit.yaml'] if os.path.isdir(os.path.join(ROOT, 'etc', 'netplan')) else []
+            if others:
+                r = subprocess.run([sys.executable, kn, 'conflicts'] + args + others, capture_output=True, text=True,
+                                   env=dict(os.environ, KIT_SYSNET=SYSNET))
+                found = []
+                for line in r.stdout.splitlines():
+                    path, _, rest = line.partition('\t')
+                    key, _, only = rest.partition('\t')
+                    found.append((path, key, only))
+                for path, key, only in found:            # all checked before anything moves (24 Dec 2026 review)
+                    if only != 'yes':
+                        raise RuntimeError('%s also names a port (%s) and holds other settings: left alone; nothing was '
+                                           'changed' % (path, key))
+                for path, key, only in found:
+                    if os.path.exists(path):
+                        os.replace(path, path + '.before-kit-' + stamp)
+            undo = []                                   # (file, its copy from before or None) to put back on failure
+            for r in rels:
+                src, dst = os.path.join(stage, r), os.path.join(ROOT, r)
+                if self.same(src, dst):
+                    continue
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                if os.path.exists(dst):
+                    shutil.copy2(dst, dst + '.before-kit-' + stamp)
+                    undo.append((dst, dst + '.before-kit-' + stamp))
+                else:
+                    undo.append((dst, None))
+                shutil.copy2(src, dst + '.new')
+                os.chmod(dst + '.new', os.stat(src).st_mode & 0o777)
+                os.replace(dst + '.new', dst)
+            undo += [(path, path + '.before-kit-' + stamp) for path, _, _ in found] if others else []
+            svcs = list(KIT_SERVICES)
+            if env.get('KIT_WIFI_IF'):
+                svcs = ['kj6ttn-kit-wifi-addr', 'kj6ttn-kit-wifi'] + svcs
+            self.kitnet_start(svcs)
+            # 24 Dec 2026 (before the first release): a kit far away must never be left without its network by a change
+            # nobody asked for at the keyboard.  The kit's own address and services must be up within a minute and a half;
+            # if not, every file goes back as it was and the old network is started again.
+            bad = self.kitnet_check(args, env)
+            if bad:
+                for path, before in undo:
+                    if before and os.path.exists(before):
+                        if path.endswith('.yaml') and os.path.dirname(path).endswith('netplan') and not os.path.exists(path):
+                            os.replace(before, path)        # an installer file moved aside: back under its name
+                        else:
+                            shutil.copy2(before, path)
+                    elif before is None and os.path.exists(path):
+                        os.remove(path)
+                self.kitnet_start(svcs)
+                raise RuntimeError('the kit network did not come up with the new settings (%s): the old ones are back '
+                                   'and running' % bad)
+            r = subprocess.run([sys.executable, kn, 'env'] + args, capture_output=True, text=True, env=dict(os.environ, KIT_SYSNET=SYSNET))
+            new_env = dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line)
+            self.set_env(new_env)
+            if not TEST and new_env.get('KIT_PAT_P2P') != env.get('KIT_PAT_P2P') and not env.get('PAT_P2P_BIND'):
+                # Pat's port follows the new setting (the firewall that limits it is in place now)
+                subprocess.run(['runuser', '-u', USER, '--', 'docker', 'compose', 'up', '-d', '--no-build', 'pat'], cwd=APP,
+                               capture_output=True, timeout=300)
+            k.update(state='ok', at=now(), checked_version=ver,
+                     detail='%d file(s) written again (old ones kept beside them)%s' % (len(changed), '' if asked else ', after the update'))
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            k.update(state='failed', at=now(), detail=str(e)[:300])
+            if not asked:
+                k['checked_version'] = ver          # by itself it tries once per version; the button tries again
+        finally:
+            if stage:
+                shutil.rmtree(stage, ignore_errors=True)
+            self.save()
+
+    # ---- job 4: a kit's web server settings (24 Dec 2026)
+
+    def webconf_build(self, copy, env):
+        """The kit's nginx.conf as setup would make it now, or raise."""
+        sys.path.insert(0, os.path.join(copy, 'setup'))
+        try:
+            import importlib
+            kn = importlib.import_module('kit_network')
+            with open(os.path.join(copy, 'nginx', 'nginx.conf'), encoding='utf-8') as fh:
+                text = fh.read()
+            text = MARK_KIT + '\n' + kn.nginx(text, kn.plan(), host=socket.gethostname())
+        finally:
+            sys.path.pop(0)
+        if env.get('KIT_KIND') == 'usb':
+            tmp = os.path.join(STATE, 'nginx.tolerant')
+            with open(tmp, 'w', encoding='utf-8') as fh:
+                fh.write(text)
+            r = subprocess.run([sys.executable, os.path.join(copy, 'setup', 'nginx_tolerant.py'), tmp], capture_output=True)
+            with open(tmp, encoding='utf-8') as fh:
+                text = fh.read()
+            os.remove(tmp)
+            if r.returncode:
+                raise RuntimeError('the USB-only kit\'s edit could not be made')
+        return text
+
+    def rebuild_webconf(self):
+        env = self.env_file()
+        w = self.status.setdefault('webconf', {})
+        ver = self.version()
+        if env.get('KIT') != 'yes' or w.get('checked_version') == ver:
+            return
+        live = os.path.join(DATA, 'nginx', 'nginx.conf')
+        try:
+            with open(live, encoding='utf-8') as fh:
+                old = fh.read()
+        except OSError:
+            return                                   # setup makes it
+        try:
+            if MESH_MARK in old:
+                w.update(state='skipped', at=now(), checked_version=ver, detail='it has the mesh website in it: left as it is')
+                return
+            copy = APP if TEST else self.checked_copy()
+            new = self.webconf_build(copy, env)
+            if new == old:
+                w.update(state='ok', at=now(), checked_version=ver, detail='already as this version makes it')
+                return
+            keep = live + '.before-rebuild-' + time.strftime('%Y%m%d%H%M')
+            shutil.copy2(live, keep)
+            with open(live, 'r+', encoding='utf-8') as fh:       # in place: the web server's file mount keeps its inode
+                fh.seek(0)
+                fh.write(new)
+                fh.truncate()
+            ok = True
+            if not TEST:
+                ok = subprocess.run(['docker', 'exec', 'nginx', 'nginx', '-t'], capture_output=True, timeout=60).returncode == 0
+            if not ok:
+                with open(live, 'r+', encoding='utf-8') as fh:
+                    fh.seek(0)
+                    fh.write(old)
+                    fh.truncate()
+                w.update(state='failed', at=now(), checked_version=ver,
+                         detail='the new settings did not pass the web server\'s check: the old ones are back')
+                return
+            if not TEST:
+                subprocess.run(['docker', 'exec', 'nginx', 'nginx', '-s', 'reload'], capture_output=True, timeout=60)
+            w.update(state='ok', at=now(), checked_version=ver,
+                     detail='made again from this version (old copy: %s)' % os.path.basename(keep))
+        except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as e:
+            w.update(state='failed', at=now(), checked_version=ver, detail=str(e)[:300])
+        finally:
+            self.save()
+
+    # ---- job 2: install files for a new server
+
+    def version(self):
+        try:
+            with open(os.path.join(APP, 'winlink_forms', 'VERSION'), encoding='utf-8') as fh:
+                return fh.read().strip()
+        except OSError:
+            return ''
+
+    @staticmethod
+    def arch():
+        try:
+            a = subprocess.run(['dpkg', '--print-architecture'], capture_output=True, text=True).stdout.strip()
+        except OSError:
+            a = ''
+        a = a or os.uname().machine
+        return {'aarch64': 'arm64', 'x86_64': 'amd64'}.get(a, a)
+
+    @staticmethod
+    def internet():
+        if TEST:
+            return os.environ.get('KJ6TTN_UPKEEP_INTERNET', '1') == '1'
+        for host in ('archive.ubuntu.com', 'registry-1.docker.io'):
+            try:
+                socket.create_connection((host, 443), timeout=8).close()
+            except OSError:
+                return False
+        return True
+
+    @staticmethod
+    def updating():
+        if TEST:
+            return False
+        r = subprocess.run(['systemctl', 'is-active', '--quiet', 'kj6ttn-update.service'])
+        return r.returncode == 0
+
+    def steps(self):
+        pc = ('pc', 'PC set of programs', ['bash', 'setup/save-images-arm64.sh', '--amd64'])
+        pi = ('pi', 'Raspberry Pi set of programs', ['bash', 'setup/save-images-arm64.sh'])
+        st = ('settings', "this station's site settings (no passwords)", None)
+        fo = ('folders', 'PC and Pi install folders', ['bash', 'setup/make-device-folders.sh'])
+        # A Pi makes its own set first (quick, no emulation); the PC set takes it several hours.
+        return [pi, pc, st, fo] if self.arch() == 'arm64' else [pc, pi, st, fo]
+
+    def ready(self):
+        return all(os.path.isfile(p) for p in READY)
+
+    def due(self, asked):
+        f = self.status['installfiles']
+        ver = self.version()
+        if asked:
+            return True, ''
+        if f.get('version') == ver and f.get('state') == 'ok' and self.ready():
+            return False, ''
+        if f.get('state') in ('failed', 'stopped') and f.get('version') == ver \
+                and time.time() - epoch(f.get('ended_at')) < RETRY_HOURS * 3600:
+            return False, ''
+        if not os.path.isfile(os.path.join(RK, 'Install_a_new_server', 'server-files.tar.gz')):
+            return False, 'waiting for the Recovery Kit to make "Install a new server" for this version'
+        return True, ''
+
+    def _own(self, top):
+        """Make a folder the user's steps write into (created if missing), without following any link."""
+        u = pwd.getpwnam(USER)
+        os.makedirs(top, exist_ok=True)
+        for root, dirs, files in os.walk(top):
+            for n in dirs + files:
+                try:
+                    os.lchown(os.path.join(root, n), u.pw_uid, u.pw_gid)
+                except OSError:
+                    pass
+        os.lchown(top, u.pw_uid, u.pw_gid)
+
+    def _check_stop(self):
+        for r in self.take_requests():
+            if r.get('action') == 'stop':
+                self.stop_asked = True
+
+    def run_step(self, cmd, env, cwd, log):
+        """Run one step; its last line of output is the card's progress line.  True when it ended well."""
+        p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+        f = self.status['installfiles']
+        while True:
+            try:
+                rc = p.wait(timeout=5)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            self._check_stop()
+            if self.stop_asked:
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)
+                    p.wait(timeout=60)
+                except (OSError, subprocess.TimeoutExpired):
+                    os.killpg(p.pid, signal.SIGKILL)
+                return False
+            f['heartbeat'] = now()
+            f['detail'] = self.last_line()
+            self.save()
+        f['detail'] = self.last_line()
+        return rc == 0
+
+    @staticmethod
+    def last_line():
+        try:
+            with open(LOG, 'rb') as fh:
+                fh.seek(max(0, os.path.getsize(LOG) - 4096))
+                lines = [x.strip() for x in re.split(rb'[\r\n]', fh.read()) if x.strip()]
+            return lines[-1].decode('utf-8', 'replace')[:200] if lines else ''
+        except OSError:
+            return ''
+
+    def make_install_files(self, asked=False):
+        f = self.status['installfiles']
+        go, why = self.due(asked)
+        if not go:
+            if why and f.get('state') != 'running':
+                f.update(state='waiting', why=why)
+                self.save()
+            return
+        if not self.internet():
+            f.update(state='waiting', why='waiting for internet (the program sets download their parts)')
+            self.save()
+            return
+        if self.updating():
+            f.update(state='waiting', why='waiting for the update to finish')
+            self.save()
+            return
+        ver, steps = self.version(), self.steps()
+        f.clear()
+        f.update(state='running', version=ver, arch=self.arch(), started_at=now(), heartbeat=now(), steps=len(steps),
+                 asked=bool(asked), detail='starting')
+        self.save()
+        u = pwd.getpwnam(USER)
+        os.makedirs(OUTBOX, exist_ok=True)
+        os.chmod(OUTBOX, 0o711)
+        settings = os.path.join(OUTBOX, 'kit-settings.tar.gz')
+        env = {'HOME': u.pw_dir, 'USER': USER, 'LOGNAME': USER, 'PATH': PATH, 'LANG': 'C.UTF-8',
+               'KIT_SETTINGS_FILE': settings}
+        with open(LOG, 'w', encoding='utf-8') as log:
+            log.write('== Install files for a new server, version %s, started %s\n' % (ver, now()))
+            log.flush()
+            for n, (key, name, cmd) in enumerate(steps, 1):
+                f.update(step=key, step_name=name, step_no=n, step_started_at=now(), detail='')
+                self.save()
+                log.write('\n== %d/%d %s\n' % (n, len(steps), name))
+                log.flush()
+                if key == 'settings':
+                    if os.path.lexists(settings):
+                        os.remove(settings)
+                    try:
+                        copy = self.checked_copy()
+                        ok = self.run_step(['bash', os.path.join(copy, 'setup', 'make-kit-settings.sh'), settings],
+                                           {'PATH': PATH, 'LANG': 'C.UTF-8', 'HOME': '/root',
+                                            'KIT_SETTINGS_OWNER': '%d:%d' % (u.pw_uid, u.pw_gid)}, APP, log)
+                    except (RuntimeError, OSError) as e:
+                        log.write('NOTE: %s\n' % e)
+                        ok = False
+                    if not ok and not self.stop_asked:
+                        log.write('NOTE: the site settings could not be made; the install folders work without them\n')
+                        ok = True
+                else:
+                    if key == 'pi':
+                        self._own(PI_SET)
+                    if key == 'folders':
+                        self._own(DEVICE_FOLDERS)
+                    run = cmd if TEST else ['runuser', '-u', USER, '--', 'env', '-i'] + ['%s=%s' % kv for kv in env.items()] + cmd
+                    ok = self.run_step(run, env if TEST else {'PATH': PATH}, APP, log)
+                if not ok:
+                    f.update(state='stopped' if self.stop_asked else 'failed', ended_at=now(),
+                             detail=('Stopped on the Manager.' if self.stop_asked else (self.last_line() or 'it stopped')))
+                    log.write('\n== %s %s\n' % ('Stopped' if self.stop_asked else 'Did not finish', now()))
+                    self.save()
+                    return
+        f.update(state='ok' if self.ready() else 'failed', ended_at=now(), done_at=now(),
+                 detail='ready' if self.ready() else 'the install folders were not found afterwards (see the log)')
+        self.save()
+
+
+def main():
+    os.makedirs(REQ, exist_ok=True)
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    lock = open(os.path.join(STATE, '.lock'), 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0                             # already working; it reads new requests as it goes
+    up = Upkeep()
+    f = up.status['installfiles']
+    if f.get('state') == 'running':          # we hold the lock, so nothing is working: the server restarted part way
+        f.update(state='interrupted', ended_at=now(), detail='It stopped part way (the server restarted); it starts again by itself.')
+    reqs = up.take_requests()
+    actions = {r.get('action') for r in reqs}
+    if 'stop' in actions and up.status['installfiles'].get('state') == 'running':
+        up.status['installfiles'].update(state='stopped', ended_at=now(), detail='Stopped on the Manager.')
+    up.save()
+    up.refresh_helpers(asked='helpers' in actions)
+    up.apply_kitnet(asked='kitnet' in actions)
+    up.rebuild_webconf()
+    up.make_install_files(asked='installfiles' in actions)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

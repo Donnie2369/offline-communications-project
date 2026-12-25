@@ -1,0 +1,6 @@
+# Ignore possible download log
+download.log
+purge.log
+screenshot.png
+/zims
+kiwix-index

@@ -1,0 +1,260 @@
+{# Updates (7 Nov 2026): update_view.py.  The update pill at the top right of every page opens this card.
+   The update by its version name; "What's new and fixed (N)" folded until tapped; Install now / Remind me tomorrow. #}
+<div class="card mb-4" id="updateCard">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-arrow-up-circle"></i> Updates</strong>
+    {% if running %}<span class="badge bg-primary">Updating</span>
+    {% elif a %}<span class="badge bg-warning text-dark">Update ready</span>
+    {% elif joined %}<span class="badge bg-success">Up to date</span>{% endif %}
+  </div>
+  <div class="card-body small">
+    {# 22 Nov 2026: Install now can't replace the helpers on Ubuntu itself (they need the password) #}
+    {# 13 Dec 2026: with the upkeep helper in, the helpers bring themselves up to date (checked against the signature) #}
+    {% set uh = upkeep.helpers if upkeep else {} %}
+    {% if helpers == 'old' and not running and upkeep and upkeep.installed and uh.state != 'failed' %}
+    <div class="alert alert-info py-2 mb-2" id="helpersSelf"><i class="bi bi-tools"></i>
+      <b>The server's helpers are bringing themselves up to date</b> for this version, within about an hour
+      {%- if uh.state == 'running' %} (working on it now){% endif %}. Nothing to type.</div>
+    {% elif helpers in ('old', 'never') and not running %}
+    <div class="alert alert-warning py-2 mb-2" id="helpersOld"><i class="bi bi-tools"></i>
+      {% if upkeep and upkeep.installed and uh.state == 'failed' %}<b>The helpers could not update themselves:</b> {{ uh.detail }}.<br>{% endif %}
+      <b>The server's helpers need updating</b> (USB sticks, Restart and Shut down, the clock, Make a boot stick).
+      An update can't change them by itself because they need the server's password. At the server, type once:
+      <code id="helpersCmd">{{ host_cmd }}</code> and press Enter to the questions.
+      {# 24 Nov 2026: a Copy button and the step-by-step guide (no button that runs it, by the owner's choice) #}
+      <span class="d-inline-flex gap-2 align-items-center flex-wrap mt-1">
+        <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="helpersCopy"
+                title="Copy the line, to paste at the server's command line"><i class="bi bi-clipboard"></i> Copy</button>
+        <a href="{{ url_for('guide.guide_page') }}#running-the-helpers-update-command-line" target="_blank" rel="noopener"
+           title="Step by step: opening a command line on the server, from its own screen or from a laptop">How do I do this?</a>
+      </span>
+      <script>
+        (function () {
+          var b = document.getElementById('helpersCopy'), c = document.getElementById('helpersCmd');
+          if (!b || !c) { return; }
+          b.addEventListener('click', function () {
+            var text = c.textContent;
+            function done() { b.innerHTML = '<i class="bi bi-check2"></i> Copied'; }
+            if (navigator.clipboard && window.isSecureContext) {
+              navigator.clipboard.writeText(text).then(done, function () { pick(); });
+            } else { pick(); }
+            function pick() {               /* plain-http stations: select it so Ctrl+C copies it */
+              var r = document.createRange(); r.selectNodeContents(c);
+              var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+              try { if (document.execCommand('copy')) { done(); return; } } catch (e) {}
+              b.textContent = 'Selected: press Ctrl+C';
+            }
+          });
+        })();
+      </script></div>
+    {% endif %}
+    {% if running %}
+    {# 13 Nov 2026: a bar that follows the server's own steps (1 Checking, 2 Downloading, 3 Copying, 4 Starting the
+       programs, 5 Health check); inside a step it moves on time against what the step usually takes, and never
+       reaches the end until the server says it is done. #}
+    <div class="border rounded p-3 mb-2" id="updateProgress">
+      <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+        <b><i class="bi bi-download"></i> Updating to <span id="updateTo">{{ p.to or a.version or 'the new version' }}</span></b>
+        <span class="text-muted"><span id="updateElapsed">0:00</span> so far &middot; about 5 to 15 minutes</span>
+      </div>
+      <div class="progress mb-2" style="height: 12px;" role="progressbar" aria-label="Update progress">
+        <div class="progress-bar progress-bar-striped progress-bar-animated" id="updateBar" style="width: 3%"></div>
+      </div>
+      <div class="d-flex flex-wrap gap-3" id="updateSteps">
+        {% for lab in ['Checking', 'Downloading', 'Copying', 'Starting programs', 'Health check'] %}
+        <span data-step="{{ loop.index }}" class="text-muted"><i class="bi bi-circle"></i> {{ lab }}</span>{% endfor %}
+      </div>
+      <p class="mt-2 mb-0" id="updateStep">{{ p.label }}</p>
+      <p class="text-muted mt-1 mb-0">Don't turn the server off or restart it. The Manager goes quiet for a few minutes
+        while its programs restart; this page keeps watching and comes back by itself.
+        {% if p.restart_after %}<br><b>The server restarts by itself when the update finishes.</b>{% endif %}</p>
+      <p class="text-muted mt-1 mb-0 d-none" id="updateAway"><i class="bi bi-hourglass-split"></i> The Manager is restarting its programs; still watching.</p>
+    </div>
+    <script>
+      (function () {
+        var ENDS = [0, 5, 20, 35, 85, 98], EXPECT = [0, 20, 90, 60, 420, 110];
+        var last = {{ {'step': p.step or 0, 'at': p.at or '', 'started': p.started or p.at or '', 'label': p.label or ''}|tojson }};
+        var skew = 0;
+        function t(s) { var d = Date.parse(s); return isNaN(d) ? Date.now() : d; }
+        function mmss(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
+        function draw() {
+          var now = Date.now() + skew, step = Math.min(5, Math.max(0, last.step | 0));
+          var pct = ENDS[Math.max(0, step - 1)] || 0;
+          if (step >= 1) {
+            var inStep = (now - t(last.at)) / 1000, frac = Math.min(0.9, inStep / EXPECT[step]);
+            pct = ENDS[step - 1] + (ENDS[step] - ENDS[step - 1]) * frac;
+          }
+          document.getElementById('updateBar').style.width = Math.max(3, Math.round(pct)) + '%';
+          document.getElementById('updateElapsed').textContent = mmss((now - t(last.started)) / 1000);
+          document.querySelectorAll('#updateSteps [data-step]').forEach(function (e) {
+            var n = +e.getAttribute('data-step');
+            e.className = n < step ? 'text-success' : (n === step ? 'text-primary fw-semibold' : 'text-muted');
+            e.querySelector('i').className = n < step ? 'bi bi-check-circle' : (n === step ? 'bi bi-arrow-repeat' : 'bi bi-circle');
+          });
+        }
+        function poll() {
+          fetch('{{ url_for('swupdate.status_view') }}', {credentials: 'same-origin'}).then(function (r) { return r.json(); })
+            .then(function (s) {
+              document.getElementById('updateAway').classList.add('d-none');
+              if (!s.running) { location.reload(); return; }
+              if (s.now) skew = t(s.now) - Date.now();
+              last = {step: s.step, at: s.at, started: s.started || s.at, label: s.label};
+              document.getElementById('updateStep').textContent = s.label || '';
+              if (s.to) document.getElementById('updateTo').textContent = s.to;
+              setTimeout(poll, 4000);
+            }).catch(function () {
+              document.getElementById('updateAway').classList.remove('d-none');
+              setTimeout(poll, 8000);
+            });
+        }
+        draw(); setInterval(draw, 1000); setTimeout(poll, 3000);
+      })();
+    </script>
+
+    {% else %}
+    {% if after.state == 'waiting' %}
+    {# 13 Nov 2026: "Restart when the update finishes" was ticked; the server's helper restarts once the update ends #}
+    <div class="border rounded p-3 mb-2" id="restartAfter">
+      <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+        <b><i class="bi bi-arrow-repeat"></i> Updated to {{ p.to }}. Restarting the server</b>
+        <span class="text-muted">back in about <span id="restartLeft">4:00</span></span>
+      </div>
+      <div class="progress mb-2" style="height: 12px;" role="progressbar" aria-label="Restart progress">
+        <div class="progress-bar bg-warning progress-bar-striped progress-bar-animated" id="restartBar" style="width: 5%"></div>
+      </div>
+      <p class="text-muted mb-0">Waiting for the server to answer. This page comes back by itself.</p>
+    </div>
+    <script>
+      (function () {
+        var doneAt = {{ (after.done_at * 1000)|int }}, TOTAL = 240;
+        function draw() {
+          var gone = (Date.now() - doneAt) / 1000, left = Math.max(0, TOTAL - gone);
+          document.getElementById('restartBar').style.width = Math.min(95, Math.max(5, Math.round(100 * gone / TOTAL))) + '%';
+          document.getElementById('restartLeft').textContent = left > 0 ? Math.floor(left / 60) + ':' + ('0' + Math.round(left % 60)).slice(-2) : 'any moment';
+        }
+        function poll() {
+          fetch('{{ url_for('swupdate.status_view') }}', {credentials: 'same-origin'}).then(function (r) { return r.json(); })
+            .then(function (s) { if (!s.after || s.after.state !== 'waiting') { location.reload(); } else { setTimeout(poll, 5000); } })
+            .catch(function () { setTimeout(poll, 5000); });
+        }
+        draw(); setInterval(draw, 1000); setTimeout(poll, 5000);
+      })();
+    </script>
+    {% elif after.state == 'back' and not a %}<div class="alert alert-success py-2 mb-2" id="restartBack"><i class="bi bi-check-circle"></i>
+      <b>Back up on {{ p.to }}.</b> Updated ({{ p.at|ktime }}), then the server restarted by itself.</div>
+    {% elif after.state == 'missed' %}<div class="alert alert-warning py-2 mb-2" id="restartMissed">Updated to {{ p.to }}
+      ({{ p.at|ktime }}), but the restart after it didn't happen{% if after.why %}: {{ after.why }}{% endif %}.
+      Restart from the Restart card (System tab) when no one is in the middle of a message.</div>
+    {% elif p.state == 'done' and p.to and not a %}<div class="alert alert-success py-2 mb-2">Updated to {{ p.to }} ({{ p.at|ktime }}).</div>
+    {% elif p.state == 'undone' %}<div class="alert alert-warning py-2 mb-2">The last update ({{ p.to }}) didn't finish
+      cleanly, so the old version was put back by itself: {{ p.label }}. Nothing was lost.</div>
+    {% elif p.state == 'failed' %}<div class="alert alert-warning py-2 mb-2">The last update ({{ p.to or 'new version' }})
+      stopped before changing anything: {{ p.label }}.</div>{% endif %}
+    {% endif %}
+
+    {% if running %}
+    {% elif a %}
+    {# 13 Dec 2026: a waiting update is yellow, not green or blue, so it doesn't read as "all fine". #}
+    <div class="alert alert-warning py-2 mb-2 fs-6"><i class="bi bi-arrow-up-circle"></i> <b>Update ready: {{ a.version }}</b>{% if lt.checked_at %} <span class="small text-muted fw-normal" id="updLastChecked">(last checked {{ lt.checked_at|ktime }})</span>{% endif %}</div>
+    <p class="text-muted mb-2">This server: {{ this }}. Takes about 5 to 15 minutes; the Manager and website are away for
+      a few minutes while it restarts. Your messages, settings and accounts are kept. If anything goes wrong, the old
+      version is put back by itself.</p>
+    {% if a.notes %}
+    <details class="mb-2">
+      <summary class="btn btn-sm btn-outline-secondary">What's new and fixed ({{ a.notes|length }})</summary>
+      <ul class="mt-2 mb-0">{% for n in a.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    {% if helper %}
+    <div class="d-flex flex-wrap gap-2">
+      <form method="POST" action="{{ url_for('swupdate.install_view') }}" class="d-flex flex-wrap align-items-center gap-2">{{ csrf_field() if csrf_field is defined else '' }}
+        {% if offer %}<div class="form-check me-1" id="restartAfterOffer">
+          <input class="form-check-input" type="checkbox" name="restart_after" value="1" id="restartAfterBox" checked>
+          <label class="form-check-label" for="restartAfterBox">Restart when the update finishes (Ubuntu's own updates are waiting for a restart)</label>
+        </div>{% endif %}
+        <button class="btn btn-sm btn-primary" title="Download and install {{ a.version }} now"
+                onclick="return confirm('Install {{ a.version }} now? The Manager and website are away for a few minutes.')">
+          <i class="bi bi-download"></i> Install now</button>
+      </form>
+      {% if not snoozed %}
+      <form method="POST" action="{{ url_for('swupdate.later_view') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        <button class="btn btn-sm btn-outline-secondary" title="Hide the update button at the top until tomorrow">Remind me tomorrow</button>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <p class="mb-0">To install it, type this once on the server (its own screen, or PuTTY):<br>
+      <code>{{ typed }}</code><br>
+      <span class="text-muted">(Install now works here after <code>bash setup/setup.sh host</code> has been run once.)</span></p>
+    {% endif %}
+
+    {% else %}
+    {% if joined %}
+    <p class="mb-2">This server is up to date: <b>{{ this }}</b>.
+      {% if lt.checked_at %}Last checked {{ lt.checked_at|ktime }}.{% else %}Not checked yet.{% endif %}
+      The server checks when it checks in with the hub; nothing installs without an admin's OK.</p>
+    {% else %}
+    {# 24 Dec 2026: a station that hasn't joined showed only this line; say what to do, with or without internet #}
+    <p class="mb-1">This server: <b>{{ this }}</b>. It hasn't joined the project hub, so the hub can't offer it updates yet.</p>
+    <ul class="mb-2" id="updNotJoined">
+      <li><b>With internet:</b> ask for a join code on the <b>Hub</b> card (below), then join with it. Updates then show here.</li>
+      <li><b>With no internet:</b> update from the station this one was made from, over the same cable as a copy
+        (<b>Update from another station</b>, below), or plug in an install stick from a newer station and type <code>update-server</code>.</li>
+    </ul>
+    {% endif %}
+    {% endif %}
+
+    {# 22 Nov 2026: when the last try didn't reach the hub, say when and why (the line above keeps the last success) #}
+    {% if station %}
+    <div class="border rounded p-2 mb-2" id="updFromStation">
+      <div class="fw-semibold mb-1"><i class="bi bi-ethernet"></i> Update from another station (no hub, no internet)</div>
+      {% set f = station.fetch %}
+      {% if f.state == 'fetching' %}<p class="mb-1">Fetching {{ f.version }} from {{ f.station }}{% if f.total %}: {{ station.human(f.done or 0) }} of {{ station.human(f.total) }}{% endif %}{% if f.current %} ({{ f.current }}){% endif %}… Reload to see how far it has got.</p>
+      {% elif f.state == 'installing' %}<p class="mb-1">Fetched {{ f.version }} from {{ f.station }}; the update helper is installing it (the steps show above).</p>
+      {% elif f.state == 'error' %}<p class="mb-1 text-danger">The update from the other station stopped: {{ f.error }}</p>{% endif %}
+      {% if station.offer and f.state not in ('fetching', 'installing') %}
+      <p class="mb-1"><b>{{ station.station }}</b> ({{ station.address }}) runs <b>{{ station.version }}</b>, newer than this one ({{ this }}).
+        This station can take that version from it over the same cable as a copy. Its release file is checked against the
+        project owner's signature with this station's own keys; its programs (Docker images) come from that station as they
+        are, checked only against that station's own fingerprints and the names this version uses, so take an update only
+        from one of your own stations, with an <b>Everything</b> code. Then it installs with the same steps as Install now;
+        anything that fails is put back by itself.</p>
+      {% if station.has_code %}
+      <form method="POST" action="{{ url_for('swupdate.from_station_view') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+        <button class="btn btn-sm btn-primary" {% if running %}disabled{% endif %} title="Fetch the newer version from that station over the cable, check its signature here, and install it">Update from {{ station.station }}</button></form>
+      {% else %}<p class="mb-0 text-muted">First get a code from that station (its <b>Share with a new server</b> card) and press <b>Look</b> on this station's
+        <b>Copy from another station</b> card (Offline Resources).</p>{% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if joined and tried.problem and (tried.at or '') > (lt.checked_at or '') %}
+    <p class="small text-warning-emphasis mb-2" id="updLastTry"><i class="bi bi-exclamation-circle"></i> Last try {{ tried.at|ktime }}
+      didn't reach the hub: {{ tried.problem }}. It tries again at the next check-in, or press Check now.</p>
+    {% endif %}
+    {% if joined and not running %}
+    {# 7 Nov 2026 (the owner): stable is the default.  8 Nov 2026: Field Test (test) and R&D (rd) as well. #}
+    <form method="POST" action="{{ url_for('swupdate.channel_choice_view') }}" class="mt-3 mb-2" id="updateChannel">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="fw-semibold mb-1">Which updates this station takes</div>
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="channel" id="chanStable" value="stable" {% if channel not in ('test', 'rd') %}checked{% endif %}>
+        <label class="form-check-label" for="chanStable"><b>Stable</b> (recommended): tested releases.</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="channel" id="chanTest" value="test" {% if channel == 'test' %}checked{% endif %}>
+        <label class="form-check-label" for="chanTest"><b>Field Test</b>: the next release, before it is called Stable. Helps
+          the project test it in real use; this station then sends the project a fuller daily log (Hub card: what's sent).</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="channel" id="chanRd" value="rd" {% if channel == 'rd' %}checked{% endif %}>
+        <label class="form-check-label" for="chanRd"><b>R&amp;D</b>: ideas being built. <span class="text-danger">Parts may be broken,
+          change without notice or be removed. Not for a real event.</span> Sends the fuller daily log too.</label>
+      </div>
+      <button class="btn btn-sm btn-outline-secondary mt-1" title="Save which updates this station takes">Save</button>
+    </form>
+    <form method="POST" action="{{ url_for('swupdate.check_view') }}" class="mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+      <button class="btn btn-sm btn-outline-primary" title="Ask the project hub now whether a newer version is out">
+        <i class="bi bi-arrow-clockwise"></i> Check now</button>
+    </form>
+    {% endif %}
+  </div>
+</div>

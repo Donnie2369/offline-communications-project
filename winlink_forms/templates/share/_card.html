@@ -1,0 +1,92 @@
+{# Share with a new server (2026-10-20). Data from share_view.render_card(). #}
+<div class="card mb-4" id="shareCard" data-fold="share">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-hdd-network"></i> Share with a new server</strong>
+    {% if active %}<span class="badge bg-primary">{{ active }} code{{ '' if active == 1 else 's' }} in use</span>
+    {% else %}<span class="badge bg-secondary">No code in use</span>{% endif %}
+  </div>
+  <div class="card-body fold-body">
+    {% if not is_admin %}
+    <p class="text-muted mb-0">Only an admin can let a new server copy this station's library and files.</p>
+    {% else %}
+    <p class="small text-muted mb-2">A new server can copy this station's <strong>library, File Browser files and Recovery Kit</strong>
+      over the network instead of from a USB seed drive. It needs a code from here, so nobody else on the network can start a
+      1.5 TB download. Read only: nothing on this station is changed.
+      <strong>Shelter-friendly only</strong> (the usual choice) shares Wikipedia and the other reference books, Learning, the
+      Gutenberg books, Health &amp; Medicine and Government, plus the programs and translator voices. <strong>Everything</strong>
+      also shares the other shelves, File Browser and the Recovery Kit: use it only for your own stations. Over a cable it takes about 4 hours for 1.5 TB; a USB SSD seed drive did 1.7 TB in 34 minutes.</p>
+
+    {# 14 Dec 2026: the station link - the one address another station can always reach, offline #}
+    <div class="alert alert-info py-2 small" id="shareLink">
+      {% if link and link.address %}
+      <b>Other stations reach this one at <span class="font-monospace fs-6">{{ link.address }}</span></b>
+      (this station's link address{% if link.interface %}, on {{ link.interface }}{% endif %}{% if link.interface and not link.cable %}: no cable in yet{% endif %}).
+      {% else %}
+      <b>This station's link address isn't set up yet:</b> its helpers bring it in by themselves after an update (the Updates card says if they're older).
+      {% endif %}
+      Connect the two stations' <b>LAN 1 (internet) ports</b>: a cable straight between them, a switch, or the home
+      network. It works with no internet. Use a cable, not Wi-Fi, and not this station's kit network.
+    </div>
+
+    {% if new_code %}
+    <div class="alert alert-success" role="alert">
+      <div class="small">New code (write it down now: it is only shown this once):</div>
+      <div class="fs-3 font-monospace fw-bold my-1" id="shareNewCode">{{ new_code }}</div>
+      <div class="small">On the other station: Offline Resources, <strong>Copy from another station</strong>: type this station's
+        link address{% if link and link.address %} (<code>{{ link.address }}</code>){% endif %} and the code.
+        A computer with only Ubuntu on it, on this station's network (it asks for the code, and setup fetches the programs with it):
+        <code>curl -kfsSL https://{{ host }}/recovery/9-rebuild-this-server/Install_a_new_server/get-server.sh -o get-server.sh &amp;&amp; bash get-server.sh --from {{ host }}</code></div>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('share.make_code') }}" class="row g-2 align-items-end mb-3">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="col-auto">
+        <label class="form-label small mb-0" for="shareDays">Works for</label>
+        <select class="form-select form-select-sm" id="shareDays" name="days">
+          {% for d in days %}<option value="{{ d }}">{{ d }} day{{ '' if d == 1 else 's' }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label small mb-0" for="shareScope">Shares</label>
+        <select class="form-select form-select-sm" id="shareScope" name="scope" title="What the new server may copy with this code">
+          <option value="shelter" selected>Shelter-friendly only</option>
+          <option value="all">Everything (our own stations)</option>
+        </select>
+      </div>
+      <div class="col">
+        <label class="form-label small mb-0" for="shareNote">For (optional)</label>
+        <input class="form-control form-control-sm" id="shareNote" name="note" maxlength="60" placeholder="e.g. gobox, Simi Valley shelter">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-primary btn-sm" title="Make a one-off code for a new server"><i class="bi bi-key"></i> Make a code</button>
+      </div>
+    </form>
+
+    {% if codes %}
+    <div class="table-responsive">
+    <table class="table table-sm small align-middle mb-0">
+      <thead><tr><th>Code</th><th>For</th><th>Shares</th><th>Made</th><th>Works until</th><th>Last used</th><th></th></tr></thead>
+      <tbody>
+      {% for c in codes %}
+        <tr>
+          <td class="font-monospace">····-····-{{ c.hint }}</td>
+          <td>{{ c.note or '' }}</td>
+          <td>{% if c.scope == 'all' %}<span class="badge bg-warning text-dark">Everything</span>{% else %}<span class="badge bg-success">Shelter-friendly</span>{% endif %}</td>
+          <td>{{ c.made|ktime }}<br><span class="text-muted">{{ c.by }}</span></td>
+          <td>{% if c.state == 'active' %}<span class="badge bg-success">Active</span> {{ c.expires|ktime }}
+              {% elif c.state == 'stopped' %}<span class="badge bg-secondary">Stopped</span>
+              {% else %}<span class="badge bg-light text-dark">Ran out</span> {{ c.expires|ktime }}{% endif %}</td>
+          <td>{% if c.used %}{{ c.used|ktime }}<br><span class="text-muted">from {{ c.used_from }}</span>{% else %}<span class="text-muted">not yet</span>{% endif %}</td>
+          <td>{% if c.state == 'active' %}
+            <form method="POST" action="{{ url_for('share.stop_code', code_id=c.id) }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+              <button class="btn btn-outline-danger btn-sm" title="Stop this code now; a copy in progress stops too"><i class="bi bi-x-circle"></i> Stop</button>
+            </form>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>

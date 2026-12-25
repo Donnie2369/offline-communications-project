@@ -1,0 +1,17 @@
+[Unit]
+Description=KJ6TTN time watch: writes the kit clock status for the Manager and the World Clock page
+After=chrony.service
+
+[Service]
+Type=oneshot
+Environment=TIMEWATCH_DATA=@DATA@
+ExecStart=/usr/bin/python3 /usr/local/lib/kj6ttn/timewatch.py
+# Security check 2026-10-19: root, but boxed in.  Only its own folders can be written (so nothing in the
+# shared Docker folders can steer it onto system files), no new privileges, private /tmp.
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=-@DATA@/forms/submissions/manager/time -@DATA@/info/time -/run/chrony -/etc/adjtime
+# 30 Oct 2026: "Set the server clock to this device's time" saves it to the clock chip (hwclock writes /etc/adjtime)
+StateDirectory=kj6ttn-timewatch
+NoNewPrivileges=yes
+PrivateTmp=yes

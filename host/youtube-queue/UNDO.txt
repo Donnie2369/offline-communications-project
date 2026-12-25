@@ -1,0 +1,4 @@
+youtube-20261026 only adds copies to the Make a ZIM queue. Nothing else on the server changes.
+To take one back: Manager > Offline Resources > Make a ZIM > Cancel on that copy.
+To stop all for now: "Pause all downloads" on the same card (Resume later).
+The request ids all start with yt1026 (e.g. yt102614 = This Old House).

@@ -1,0 +1,6 @@
+name: Davis Vantage Pro2 or Vantage Vue (console with a USB or serial data logger)
+port: yes
+driver: Vantage (built into WeeWX)
+steps: Install WeeWX (weewx.com, Debian/Ubuntu instructions), then run: bash host/weewx/install-vantage.sh
+steps: It talks to the console first and puts everything back if the console does not answer.
+check: weectl device --info shows the console's firmware and archive interval.

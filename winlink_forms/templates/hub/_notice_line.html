@@ -1,0 +1,10 @@
+{# A notice from the project hub (8 Nov 2026, notices.py): one line at the top of Manager pages, admins only,
+   until dismissed.  Shown only when its signature checked out. #}
+<div class="alert alert-{{ 'danger' if n.kind == 'security' else 'info' }} py-2 mb-3 d-flex flex-wrap gap-2 align-items-center" id="noticeLine">
+  <span><b>{{ 'Security notice' if n.kind == 'security' else 'News' }} from the project team:</b> {{ n.title }}</span>
+  <a class="btn btn-sm btn-outline-dark" href="{{ url_for('manager', tab='system') }}#hubNotices" title="Read the notice on the Hub card">Read it</a>
+  {% if more %}<span class="small text-muted">and {{ more }} more</span>{% endif %}
+  <form method="POST" action="{{ url_for('notices.dismiss_view') }}" class="ms-auto">{{ csrf_field() if csrf_field is defined else '' }}
+    <input type="hidden" name="id" value="{{ n.id }}"><input type="hidden" name="back" value="{{ request.script_root ~ request.full_path }}">
+    <button class="btn btn-sm btn-link p-0" title="Hide this line (the notice stays on the Hub card)">Dismiss</button></form>
+</div>

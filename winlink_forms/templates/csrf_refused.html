@@ -1,0 +1,30 @@
+{# 24 Nov 2026 (security read M5): a button pressed without the page's safety code, or from another website.
+   Nothing was changed.  Standalone (no base.html), so it shows even when the page itself is the problem. #}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nothing was changed</title>
+<style>
+  body { font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         max-width: 620px; margin: 40px auto; padding: 0 16px; color: #14202e; }
+  .box { background: #fff6e0; color: #5c4200; border-radius: 10px; padding: 14px 16px; }
+  textarea { width: 100%; min-height: 8em; font: inherit; box-sizing: border-box; margin-top: 6px; }
+  a.button, button { display: inline-block; font: inherit; margin-top: 14px; padding: 8px 16px; border-radius: 6px;
+           border: 1px solid #0d6efd; background: #0d6efd; color: #fff; text-decoration: none; cursor: pointer; }
+  .why { color: #667; font-size: 14px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<h1>Nothing was changed</h1>
+<p class="box">This page was open too long or came from somewhere else, so the button was not acted on.
+  <strong>Go back, reload the page, and press the button again.</strong></p>
+{% if typed %}
+<p>Here is what you typed, so nothing is lost. Copy it, go back, and paste it in again:</p>
+<textarea readonly onclick="this.select()">{{ typed }}</textarea>
+{% endif %}
+<p>{% if back %}<a class="button" href="{{ back }}" title="Go back to the page you came from">Back</a>{% else %}<button type="button" onclick="history.back()" title="Go back to the page you came from">Back</button>{% endif %}</p>
+<p class="why">For the station's team: {{ reason }}.</p>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{# Network ports (24 Dec 2026): a kit's two ports, what is wrong in plain words, and Apply the kit network again. #}
+<div class="card mb-3" id="netportsCard">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold"><i class="bi bi-ethernet"></i> Network ports</span>
+    {% if s.problems %}<span class="badge bg-{{ 'danger' if s.problems[0][0] == 'red' else 'warning text-dark' }}">{{ s.problems|length }} to look at</span>
+    {% elif s.ports %}<span class="badge bg-success">OK</span>{% endif %}
+  </div>
+  <div class="card-body small">
+    {% if s.ports %}
+    <table class="table table-sm mb-2">
+      <tbody>
+      {% for side, what in (('LAN 1', 'your internet: a home router, Starlink, an EOC network'), ('LAN 2', 'the kit: its switch and access point')) %}
+        {% set p = s.ports.get(side) %}{% if p %}
+        <tr id="netport{{ side|replace(' ', '') }}"><td class="fw-semibold text-nowrap">{{ side }} <code>{{ p.dev }}</code></td><td class="text-muted">{{ what }}</td>
+          <td>{% if not p.there %}<span class="text-danger">missing</span>{% elif not p.cable %}no cable{% elif side == 'LAN 1' %}{{ (p.ipv4[0].split('/')[0]) if p.ipv4 else 'cable in, no address' }}{% else %}cable in{% endif %}</td></tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="mb-2 text-muted">This kit's ports are not recorded yet: it was set up before 2026.12.24. Press <b>Apply the kit network again</b> once.</p>
+    {% endif %}
+    {% for level, short, text in s.problems %}
+    <div class="alert alert-{{ 'danger' if level == 'red' else 'warning' }} py-2 mb-2">{{ text }}</div>
+    {% endfor %}
+    <p class="mb-2 text-muted">The internet cable always goes in <b>LAN 1</b>. Never plug LAN 1 into another kit's switch or the QTH's
+      own network (they use the same numbers as this kit). Operators reach the Manager over the <b>Ops</b> Wi-Fi or the switch's service port, not the public Wi-Fi.</p>
+    {% if s.link.address %}<p class="mb-2 text-muted">This station's link address (for copying with another station over one cable or a plain switch, on LAN 1): <code>{{ s.link.address }}</code></p>{% endif %}
+    {% if s.kitnet.state %}<p class="mb-2" id="netportsLast">Last <b>Apply the kit network again</b>: {{ s.kitnet.at|replace('T', ' ')|replace('Z', ' UTC') }}:
+      {% if s.kitnet.state == 'ok' %}<span class="text-success">done</span>{% elif s.kitnet.state == 'running' %}working…{% else %}<span class="text-danger">not done</span>{% endif %}{% if s.kitnet.detail %} ({{ s.kitnet.detail }}){% endif %}</p>{% endif %}
+    {% if is_admin %}
+    <form method="POST" action="{{ url_for('netports.apply_view') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+      <button class="btn btn-sm btn-outline-primary" {% if s.pending %}disabled{% endif %}
+        title="Write the kit network again with the answers given at setup (ports, Wi-Fi, firewall). Nothing is asked; old files are kept beside the new.">Apply the kit network again</button>
+    </form>
+    <span class="text-muted ms-1">Use it once after an update that says so, or when this card asks. The kit's Wi-Fi may drop for a few seconds.</span>
+    {% endif %}
+  </div>
+</div>

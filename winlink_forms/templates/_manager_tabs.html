@@ -1,0 +1,111 @@
+{# The Manager's tab bar, drawn by base.html on the Manager page and on every
+   page that belongs to one of its tabs.  On the Manager page itself the tabs
+   switch without loading a new page; elsewhere they are ordinary links back.
+   Which tab is lit is decided in app.py (_manager_tab). #}
+{% set wn = whats_new() if whats_new is defined else [] %}
+<div class="d-print-none mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h4 mb-0"><i class="bi bi-sliders"></i> Manager</h2>
+    <span class="text-muted small">Signed in as {{ session.username }} ({{ session.role }})</span>
+  </div>
+  <ul class="nav nav-tabs" id="managerTabs">
+    {% for key, label, icon in manager_tabs %}
+    <li class="nav-item">
+      <a class="nav-link{% if key == manager_tab %} active{% endif %}" href="{{ url_for('manager', tab=key) }}"
+         {% if manager_tabs_live %}data-bs-toggle="tab" data-bs-target="#tab-{{ key }}"{% endif %}>
+        <i class="bi {{ icon }}"></i> {{ label }}
+        {% set wn_n = wn|selectattr('tab', 'equalto', key)|list|length %}
+        {% if wn_n %}<span class="badge rounded-pill ms-1 wn-tab" data-wn-tab="{{ key }}" title="{{ wn_n }} new or changed card{{ '' if wn_n == 1 else 's' }} on this tab since the last update">New{% if wn_n > 1 %} {{ wn_n }}{% endif %}</span>{% endif %}
+        {% if key == 'waiting' %}<span class="badge rounded-pill ms-1 d-none" id="waitingBadge"
+          title="Messages waiting to be sent"></span>{% endif %}
+        {% if key == 'system' and system_problems is defined %}{% set sp = system_problems() %}{% if sp %}<span class="badge rounded-pill ms-1 bg-danger" id="systemBadge"
+          title="{{ sp|length }} system problem{{ '' if sp|length == 1 else 's' }}: {{ sp|map(attribute='short')|join('; ') }}">{{ sp|length }}</span>{% endif %}{% endif %}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{# No banners on every tab any more (2026-10-19): message problems are at the top of Waiting to Send,
+   system problems at the top of System, which shows their count in red.  Times in UTC or local: #}
+{% include '_ktime_js.html' %}
+{# The Waiting to Send badge: how many messages (public and served agency) have not been collected,
+   green, yellow once the oldest has waited 15 minutes, red at 30 (2026-10-19).  Refreshed every
+   minute without reloading the page, so it is seen from any tab. #}
+<script>
+(function () {
+  var badge = document.getElementById('waitingBadge');
+  if (!badge || !window.fetch) { return; }
+  var url = {{ url_for('manager_waiting_badge')|tojson }};
+  function paint(d) {
+    if (!d || d.count === null || d.count === undefined) { return; }
+    badge.classList.remove('d-none', 'bg-secondary', 'bg-warning', 'text-dark', 'bg-danger');
+    badge.classList.remove('bg-success');
+    if (d.level === 'red') { badge.classList.add('bg-danger'); }
+    else if (d.level === 'yellow') { badge.classList.add('bg-warning', 'text-dark'); }
+    else { badge.classList.add('bg-success'); }
+    badge.textContent = d.count;
+    badge.title = d.count + ' waiting to be sent (' + (d.public || 0) + ' public, ' + (d.agency || 0) + ' served agency)' +
+                  (d.oldest ? '; the oldest has waited ' + d.oldest : '') + '. Green under 15 minutes, yellow 15 to 30, red after 30.';
+    if (!d.count) { badge.classList.add('d-none'); }
+  }
+  function refresh() {
+    fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(paint)
+      .catch(function () {});
+  }
+  refresh();
+  setInterval(refresh, 60000);
+})();
+</script>
+
+{# 24 Nov 2026: New after an update (whats_new.py).  Each new or changed card gets a "New" pill in its header and a
+   one-line note of what's new; a click anywhere in the card marks it seen for this person, and the tab's pill
+   counts down.  Plain old JavaScript. #}
+{% if wn %}
+<style>
+  .wn-tab { background: #0d6efd; color: #fff; font-size: .7rem; }
+  .wn-pill { background: #0d6efd; color: #fff; font-size: .7rem; vertical-align: middle; }
+  .wn-note { background: #e7f1ff; border-left: 4px solid #0d6efd; padding: .4rem .7rem; margin: 0 0 .8rem; font-size: .9rem; border-radius: 4px; }
+  .wn-new { box-shadow: 0 0 0 2px #0d6efd; }
+</style>
+<script>
+(function () {
+  var items = {{ wn|tojson }}, url = {{ url_for('whats_new.mark_seen')|tojson }};
+  function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
+  function tabPill(tab, n) {
+    var p = document.querySelector('.wn-tab[data-wn-tab="' + tab + '"]');
+    if (!p) return;
+    if (n <= 0) { p.parentNode.removeChild(p); } else { p.textContent = n > 1 ? 'New ' + n : 'New'; }
+  }
+  ready(function () {
+    items.forEach(function (it) {
+      var card = document.getElementById(it.card);
+      if (!card) return;
+      card.classList.add('wn-new');
+      var head = card.querySelector('.card-header strong') || card.querySelector('.card-header');
+      var pill = document.createElement('span');
+      pill.className = 'badge rounded-pill ms-2 wn-pill'; pill.textContent = 'New'; pill.title = 'New or changed in the last update';
+      if (head) head.appendChild(pill);
+      var note = document.createElement('div');
+      note.className = 'wn-note'; note.innerHTML = '<strong>New in this update:</strong> ';
+      note.appendChild(document.createTextNode(it.text || 'this card is new or has changed.'));
+      var body = card.querySelector('.card-body');
+      if (body) body.insertBefore(note, body.firstChild);
+      var done = false;
+      card.addEventListener('click', function () {
+        if (done) return; done = true;
+        card.classList.remove('wn-new');
+        if (pill.parentNode) pill.parentNode.removeChild(pill);
+        if (note.parentNode) note.parentNode.removeChild(note);
+        fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({id: it.id})})
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) { if (d && d.tabs) { tabPill(it.tab, d.tabs[it.tab] || 0); } })
+          .catch(function () {});
+      }, true);
+    });
+  });
+})();
+</script>
+{% endif %}

@@ -1,0 +1,75 @@
+#!/bin/sh
+# Boot stick (11 Nov 2026): runs once at start, as root, before the start screen.
+#  - reads this laptop's maker, model and serial number (read only; nothing is written to the laptop);
+#  - copies the Winlink forms zip(s) from the boot stick's "forms" folder into memory;
+#  - reads the logging level the station that made the stick chose (19 Nov 2026);
+#  - lets go of the boot stick, then (19 Nov 2026) opens it again like any other stick, so it can stay in as this
+#    laptop's backup or message stick and keep the laptop's log.
+RUN=/run/kj6ttn
+mkdir -p "$RUN/forms"
+rd() { cat "/sys/class/dmi/id/$1" 2>/dev/null | tr -d '\r' | head -c 80; }
+python3 - "$RUN/laptop.json" "$(rd sys_vendor)" "$(rd product_name)" "$(rd product_serial)" "$(rd product_uuid)" <<'PY'
+import json, sys
+json.dump({'maker': sys.argv[2].strip(), 'model': sys.argv[3].strip(), 'serial': sys.argv[4].strip(),
+           'uuid': sys.argv[5].strip()}, open(sys.argv[1], 'w'))
+PY
+level=""
+dev="$(blkid -L KJ6TTNBOOT 2>/dev/null | head -1)"
+if [ -n "$dev" ]; then
+    mkdir -p "$RUN/bootstick"
+    if mount -o ro "$dev" "$RUN/bootstick" 2>/dev/null; then
+        for z in "$RUN/bootstick/forms/"*.zip "$RUN/bootstick/forms/"*.ZIP; do
+            [ -f "$z" ] && cp "$z" "$RUN/forms/"
+        done
+        # 12 Nov 2026: batching is still being tested with the NTS operators; a stick for a tester carries
+        # the file BATCHING-TEST.txt in its top folder, which turns it on for that laptop.
+        for b in "$RUN/bootstick/BATCHING-TEST.txt" "$RUN/bootstick/batching-test.txt"; do
+            [ -f "$b" ] && touch "$RUN/batching-test"
+        done
+        # 19 Nov 2026: logging, by the channel of the station that made the stick (its stick record: R&D full,
+        # Field Test light, Stable off).  A file LOGGING-FULL.txt or LOGGING-LIGHT.txt in the top folder sets it
+        # by hand (a stick written with Rufus has no record); LOGGING-OFF.txt turns it off.
+        rec="$RUN/bootstick/KJ6TTN-boot-stick/stick-record.json"
+        [ -f "$rec" ] && level="$(python3 -c 'import json,sys
+try: v=json.load(open(sys.argv[1])).get("logging","")
+except Exception: v=""
+print(v if v in ("full","light","off") else "")' "$rec" 2>/dev/null)"
+        for f in FULL LIGHT OFF; do
+            for n in "LOGGING-$f.txt" "logging-$(echo $f | tr A-Z a-z).txt"; do
+                [ -f "$RUN/bootstick/$n" ] && level="$(echo $f | tr A-Z a-z)"
+            done
+        done
+        umount "$RUN/bootstick" 2>/dev/null || umount -l "$RUN/bootstick"
+    fi
+fi
+# a TEST build (BOOTSTICK_TEST_LOG=1) always logs fully
+[ -f /etc/kj6ttn/test-log ] && level=full
+if [ "$level" = full ] || [ "$level" = light ]; then
+    echo "$level" > "$RUN/log-level"
+    if [ "$level" = full ]; then
+        # every page request and more detail in the log (the forms program starts later, from the start screen)
+        mkdir -p /run/systemd/system/kj6ttn-forms.service.d
+        printf '[Service]\nExecStart=\nExecStart=/opt/kj6ttn/venv/bin/gunicorn --bind 127.0.0.1:5000 --workers 2 --threads 4 --timeout 120 --access-logfile - --log-level debug app:app\n' \
+            > /run/systemd/system/kj6ttn-forms.service.d/log-full.conf
+        systemctl daemon-reload 2>/dev/null || true
+    fi
+fi
+# 12 Nov 2026: the low-memory choice runs from the stick (no "toram"): the stick must stay in.
+if grep -qw toram /proc/cmdline; then
+    # casper keeps the medium open at /cdrom (and /run/initramfs?) even after copying to memory: let go of it
+    for m in /cdrom /run/live/medium; do mountpoint -q "$m" && umount -l "$m" 2>/dev/null; done
+    sync
+    touch "$RUN/bootstick-free"
+    # 19 Nov 2026: open the boot stick(s) again, read-write, like any other stick (99-kj6ttn-usb.rules lets a
+    # KJ6TTNBOOT stick through once bootstick-free exists).  Wait (up to 10 s) until the old read-only opening is
+    # really gone, or the new one would be refused.
+    if [ -n "$dev" ]; then
+        n=0
+        while grep -q "^$dev " /proc/mounts && [ $n -lt 20 ]; do sleep 0.5; n=$((n + 1)); done
+    fi
+    udevadm trigger --action=add --subsystem-match=block --property-match=ID_FS_LABEL=KJ6TTNBOOT 2>/dev/null || true
+else
+    touch "$RUN/bootstick-stays"
+fi
+touch "$RUN/prepared"
+logger -t kj6ttn-bootstick "prepared: forms zips: $(ls "$RUN/forms" | wc -l); boot stick free: $([ -e "$RUN/bootstick-free" ] && echo yes || echo no); logging: ${level:-off}"

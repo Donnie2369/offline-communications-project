@@ -1,0 +1,90 @@
+{# Event recorder (2026-10-27): eventlog_view.py; the recorder (kj6ttn-fairlog) runs as root once a minute.
+   2026-10-28: refreshes itself (10 s while a request waits, 30 s while recording) and says how long things take. #}
+{% from '_refresh_macros.html' import working, why_grey, self_updating %}
+{% set every = 10 if e.pending else (30 if e.recording else 0) %}
+<div class="card mb-4" id="eventlogCard" data-fold="eventlog" data-refresh="eventlog" data-refresh-every="{{ every }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-record-circle"></i> Event recorder</strong>
+    {% if not e.installed %}<span class="badge bg-secondary">Not installed</span>
+    {% elif not e.alive %}<span class="badge bg-warning text-dark">Not reporting</span>
+    {% elif e.pending %}<span class="badge bg-info text-dark">Working…</span>
+    {% elif e.recording %}<span class="badge bg-danger">Recording</span>
+    {% else %}<span class="badge bg-secondary">Off</span>{% endif %}
+  </div>
+  <div class="card-body fold-body small">
+    <p class="mb-2">For an event or drill: one line a minute of <strong>counts only</strong> (devices on each Wi-Fi,
+      pop-ups, page visits, response times, data, temperature, internet, access point load). No names, addresses or
+      form contents. When it stops, a report with charts is made here to download. The newest {{ e.keep or 2 }} reports
+      are kept. Times are the server's clock.</p>
+
+    {% if not e.installed %}
+      <p class="text-muted mb-0">The recorder is not installed on this server yet.</p>
+    {% else %}
+      {% if not e.alive %}<p class="text-warning mb-2">The recorder has not reported for a few minutes; its timer may be stopped.</p>{% endif %}
+      {% if e.pending %}
+        <div class="alert alert-info py-2 mb-2">
+          {% if e.pending.action == 'stop' %}{{ working('Stopping and making the report', 'the recorder picks it up within a minute, then the report takes about a minute more') }}
+          {% elif e.pending.action == 'start' %}{{ working('Starting the recording', 'the recorder picks it up within a minute') }}
+          {% else %}{{ working('Saving the note', 'the recorder picks it up within a minute') }}{% endif %}
+          <div class="small text-muted">This card updates by itself; no need to reload.</div>
+        </div>
+      {% endif %}
+
+      {% if e.recording %}
+        <p class="mb-2">Recording since <strong>{{ e.started }}</strong>{% if e.by %} (started by {{ e.by }}){% endif %};
+          stops by itself at <strong>{{ e.until }}</strong>.</p>
+        {% if e.last %}
+        <p class="mb-2 text-muted">Last minute ({{ (e.last.at or '')[11:16] }}): {{ e.last.devices }} devices,
+          {{ e.last.requests or 0 }} page requests, {{ e.last.temp_c or '-' }} °C,
+          internet {{ 'up' if e.last.internet_up else ('down' if e.last.internet_up is sameas false else '-') }}.
+          {% if e.today %}So far: {{ e.today.requests or 0 }} requests, most devices {{ e.today.devices_peak or 0 }}
+          at {{ e.today.devices_peak_at or '-' }}.{% endif %}</p>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          <form method="POST" action="{{ url_for('eventlog.note') }}" class="d-flex flex-wrap gap-2">{{ csrf_field() if csrf_field is defined else '' }}
+            <input type="text" name="text" maxlength="300" class="form-control form-control-sm" style="max-width:22rem"
+                   placeholder="Note, e.g. generator on, 13.1 V 4 A" {% if e.pending %}disabled{% endif %}>
+            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Add this note to the log" {% if e.pending %}disabled{% endif %}>
+              <i class="bi bi-pencil"></i> Add note</button>
+          </form>
+          <form method="POST" action="{{ url_for('eventlog.stop') }}"
+                onsubmit="return confirm('Stop recording now and make the report?')">{{ csrf_field() if csrf_field is defined else '' }}
+            <button type="submit" class="btn btn-sm btn-danger" title="Stop recording and make the report" {% if e.pending %}disabled{% endif %}>
+              <i class="bi bi-stop-circle"></i> Stop and make the report</button>
+          </form>
+        </div>
+        {% if e.pending %}<div class="mb-2">{{ why_grey('The buttons come back once the recorder has done the last request (within a minute).') }}</div>{% endif %}
+        {% if e.notes %}<p class="text-muted mb-2">Last notes: {% for n in e.notes %}{{ (n.at or '')[11:16] }} {{ n.note }}{% if n.by %} ({{ n.by }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+      {% else %}
+        <form method="POST" action="{{ url_for('eventlog.start') }}" class="d-flex flex-wrap gap-2 align-items-center mb-2">{{ csrf_field() if csrf_field is defined else '' }}
+          <label for="eventUntil" class="mb-0">Stop by itself at</label>
+          <input type="time" id="eventUntil" name="until" value="{{ default_until }}" class="form-control form-control-sm" style="max-width:8rem" {% if e.pending %}disabled{% endif %}>
+          <button type="submit" class="btn btn-sm btn-primary" title="Start recording the event" {% if e.pending %}disabled{% endif %}>
+            <i class="bi bi-record-circle"></i> Start recording</button>
+          {% if e.pending %}{{ why_grey('Comes back once the recorder has done the last request (within a minute).') }}{% endif %}
+        </form>
+        <p class="text-muted mb-2">Up to 3 days. A time earlier than now means tomorrow. You can stop it early here.</p>
+        {% if e.stopped %}<p class="text-muted mb-2">Last recording ended {{ e.stopped }}{% if e.stop_reason %} ({{ e.stop_reason }}){% endif %}.</p>{% endif %}
+      {% endif %}
+
+      <h6 class="mt-3 mb-1">Reports</h6>
+      {% if e.reports %}
+        <ul class="mb-2">
+          {% for r in e.reports %}
+          <li>{{ r.name }} ({{ (r.bytes / 1024)|round|int }} KB, made {{ r.made }}):
+            <a href="{{ url_for('eventlog.report', name=r.name, view=1) }}" target="_blank" rel="noopener">open</a> ·
+            <a href="{{ url_for('eventlog.report', name=r.name) }}">download</a></li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="text-muted mb-2">No reports yet. One appears here when a recording stops.</p>{% endif %}
+      {% if e.unifi and e.unifi != 'ok' %}<p class="text-muted mb-2">Access point figures: {{ e.unifi }}.</p>{% endif %}
+
+      {% if e.history %}
+      <details><summary class="text-muted">Recent events</summary>
+        <ul class="mb-0">{% for h in e.history %}<li>{{ (h.at or '')[:16]|replace('T', ' ') }}: {{ h.event }}{% if h.result %}: {{ h.result }}{% endif %}{% if h.by %} ({{ h.by }}){% endif %}{% if h.name %} {{ h.name }}{% endif %}</li>{% endfor %}</ul>
+      </details>
+      {% endif %}
+    {% endif %}
+    {{ self_updating(every) }}
+  </div>
+</div>

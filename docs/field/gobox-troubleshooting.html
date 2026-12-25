@@ -1,0 +1,90 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Gobox: when it won't come online</title>
+<style>
+@page{size:Letter;margin:0.45in}
+body{font:11.5px/1.38 "Segoe UI",system-ui,Arial,sans-serif;color:#1f2328;margin:0}
+h1{font-size:21px;margin:0}.sub{color:#57606a;margin:2px 0 8px}
+h2{font-size:13.5px;margin:12px 0 4px;padding:3px 8px;background:#1f3a5f;color:#fff;border-radius:4px;break-after:avoid}
+ol{margin:2px 0 4px 20px;padding:0}li{margin:2px 0}
+code{font-family:Consolas,monospace;font-size:11px;background:#f0f2f5;padding:0 3px;border-radius:3px}
+pre{font-family:Consolas,monospace;font-size:10.5px;background:#f0f2f5;padding:5px 8px;border-radius:4px;margin:3px 0;white-space:pre-wrap}
+.box{border:1px solid #d0d7de;border-radius:6px;padding:5px 9px;margin:6px 0}
+.warn{border-color:#d4a72c;background:#fff8e6}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d0d7de;padding:2px 5px;text-align:left;vertical-align:top}th{font-size:10.5px;color:#57606a}
+.sec{break-inside:avoid}
+</style></head><body>
+<h1>Gobox: when it won't come online</h1>
+<p class="sub">Step-by-step troubleshooting · KJ6TTN · 24OCT26, updated 01NOV26 · Work top to bottom; stop when it's fixed. Passwords are not in this sheet.</p>
+
+<div class="box warn"><b>First: give it time.</b> After power-on, Starlink takes 5–10 min, the AREDN node 2–3 min, the gobox 3 min, the access point 2–3 min after the gobox. Most "nothing works" moments in the first 10 minutes are just still starting. <b>Never pull the gobox's power while it's running</b> — shut it down with <code>sudo poweroff</code>.</div>
+
+<div class="sec"><h2>0. Power-up order (and shut down in reverse)</h2>
+<ol><li>Battery reads ______ V (12.4 V or more). Fuses in. Starlink converter output ≈ 30 V, centre positive, <i>before</i> the Mini is plugged in.</li>
+<li>Starlink Mini → 3) AREDN node + LiteBeam (port 5 PoE ON for the LiteBeam) → 4) gobox → 5) the switches (access point on any kit switch PoE port, port 4 at the fair; phones) → 6) laptop.</li></ol></div>
+
+<div class="sec"><h2>1. My laptop can't reach the gobox</h2>
+<ol>
+<li><b>Turn the laptop's Wi-Fi OFF</b> (or join GoBox Ops). With home Wi-Fi on, Windows sends names out the wrong way and the gobox looks dead.</li>
+<li>Cable the laptop into a <b>kit switch port</b> (or straight into gobox <b>LAN 2</b>, the lower port — but then the switch and Wi-Fi are cut off).</li>
+<li>Windows key → <code>cmd</code> → <code>ipconfig | findstr /i "adapter IPv4 Autoconfiguration"</code>
+<table><tr><th>Laptop shows</th><th>Means</th><th>Do</th></tr>
+<tr><td>192.168.223.x</td><td>On the kit (cable)</td><td>Good — go to step 4</td></tr>
+<tr><td>192.168.210.x</td><td>On GoBox Ops Wi-Fi</td><td>Good — go to step 4</td></tr>
+<tr><td>169.254.x.x</td><td>Asked, no answer yet</td><td>Gobox still starting? Wait, then unplug/replug the cable, or <code>ipconfig /renew</code></td></tr>
+<tr><td>Some other fixed number</td><td>Laptop set to a static address</td><td>Set the Ethernet adapter back to "Obtain automatically"</td></tr></table></li>
+<li>Edge: <code>http://192.168.208.83</code> (by number — can't be misrouted). Then <code>https://kj6ttn.com/forms/login</code>.</li>
+<li>PuTTY: <code>kj6ttn-gobox.local</code>. If the name fails, by number: <code>192.168.223.1</code> (cable) or <code>192.168.210.1</code> (Ops Wi-Fi). SSH does <b>not</b> work from GoBox Info or Calls (by design).</li>
+</ol></div>
+
+<div class="sec"><h2>2. Ask the gobox itself (PuTTY)</h2>
+<pre>cd ~/docker/auxcomm && bash setup/health-check.sh 2>&1 | tail -40; echo; ip -br addr</pre>
+<ol><li>Read every <b>WARN / FAIL</b> line — it names what's wrong. All OK = the gobox is fine; the problem is cables, Wi-Fi or the phone.</li>
+<li><code>enp1s0</code> = <b>LAN 1 (Starlink)</b>: should have an address. None → section 5. <code>enp2s0</code> = <b>LAN 2 (kit)</b>: should be UP with 192.168.223.1.</li>
+<li>"devices with a kit address right now: <b>0</b>" → nothing on the kit side has asked for an address: check section 3 cables.</li>
+<li>Did the gobox hear a device ask? <code>sudo journalctl -u kj6ttn-kit-dhcp --since "20 min ago" --no-pager | tail -15</code> — look for <code>DHCPDISCOVER</code> / <code>DHCPACK</code>.</li></ol></div>
+
+<div class="sec"><h2>3. No GoBox Wi-Fi names on phones</h2>
+<ol><li>Gobox <b>LAN 2</b> (lower port) → kit switch <b>uplink</b>; both link lights on.</li>
+<li>Access point → any kit switch <b>PoE port</b> (port 4 at the fair); its light white/blue (flashing = still starting). It needs <b>48 V PoE+</b> from the switch — 24 V passive will not power it.</li>
+<li>Kit switch has power (3 A fuse intact).</li>
+<li>Wait 3 minutes after the gobox is up, then re-run the health check: device count should be 1 or more.</li></ol></div>
+
+<div class="sec"><h2>4. Wi-Fi is up, but a phone gets no page or no pop-up</h2>
+<ol><li>Turn the phone's <b>VPN off</b>; Android: Settings → Connections → More → <b>Private DNS = Off</b>; turn <b>mobile data off</b>; forget and rejoin the Wi-Fi.</li>
+<li>iPhone: if it offers to turn <b>Private Relay</b> off for this network, say yes.</li>
+<li>Type <code>http://192.168.208.83</code> directly.</li>
+<li>Secure-page warning on the agency forms or Manager → you used the number; use <code>https://kj6ttn.com/…</code>.</li></ol></div>
+
+<div class="sec"><h2>5. No internet (Starlink)</h2>
+<ol><li>Give Starlink its 5–10 minutes with a clear view of the sky (Starlink app shows status).</li>
+<li>Converter output ≈ 30 V at the Mini end; fuses (10 A in / 3 A out) intact.</li>
+<li>Starlink → gobox <b>LAN 1</b> (upper port). Health check / <code>ip -br addr</code>: <code>enp1s0</code> gets an address.</li>
+<li>Remember: the kit works with <b>no internet</b> — website, forms, library, Wi-Fi all keep running. Only Winlink-over-internet and renewals wait.</li></ol></div>
+
+<div class="sec"><h2>6. Mesh phones not working</h2>
+<ol><li>Phone screen: network icon and line bars <b>solid</b> = registered; <b>hollow</b> = not registered.</li>
+<li>Phone Menu → Status → Network: has an address <b>10.96.137.x</b>? No → cable/PoE to the phone's <b>LAN</b> jack (not PC), switch to node ports 2–4, replug to restart it.</li>
+<li>Has an address but not registered → the mesh link or the PBX. Node page (laptop on node ports 2–4): <code>http://kj6ttn-gobox-node.local.mesh/a/status</code> — LiteBeam/link listed? Port 5 PoE ON, and the node fed ≥ 24 V for PoE out.</li>
+<li>4141/4142 on Orv's PBX (k6pvr-pbx.local.mesh): if 4140 works and they don't, it's on his side — use <b>direct IP calls</b> (Mesh Phone Book).</li></ol></div>
+
+<div class="sec"><h2>7. A website part shows FAIL</h2>
+<ol><li>Health check names the container. Restart just that one: <code>cd ~/docker/auxcomm && docker compose up -d &lt;name&gt;</code>. <b>Never</b> add <code>--remove-orphans</code>; <b>never</b> <code>docker compose pull</code> at an event.</li>
+<li>If the website (grav) was re-created: <code>bash ~/php2shell-20261023/install.sh --check</code> (security fix still in?).</li>
+<li>Still stuck: <code>sudo reboot</code> the gobox (3 min), then the health check again.</li></ol></div>
+
+<div class="sec"><h2>8. After a power cut or a hard shutdown</h2>
+<p style="margin:2px 0">Built in already: the gobox powers itself back on, the drives repair themselves at start-up (ext4 journal + disk check), and every program restarts on its own. You only confirm.</p>
+<ol><li>Fix the power first: battery voltage, fuses, loose Powerpoles. Then follow the power-up order (section 0).</li>
+<li><b>Wait 5 minutes</b> — after a hard stop the disk check can make start-up a little slower.</li>
+<li>Health check (section 2). All OK = done. A FAIL → section 7.</li>
+<li>Was the last stop clean? <code>journalctl --list-boots | tail -3</code> then <code>journalctl -b -1 -n 5 --no-pager</code> — a clean stop ends with "System is powering off"/"Reached target … Shutdown"; a power cut just stops mid-line.</li>
+<li>Check that messages waiting to send are still there: Manager → Waiting to Send. Anything half-typed on a phone at the moment of the cut is lost — ask the person to re-enter it.</li>
+<li>If it won't start at all: screen + keyboard on the gobox; if it stops at a disk-check prompt, answer <b>y</b> to repair. Data drive missing? The gobox still starts (website without the library) — reseat the 4 TB / check it shows in <code>lsblk</code>.</li>
+<li>Prevent the next one: keep the battery above 12.2 V; never pull the gobox's power — <code>sudo poweroff</code> first.</li></ol></div>
+
+<div class="sec"><h2>9. Plugged into the QTH (home) network</h2>
+<ol><li>Gobox <b>LAN 1</b> (upper) into a QTH Switch-network port; it gets a <b>192.168.209.x</b> address (it was 192.168.209.27 on 1 Nov).</li>
+<li>On the house network, <b>kj6ttn.com is the QTH</b>, not the gobox. To see the gobox: <code>https://192.168.209.27/</code> and <code>https://192.168.209.27/forms/manager</code>, or join the GoBox Wi-Fi.</li>
+<li>Website logins from the gobox's own admin page jump to kj6ttn.com, which is the QTH there: change gobox settings from its Manager by number.</li></ol></div>
+
+<div class="box"><b>Calling for help:</b> send the project team the health check output and <code>bash setup/setup.sh report</code> (one file, no passwords). Start-up order and cabling: <i>KJ6TTN Gobox Wiring.pdf</i> and the Gobox SOP.</div>
+</body></html>

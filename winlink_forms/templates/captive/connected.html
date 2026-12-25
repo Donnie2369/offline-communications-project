@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ s.connected_title }}</title>
+<style>
+  /* One self-contained file, like the welcome page.
+     Look agreed 2026-10-17 (captivelook-20261017); Calls + Info wording added by captivecalls-20261017. */
+  :root { --page: #eef1f5; --card: #ffffff; --ink: #14202e; --soft: #3d4a59; --muted: #4a5868;
+          --line: #d5dbe3; --rule: #e3e8ef; --band: #13294b; --band-ink: #ffffff; --band-soft: #c9d6ea;
+          --ok: #7fe0a6; --go: #0b5cad; --go-ink: #ffffff; --addr: #13294b; --dash: #9fb3cc;
+          --num: #e3eaf3; --num-ink: #13294b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #0f161f; --card: #19232f; --ink: #f1f4f8; --soft: #c3cdd8; --muted: #a9b5c2;
+            --line: #2c3a4a; --rule: #2c3a4a; --band: #0b1a30; --band-soft: #9fb3cc;
+            --go: #5aa9f5; --go-ink: #06121f; --addr: #dce8f7; --dash: #4d6684;
+            --num: #2a3a4f; --num-ink: #dce8f7; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; min-height: 100vh; background: var(--page); color: var(--ink);
+         font: 18px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  header { background: var(--band); color: var(--band-ink); padding: 22px 20px 30px; }
+  .tag { display: flex; align-items: center; font-size: 14px; font-weight: 700;
+         letter-spacing: 0.08em; text-transform: uppercase; color: var(--band-soft); }
+  .done { display: flex; align-items: center; margin-top: 12px; }
+  .done svg { flex: none; stroke: var(--ok); stroke-width: 2.4; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 800; }
+  main { margin: -16px 12px 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+         padding: 24px 18px 20px; display: flex; flex-direction: column; }
+  .lead { margin: 0; color: var(--soft); }
+  .address { padding: 16px 12px; border: 2px dashed var(--dash); border-radius: 12px; text-align: center;
+             font-size: 34px; font-weight: 800; letter-spacing: 0.01em; color: var(--addr); word-break: break-all; }
+  .go-block { display: flex; flex-direction: column; }
+  a.go { display: block; min-height: 64px; padding: 17px 18px; border-radius: 12px; background: var(--go);
+         color: var(--go-ink); font-size: 21px; font-weight: 700; text-align: center; text-decoration: none; }
+  a.go:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .tip { margin: 0; font-size: 15px; color: var(--muted); text-align: center; }
+  ol { list-style: none; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--rule);
+       display: flex; flex-direction: column; font-size: 17px; color: var(--soft); }
+  ol li { display: flex; align-items: flex-start; }
+  ol strong { color: var(--ink); }
+  .n { flex: none; width: 26px; height: 26px; border-radius: 13px; background: var(--num); color: var(--num-ink);
+       font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .help { margin: 18px 20px 24px; font-size: 15px; color: var(--muted); text-align: center; }
+  svg { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* 2026-10-19: spacing by margins, not flex gap (iPhones/iPads before iOS 14.1 and older Android ignore gap). */
+  .tag > svg { margin-right: 10px; }
+  .tag .wifi { font-weight: 400; opacity: .85; }
+  .place { margin: 12px 0 0; font-size: 30px; line-height: 1.15; font-weight: 800; text-align: center; text-wrap: balance; }
+  .place + .sub { margin: 4px 0 0; font-size: 17px; font-weight: 600; text-align: center; }
+  .done > svg { margin-right: 12px; }
+  main > *:not(:first-child) { margin-top: 18px; }
+  .go-block > *:not(:first-child) { margin-top: 8px; }
+  ol > li:not(:first-child) { margin-top: 12px; }
+  ol li > .n { margin-right: 10px; }
+  .tip a { color: var(--go); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag">
+    <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path d="M12 20v-9"/><circle cx="12" cy="9" r="1.6"/><path d="M8.5 5.5a5 5 0 0 0 0 7"/><path d="M15.5 5.5a5 5 0 0 1 0 7"/><path d="M5.6 2.8a9 9 0 0 0 0 12.4"/><path d="M18.4 2.8a9 9 0 0 1 0 12.4"/></svg>
+    <span>{{ project }}{% if calls %}<br><span class="wifi">Calls + Info Wi-Fi</span>{% endif %}</span>
+  </div>
+  <div class="done">
+    <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>
+    <h1>{{ s.connected_title }}</h1>
+  </div>
+</header>
+<main>
+  {% if calls %}<p class="lead">Wi-Fi calling, texts and messages are ready. {{ s.connected_message }}</p>{% else %}<p class="lead">{{ s.connected_message }}</p>{% endif %}
+  {% if calls %}<p class="tip"><strong>Calling 911?</strong> Tell them where you are. Over Wi-Fi your phone may send your home address, not this shelter.</p>{% endif %}
+  <div class="address">{{ s.site_name }}</div>
+  <div class="go-block">
+    <a class="go" href="{{ s.site_url }}">{{ s.site_label }}</a>
+    <p class="tip">Tip: once it opens in your browser, bookmark {{ s.site_name }}.</p>
+    <p class="tip">Older phone or tablet? <a href="{{ s.site_url.rstrip('/') }}/info/basic.html">Simple version</a></p>
+  </div>
+  <ol>
+    <li><span class="n">1</span><span>See <strong>Done</strong> at the top of this window? Tap it first.</span></li>
+    <li><span class="n">2</span><span>No page? Open your browser and type <strong>{{ s.site_name }}</strong>.</span></li>
+  </ol>
+</main>
+<p class="help">Need help? Ask for the ham radio table.</p>
+</div>
+</body>
+</html>

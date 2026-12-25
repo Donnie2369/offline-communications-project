@@ -1,0 +1,10 @@
+[Unit]
+Description=KJ6TTN stick names: gives an approved USB stick its name (KJ6TTN-C1 and so on)
+
+[Service]
+Type=oneshot
+Environment=KJ6TTN_USB_DIR=@DATA@/forms/submissions/manager/usb
+ExecStart=/usr/bin/python3 /usr/local/lib/kj6ttn/kj6ttn-usb-label
+# root (closing and renaming a stick needs it), but it only writes its own result file; see the script's notes.
+NoNewPrivileges=yes
+PrivateTmp=yes

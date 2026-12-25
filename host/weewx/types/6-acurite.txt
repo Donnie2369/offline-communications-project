@@ -1,0 +1,6 @@
+name: AcuRite (USB console 01035/01036, or the sensors received with an RTL-SDR radio dongle)
+port: no
+driver: AcuRite (built into WeeWX) for the USB console; the SDR extension for sensors over the air
+steps: USB console: install WeeWX and choose the AcuRite driver.
+steps: Sensors only: plug in an RTL-SDR dongle, install rtl_433 and the WeeWX SDR extension. The dongle cannot also be used for NOAA radio.
+check: the WeeWX log shows a new record every archive interval.

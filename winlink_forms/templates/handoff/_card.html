@@ -1,0 +1,50 @@
+{# USB sticks card (2026-10-17, handoff_view.py).  h = handoff_view.status(), c = usb_copy.status().
+   2026-10-18 (usbfields-20261018): the Send to, contact and per-form address boxes are gone (the
+   address is on each form; README.txt is the one text file for the radio operator).
+   2026-10-17 late (handoff-20261017b): the on/off switch is shown as one choice, "Send messages by: Pat (radio)
+   or USB stick", for public and served-agency messages alike . Still stored as settings.enabled.
+   2026-10-25 (usbcopy-20261025): a copy of every message on an approved stick, on by default , with
+   a full check each time a stick goes in, Check now, and which stick to use.
+   2026-10-27 (usbsticks-20261027): CARRY and KEEP sticks with names, where each stick is, trips with the
+   hand-off slip and ICS-309, Mark sent / Mark confirmed (handoff/_sticks.html, usb_sticks.py). #}
+{# 2026-10-28 (usbsticks2): one kind of stick (it goes to the radio operator), the full copy kept on this server
+   with a zip download and the whole event's ICS-309 as the real Winlink form; the card refreshes itself (10 s
+   while something is being done, 30 s while sticks are in) and says how long things take. #}
+{% from '_refresh_macros.html' import working, why_grey, self_updating %}
+{% set s = h.settings %}
+{% set copying = c.sticks|selectattr('pending')|list or c.sticks|selectattr('copy.checking')|list %}
+{# 2026-10-30 : with no stick in it now checks every 10 s too, so a stick plugged in shows within about
+   20 s (it used to wait for the next page load). #}
+{% set every = 10 if (h.pending or copying) else (30 if h.sticks else 10) %}
+<div class="card mb-4 {% if (s.enabled and (not h.online or (h.waiting and not h.carry and not h.backup_safe))) or c.level == 'red' %}border-danger{% elif c.level == 'yellow' %}border-warning{% endif %}" id="handoff" data-fold="handoff"{% if not s.enabled and not h.sticks %} data-fold-default="closed"{% endif %} data-refresh="handoff" data-refresh-every="{{ every }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-usb-drive"></i> USB sticks and message copies</strong>
+    {# The sticks' state, then how many messages are kept on this server (2026-10-30: the copy is back in this card). #}
+    {% if not h.online %}<span class="badge bg-danger">USB helper not running</span>
+    {% elif s.enabled and h.waiting and not h.carry and h.backup_safe %}<span class="badge bg-warning text-dark" title="A copy is safe on the Server Message Backup USB; a Message Transfer USB takes them to the radio operator">{{ h.waiting }} waiting for a Message Transfer USB</span>
+    {% elif s.enabled and h.waiting and not h.carry %}<span class="badge bg-danger">{{ h.waiting }} NOT on any stick</span>
+    {% elif s.enabled and h.waiting %}<span class="badge bg-primary">Writing {{ h.waiting }}: don't pull</span>
+    {% elif c.level == 'red' %}<span class="badge bg-danger">Stick problem</span>
+    {% elif h.approved %}<span class="badge bg-success">{{ h.approved|length }} stick{{ '' if h.approved|length == 1 else 's' }} in</span>
+    {% else %}<span class="badge bg-secondary">No stick in</span>{% endif %}
+    {% if c.online and c.level != 'red' %}<span class="badge bg-light text-dark border ms-auto ms-sm-0" title="Every message is kept on this server">On this server: {{ '{:,}'.format(c.total) }}</span>{% endif %}
+  </div>
+  <div class="card-body fold-body">
+    {% for p in h.pending %}{{ working(p.text, p.usual) }}{% endfor %}
+    {% include 'handoff/_copy_inner.html' %}
+    {{ usb_sticks_card(h, c) }}
+
+    {% if h.approve_result and not h.approve_result.ok %}<div class="small text-danger">Stick {{ h.approve_result.uuid }}: {{ h.approve_result.detail }}</div>{% endif %}
+    {% for e in h.errors[:3] %}<div class="small text-danger">{{ e.at|ktime }}: {{ e.text }}</div>{% endfor %}
+    {# 24 Nov 2026 (USB security finding F): a stick in a format the server doesn't open by itself #}
+    {% for r in h.refused %}<div class="alert alert-warning py-1 px-2 small mb-1 usb-refused">
+      <i class="bi bi-usb-drive"></i> A stick plugged in {{ r.at|ktime }} was not opened:
+      {% if r.fs in ('ext2', 'ext3', 'ext4') %}it uses the Linux {{ r.fs }} format, which the server doesn't open by itself.
+      {% else %}its format ({{ r.fs or 'unknown' }}) isn't one the server opens.{% endif %}
+      Format it as <strong>exFAT</strong> on a laptop and try again.</div>{% endfor %}
+    {% if not h.online %}<div class="small text-danger">The USB helper is not answering. In PuTTY:
+      <code>cd ~/docker/auxcomm &amp;&amp; docker compose up -d usb_handoff</code></div>{% endif %}
+
+    {{ self_updating(every) }}
+  </div>
+</div>

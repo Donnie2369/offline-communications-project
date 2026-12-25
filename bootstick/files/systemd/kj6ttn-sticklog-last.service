@@ -1,0 +1,11 @@
+[Unit]
+Description=Boot stick: write the log onto the boot stick once more when turning off (only when logging is on)
+After=local-fs.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/lib/kj6ttn/kj6ttn-sticklog
+TimeoutStopSec=20
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,36 @@
+{# UTC or local time (2026-10-18; setting next to the C/F buttons on the System tab). Moved out of the banner (2026-10-19).
+   Times are sent as UTC in <span class="ktime" data-utc="...">; "local" turns them into
+   this device's own time, with its zone.  "Times UTC" notes (.ktz) follow suit. #}
+<script>
+(function () {
+  if ('{{ time_display() if time_display is defined else 'utc' }}' !== 'local') { return; }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  var zone = '';
+  try {
+    zone = new Intl.DateTimeFormat(undefined, {timeZoneName: 'short'}).formatToParts(new Date())
+             .filter(function (p) { return p.type === 'timeZoneName'; })[0].value;
+  } catch (e) { zone = 'local'; }
+  function fix(root) {
+    (root || document).querySelectorAll('.ktime[data-utc]:not([data-local])').forEach(function (el) {
+      var d = new Date(el.getAttribute('data-utc'));
+      if (isNaN(d.getTime())) { return; }
+      var utcText = el.getAttribute('data-utc').replace('T', ' ').slice(0, 16) + ' UTC';
+      var localText = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' +
+                      two(d.getHours()) + ':' + two(d.getMinutes()) + ' ' + zone;
+      el.textContent = el.textContent.indexOf(utcText) !== -1 ? el.textContent.replace(utcText, localText) : localText;
+      el.setAttribute('title', el.getAttribute('data-utc').replace('T', ' ').replace(':00Z', ' UTC'));
+      el.setAttribute('data-local', '1');
+    });
+    (root || document).querySelectorAll('.ktzh:not([data-local])').forEach(function (el) {
+      el.textContent = zone;
+      el.setAttribute('data-local', '1');
+    });
+    (root || document).querySelectorAll('.ktz:not([data-local])').forEach(function (el) {
+      el.textContent = 'Times are local (' + zone + ').';
+      el.setAttribute('data-local', '1');
+    });
+  }
+  window.kj6ttnLocalTimes = fix;
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fix(); }); } else { fix(); }
+})();
+</script>

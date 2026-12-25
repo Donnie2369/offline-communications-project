@@ -1,0 +1,46 @@
+{% extends "public/base.html" %}
+{% block title %}Served agency sign-in{% endblock %}
+{# Served-agency sign-in (2026-10-18): no password; name, agency, ID number. #}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header"><h2 class="h4 mb-0"><i class="bi bi-building"></i> Served agency forms: sign in</h2></div>
+      <div class="card-body">
+        <p class="text-muted">For agency and shelter staff sending ICS and other Winlink forms through the radio operators.
+          Your name, agency and ID are attached to every form you send. The sign-in lasts {{ hours }} hours on this device.</p>
+        {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}
+        <div class="alert alert-{{ 'danger' if c == 'error' else c }}">{{ m }}</div>{% endfor %}{% endwith %}
+        {% if errors %}<div class="alert alert-danger">Please fill in: {{ errors|join(', ') }}.</div>{% endif %}
+        <form method="POST" action="{{ url_for('agency.signin') }}" novalidate>{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="next" value="{{ next }}">
+          <div class="row g-2">
+            <div class="col-sm-6">
+              <label class="form-label" for="aFirst">First name</label>
+              <input id="aFirst" name="first" class="form-control" value="{{ data.first }}" maxlength="40" autocomplete="given-name" required>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="aLast">Last name</label>
+              <input id="aLast" name="last" class="form-control" value="{{ data.last }}" maxlength="40" autocomplete="family-name" required>
+            </div>
+          </div>
+          <label class="form-label mt-2" for="aAgency">Agency</label>
+          <select id="aAgency" name="agency" class="form-select" required
+                  onchange="document.getElementById('aOtherBox').style.display = this.value === {{ other|tojson }} ? '' : 'none'">
+            <option value="">Choose your agency…</option>
+            {% for a in agencies %}<option{% if data.agency == a %} selected{% endif %}>{{ a }}</option>{% endfor %}
+            <option{% if data.agency == other %} selected{% endif %}>{{ other }}</option>
+          </select>
+          <div id="aOtherBox" class="mt-2" {% if data.agency != other %}style="display:none"{% endif %}>
+            <input name="other" class="form-control" value="{{ data.other }}" maxlength="80" placeholder="Agency name">
+          </div>
+          <label class="form-label mt-2" for="aId">ID number <span class="text-muted small">(badge, employee or volunteer ID)</span></label>
+          <input id="aId" name="id" class="form-control" value="{{ data.id }}" maxlength="30" required>
+          <button class="btn btn-primary mt-3 w-100" type="submit">Continue to the forms</button>
+          <p class="small text-muted mt-2 mb-0">This system records your name, agency and the device and network used to send each form.</p>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

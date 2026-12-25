@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculator &amp; Measuring</title>
+<meta name="description" content="Calculator (simple and scientific), unit converter, measuring without tools, and a units reference. Works with no internet.">
+<style>
+  /* Same palette as the other info pages.  2026-10-25 : calculator, units, measuring. */
+  :root { --bg: #eef1ee; --panel: #ffffff; --ink: #1d2832; --soft: #56646d; --line: #d5dbd7;
+    --teal: #1d5c66; --teal-soft: #dbe9ea; --lamp: #e3a21a; --key: #f3f5f3; --op: #dbe9ea; --bad: #b3261e; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+      --teal: #7cc4cc; --teal-soft: #213840; --lamp: #f0b43a; --key: #24313b; --op: #213840; --bad: #ff8a80; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; padding-bottom: 64px; }
+  a { color: var(--teal); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 16px; }
+  header.top { padding: 22px 0 4px; }
+  .home { font-size: 15px; text-decoration: none; display: inline-block; padding: 6px 0; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 4px; font-weight: 750; }
+  h2 { font-size: 21px; margin: 4px 0 10px; }
+  h3 { font-size: 18px; margin: 18px 0 6px; }
+  .lede, .note { color: var(--soft); }
+  .note { font-size: 14.5px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 14px; }
+  .tabs button { font: inherit; font-size: 16px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; margin: 0 0 16px; }
+  /* calculator */
+  .mode { display: flex; gap: 6px; margin: 0 0 10px; flex-wrap: wrap; align-items: center; }
+  .mode button, .angle button { font: inherit; font-size: 15px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--key); color: var(--ink); cursor: pointer; }
+  .mode button[aria-pressed="true"], .angle button[aria-pressed="true"] { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .screen { background: var(--teal-soft); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; text-align: right; min-height: 86px; }
+  .expr { width: 100%; border: 0; background: transparent; color: var(--soft); font: 18px/1.3 ui-monospace, Menlo, Consolas, monospace;
+    text-align: right; padding: 0; outline: none; }
+  .result { font: 600 32px/1.25 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
+  .result.err { color: var(--bad); font-size: 18px; }
+  .flags { font-size: 12.5px; color: var(--soft); text-align: left; min-height: 16px; }
+  .keys { display: grid; gap: 6px; }
+  .keys.simple { grid-template-columns: repeat(4, 1fr); }
+  .keys.sci { grid-template-columns: repeat(6, 1fr); margin-bottom: 6px; }
+  .keys button { font: inherit; font-size: 19px; padding: 12px 0; border-radius: 12px; border: 0; background: var(--key); color: var(--ink);
+    cursor: pointer; min-height: 48px; touch-action: manipulation; }
+  .keys.sci button { font-size: 15px; padding: 9px 0; min-height: 42px; }
+  .keys button.op { background: var(--op); font-weight: 700; }
+  .keys button.eq { background: var(--teal); color: #fff; font-weight: 700; }
+  .keys button.clr { color: var(--bad); font-weight: 700; }
+  .history { margin: 10px 0 0; padding: 0; list-style: none; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--soft); max-height: 160px; overflow: auto; }
+  .history li { cursor: pointer; padding: 2px 0; border-bottom: 1px dashed var(--line); }
+  /* forms */
+  label { font-size: 14px; color: var(--soft); font-weight: 600; display: block; margin: 0 0 4px; }
+  select, input[type=text], input[type=number], textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); max-width: 100%; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 0 0 10px; }
+  .row > div { flex: 1 1 160px; }
+  .row input, .row select { width: 100%; }
+  .out { background: var(--teal-soft); border-radius: 10px; padding: 10px 12px; margin: 8px 0 0; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 6px 0 10px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--soft); font-weight: 600; }
+  .all td:last-child { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .tip { border-left: 4px solid var(--lamp); padding: 4px 12px; margin: 10px 0; }
+</style>
+<link rel="icon" href="/info/look/favicon.png">
+<link rel="stylesheet" href="/info/look/station.css">
+<script src="/info/look/station.js"></script>
+</head>
+<body class="st-page">
+<!-- station-look -->
+<div class="st-wrap">
+  <nav class="st-menu" aria-label="Menu" data-st-auto>
+    <h2>Menu</h2>
+    <a href="/info/">Information resources</a>
+    <a href="/forms/login">Staff sign-in</a>
+  </nav>
+  <main class="st-main"><div class="st-inner">
+    <button class="st-toggle" type="button" aria-label="Menu" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <header class="st-header">
+      <a class="st-brand" href="/"><svg viewBox="0 0 132 132" role="img" aria-label="Civil defense badge"><circle cx="66" cy="66" r="65" fill="#003080"/><path d="M66,5 L118,95 L14,95 Z" fill="#ffffff"/><circle cx="66" cy="67" r="22" fill="none" stroke="#c8000c" stroke-width="9.5"/><clipPath id="stCD"><circle cx="66" cy="67" r="26.75"/></clipPath><rect x="61" y="39" width="4.6" height="56" fill="#ffffff"/><rect x="65.6" y="39" width="9" height="56" fill="#c8000c" clip-path="url(#stCD)"/></svg> Communication Center</a>
+      <p class="st-site" data-st-title>Shelter information</p>
+    </header>
+
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="/info/">&larr; Information</a>
+    <h1>Calculator &amp; Measuring</h1>
+    <p class="lede">A calculator, a unit converter, ways to measure with no tools, and what the units mean. Works with no internet.</p>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="calc" aria-selected="true">Calculator</button>
+    <button role="tab" data-tab="convert" aria-selected="false">Convert units</button>
+    <button role="tab" data-tab="measure" aria-selected="false">Measure without tools</button>
+    <button role="tab" data-tab="units" aria-selected="false">Units explained</button>
+  </div>
+
+  <!-- ===================== CALCULATOR ===================== -->
+  <section class="panel" id="tab-calc">
+    <div class="mode">
+      <button type="button" id="mSimple" aria-pressed="true">Simple</button>
+      <button type="button" id="mSci" aria-pressed="false">Scientific</button>
+      <span class="angle" id="angleBox" hidden>
+        <button type="button" data-ang="deg" aria-pressed="true">DEG</button>
+        <button type="button" data-ang="rad" aria-pressed="false">RAD</button>
+        <button type="button" data-ang="grad" aria-pressed="false">GRAD</button>
+      </span>
+    </div>
+    <div class="screen">
+      <div class="flags" id="flags"></div>
+      <input class="expr" id="expr" type="text" inputmode="none" autocomplete="off" spellcheck="false" aria-label="What to calculate">
+      <div class="result" id="result" aria-live="polite">0</div>
+    </div>
+    <div class="keys sci" id="sciKeys" hidden>
+      <button type="button" data-in="sin(">sin</button><button type="button" data-in="cos(">cos</button><button type="button" data-in="tan(">tan</button>
+      <button type="button" data-in="asin(">sin⁻¹</button><button type="button" data-in="acos(">cos⁻¹</button><button type="button" data-in="atan(">tan⁻¹</button>
+      <button type="button" data-in="sinh(">sinh</button><button type="button" data-in="cosh(">cosh</button><button type="button" data-in="tanh(">tanh</button>
+      <button type="button" data-in="ln(">ln</button><button type="button" data-in="log(">log</button><button type="button" data-in="log2(">log₂</button>
+      <button type="button" data-in="^2">x²</button><button type="button" data-in="^3">x³</button><button type="button" data-in="^">xʸ</button>
+      <button type="button" data-in="sqrt(">√</button><button type="button" data-in="cbrt(">∛</button><button type="button" data-in="root(">ʸ√x</button>
+      <button type="button" data-in="exp(">eˣ</button><button type="button" data-in="10^">10ˣ</button><button type="button" data-in="1/(">1/x</button>
+      <button type="button" data-in="!">n!</button><button type="button" data-in="nPr(">nPr</button><button type="button" data-in="nCr(">nCr</button>
+      <button type="button" data-in="π">π</button><button type="button" data-in="e">e</button><button type="button" data-in="E">EXP</button>
+      <button type="button" data-in="abs(">|x|</button><button type="button" data-in=" mod ">mod</button><button type="button" data-in="rand">Rand</button>
+      <button type="button" data-in="floor(">floor</button><button type="button" data-in="ceil(">ceil</button><button type="button" data-in="round(">round</button>
+      <button type="button" data-in=",">,</button><button type="button" data-in="Ans">Ans</button><button type="button" data-act="neg">±</button>
+      <button type="button" data-act="mc">MC</button><button type="button" data-act="mr">MR</button><button type="button" data-act="mplus">M+</button>
+      <button type="button" data-act="mminus">M−</button><button type="button" data-act="frac">→a/b</button><button type="button" data-act="hex">→HEX</button>
+    </div>
+    <div class="keys simple" id="mainKeys">
+      <button type="button" class="clr" data-act="clear">C</button><button type="button" data-act="back">⌫</button>
+      <button type="button" class="op" data-in="(">(</button><button type="button" class="op" data-in=")">)</button>
+      <button type="button" data-in="7">7</button><button type="button" data-in="8">8</button><button type="button" data-in="9">9</button><button type="button" class="op" data-in="÷">÷</button>
+      <button type="button" data-in="4">4</button><button type="button" data-in="5">5</button><button type="button" data-in="6">6</button><button type="button" class="op" data-in="×">×</button>
+      <button type="button" data-in="1">1</button><button type="button" data-in="2">2</button><button type="button" data-in="3">3</button><button type="button" class="op" data-in="−">−</button>
+      <button type="button" data-in="0">0</button><button type="button" data-in=".">.</button><button type="button" class="op" data-in="%">%</button><button type="button" class="op" data-in="+">+</button>
+      <button type="button" data-act="sqrtNow">√</button><button type="button" data-act="neg">±</button>
+      <button type="button" class="eq" data-act="eq" style="grid-column: span 2">=</button>
+    </div>
+    <ul class="history" id="history" aria-label="Earlier answers (tap to use)"></ul>
+    <p class="note" id="calcNote">Type with a keyboard too: Enter for =, Escape to clear. % means "percent of": 200 × 15% = 30. In Scientific, ʸ√x is root(x, y): root(27, 3) = 3.</p>
+
+    <h3>Statistics</h3>
+    <p class="note" style="margin-top:0">Type or paste numbers, separated by commas or spaces.</p>
+    <textarea id="statIn" rows="2" style="width:100%" placeholder="e.g. 12, 15, 9, 22, 15"></textarea>
+    <div class="out" id="statOut" hidden></div>
+  </section>
+
+  <!-- ===================== CONVERT ===================== -->
+  <section class="panel" id="tab-convert" hidden>
+    <div class="row">
+      <div><label for="cat">What kind</label><select id="cat"></select></div>
+    </div>
+    <div class="row">
+      <div><label for="cv">Amount</label><input id="cv" type="text" inputmode="decimal" value="1"></div>
+      <div><label for="cfrom">From</label><select id="cfrom"></select></div>
+      <div><label for="cto">To</label><select id="cto"></select></div>
+    </div>
+    <div class="out" id="cout"></div>
+    <p class="note" id="cnote"></p>
+    <h3>The same amount in every unit</h3>
+    <table class="all"><tbody id="call"></tbody></table>
+
+    <h3>Radio and electrical</h3>
+    <div class="row">
+      <div><label for="freq">Frequency (MHz)</label><input id="freq" type="text" inputmode="decimal" placeholder="e.g. 146.52"></div>
+      <div><label for="wave">Wavelength (meters)</label><input id="wave" type="text" inputmode="decimal" placeholder="e.g. 2.05"></div>
+    </div>
+    <div class="out" id="antOut">Type a frequency or a wavelength. Antenna lengths are shown for a simple wire (velocity factor 0.95).</div>
+    <div class="row" style="margin-top:12px">
+      <div><label for="dbm">dBm</label><input id="dbm" type="text" inputmode="decimal" placeholder="e.g. 37"></div>
+      <div><label for="watts">Watts</label><input id="watts" type="text" inputmode="decimal" placeholder="e.g. 5"></div>
+    </div>
+    <h3>Ohm's law: fill in any two</h3>
+    <div class="row">
+      <div><label for="ohV">Volts (V)</label><input id="ohV" type="text" inputmode="decimal"></div>
+      <div><label for="ohI">Amps (I)</label><input id="ohI" type="text" inputmode="decimal"></div>
+      <div><label for="ohR">Ohms (R)</label><input id="ohR" type="text" inputmode="decimal"></div>
+      <div><label for="ohP">Watts (P)</label><input id="ohP" type="text" inputmode="decimal"></div>
+    </div>
+    <div class="out" id="ohOut">V = I × R, P = V × I. Fill in two boxes; the other two are worked out.</div>
+    <h3>Battery run time</h3>
+    <div class="row">
+      <div><label for="bAh">Battery (amp-hours)</label><input id="bAh" type="text" inputmode="decimal" placeholder="e.g. 100"></div>
+      <div><label for="bV">Battery volts</label><input id="bV" type="text" inputmode="decimal" value="12"></div>
+      <div><label for="bW">Load (watts)</label><input id="bW" type="text" inputmode="decimal" placeholder="e.g. 60"></div>
+      <div><label for="bD">Usable (%)</label><input id="bD" type="text" inputmode="decimal" value="50"></div>
+    </div>
+    <div class="out" id="bOut">Usable %: about 50 for lead-acid, 80–90 for lithium (LiFePO4).</div>
+    <h3>Number bases</h3>
+    <div class="row">
+      <div><label for="bdec">Decimal</label><input id="bdec" type="text" inputmode="numeric"></div>
+      <div><label for="bhex">Hex</label><input id="bhex" type="text"></div>
+      <div><label for="bbin">Binary</label><input id="bbin" type="text" inputmode="numeric"></div>
+      <div><label for="boct">Octal</label><input id="boct" type="text" inputmode="numeric"></div>
+    </div>
+  </section>
+
+  <!-- ===================== MEASURE WITHOUT TOOLS ===================== -->
+  <section class="panel" id="tab-measure" hidden>
+    <h2>Measuring with what you have</h2>
+    <p class="note" style="margin-top:0">Measure your own body once against something known (a tape, a dollar bill, a sheet of printer paper), write the numbers down, and you carry a ruler everywhere.</p>
+    <h3>Things of known size and weight</h3>
+    <table><thead><tr><th>Thing</th><th>Size or weight</th></tr></thead><tbody>
+      <tr><td>US dollar bill</td><td>6.14 × 2.61 in (156 × 66 mm)</td></tr>
+      <tr><td>Letter paper / A4 paper</td><td>8.5 × 11 in (216 × 279 mm) / 210 × 297 mm</td></tr>
+      <tr><td>Credit or ID card</td><td>3.37 × 2.13 in (85.6 × 54 mm)</td></tr>
+      <tr><td>US quarter / nickel / penny</td><td>24.3 / 21.2 / 19.1 mm across</td></tr>
+      <tr><td>US nickel</td><td>5.0 g (good small test weight)</td></tr>
+      <tr><td>US penny (1983 and later) / quarter</td><td>2.5 g / 5.67 g</td></tr>
+      <tr><td>1 liter of water</td><td>1 kg (2.2 lb); 1 US gallon of water = 8.34 lb</td></tr>
+      <tr><td>Standard brick (US modular)</td><td>about 7⅝ × 3⅝ × 2¼ in</td></tr>
+      <tr><td>2×4 lumber</td><td>actually 1½ × 3½ in</td></tr>
+      <tr><td>Concrete block (CMU)</td><td>about 15⅝ × 7⅝ in face (16 × 8 with the mortar joint)</td></tr>
+    </tbody></table>
+    <h3>Your body as a ruler (average adult; measure your own)</h3>
+    <table><thead><tr><th>Measure</th><th>About</th></tr></thead><tbody>
+      <tr><td>Thumb width (the old "inch")</td><td>1 in (2.5 cm)</td></tr>
+      <tr><td>Hand width, 4 fingers (a "hand", still used for horses)</td><td>4 in (10 cm)</td></tr>
+      <tr><td>Span, thumb tip to little-finger tip, spread</td><td>8–9 in (20–23 cm)</td></tr>
+      <tr><td>Cubit, elbow to fingertip</td><td>17–18 in (43–46 cm)</td></tr>
+      <tr><td>Arm span, fingertip to fingertip</td><td>about your height</td></tr>
+      <tr><td>Pace (one step)</td><td>2½ ft (75 cm); count steps over a known 100 ft to find yours</td></tr>
+    </tbody></table>
+    <h3>Methods</h3>
+    <div class="tip"><strong>A square corner (3-4-5).</strong> Mark 3 units along one side and 4 along the other. When the diagonal between the marks is exactly 5, the corner is square. Bigger is more accurate: 6-8-10, 9-12-15.</div>
+    <div class="tip"><strong>Knotted rope.</strong> Tie a knot every foot (or meter) in a long rope. A rope with 12 equal spaces, pegged out as 3-4-5, also makes a square corner.</div>
+    <div class="tip"><strong>Level with water.</strong> Fill a clear hose with water, no bubbles. The water stands at the same height at both ends, however far apart: use it to level posts, footings or a floor across a room.</div>
+    <div class="tip"><strong>Plumb (true vertical).</strong> Any weight on a string hangs straight down. Hold it beside a post or wall to check it is vertical.</div>
+    <div class="tip"><strong>Height of a tree or building by its shadow.</strong> Stand a stick of known height upright and measure its shadow. Height = stick height × (building's shadow ÷ stick's shadow), measured at the same time.</div>
+    <div class="tip"><strong>Height by the stick trick.</strong> Hold a stick at arm's length, as long as your arm. Walk back until the stick covers the tree from base to top. Your distance from the tree is about its height.</div>
+    <div class="tip"><strong>Distance across a river.</strong> Pick a mark on the far bank. Walk along your bank at right angles 50 paces, plant a stick, walk 50 more, then turn away from the river and walk until the stick and the far mark line up. Your paces away from the bank = the river's width.</div>
+    <div class="tip"><strong>Distance by the thumb jump.</strong> Hold your thumb at arm's length and close one eye, then the other. The thumb "jumps" sideways. Estimate how far it jumped against the far scene (for example, a car is about 15 ft long), then multiply by 10 for the distance.</div>
+    <div class="tip"><strong>Slope or grade.</strong> Lay a straight board 10 ft long with one end on the ground and level it with a water level. Measure the gap under the low end in inches; divided by 120 gives the slope (1.2 in ÷ 120 = 1%). Water pipes and ditches need about 1–2% fall.</div>
+    <div class="tip"><strong>Flow of water.</strong> Time how long a bucket of known size takes to fill. Gallons per minute = bucket gallons × 60 ÷ seconds. For a stream: float a stick over a measured distance to get speed, then multiply by width × average depth (× 0.8 for a rough bottom).</div>
+    <div class="tip"><strong>Weight with a balance.</strong> Hang a straight stick from its middle so it balances. Hang the unknown on one side and known weights (water bottles: 1 L = 1 kg) on the other, at the same distance. A load twice as far out weighs twice as much on the balance (a lever).</div>
+    <div class="tip"><strong>Volume of an odd shape.</strong> Lower it into a full container of water and catch the overflow, or mark the water level before and after. The water it moves is its volume.</div>
+    <div class="tip"><strong>Area of an odd-shaped field.</strong> Split it into triangles. Each triangle = ½ × base × height; add them up. 43,560 sq ft = 1 acre; 10,000 m² = 1 hectare.</div>
+    <div class="tip"><strong>Time from the sun.</strong> Hold your hand at arm's length, fingers flat, under the sun. Each finger between the sun and the horizon is about 15 minutes until sunset.</div>
+    <div class="tip"><strong>North without a compass.</strong> Put a stick upright; mark the tip of its shadow, wait 15 minutes, mark again. The line from the first mark to the second points roughly east. At night, the North Star is at the end of the Little Dipper's handle, lined up from the Big Dipper's two end stars.</div>
+    <div class="tip"><strong>Temperature by crickets.</strong> Count a cricket's chirps in 14 seconds and add 40: roughly the temperature in °F.</div>
+  </section>
+
+  <!-- ===================== UNITS EXPLAINED ===================== -->
+  <section class="panel" id="tab-units" hidden>
+    <h2>Units explained</h2>
+    <h3>The metric system (SI) in one table</h3>
+    <table><thead><tr><th>Quantity</th><th>Unit</th><th>What it is</th></tr></thead><tbody>
+      <tr><td>Length</td><td>meter (m)</td><td>about 3 ft 3 in</td></tr>
+      <tr><td>Mass</td><td>kilogram (kg)</td><td>about 2.2 lb; 1 liter of water</td></tr>
+      <tr><td>Time</td><td>second (s)</td><td></td></tr>
+      <tr><td>Temperature</td><td>kelvin (K), Celsius (°C)</td><td>water freezes at 0 °C and boils at 100 °C at sea level; °C = K − 273.15</td></tr>
+      <tr><td>Electric current</td><td>ampere (A)</td><td></td></tr>
+      <tr><td>Amount of substance</td><td>mole (mol)</td><td>used in chemistry</td></tr>
+      <tr><td>Light</td><td>candela (cd)</td><td>about one candle</td></tr>
+      <tr><td>Volume</td><td>liter (L)</td><td>a 10 cm cube; about 1.06 US quarts</td></tr>
+      <tr><td>Force</td><td>newton (N)</td><td>about the weight of an apple</td></tr>
+      <tr><td>Energy</td><td>joule (J)</td><td>1 food Calorie = 4,184 J</td></tr>
+      <tr><td>Power</td><td>watt (W)</td><td>1 joule per second; 746 W = 1 horsepower</td></tr>
+      <tr><td>Pressure</td><td>pascal (Pa)</td><td>1 atmosphere ≈ 101,325 Pa ≈ 14.7 psi</td></tr>
+      <tr><td>Voltage</td><td>volt (V)</td><td>watts = volts × amps</td></tr>
+      <tr><td>Resistance</td><td>ohm (Ω)</td><td>volts = amps × ohms</td></tr>
+      <tr><td>Frequency</td><td>hertz (Hz)</td><td>cycles per second</td></tr>
+    </tbody></table>
+    <h3>Metric prefixes</h3>
+    <table><thead><tr><th>Prefix</th><th>Means</th><th>Example</th></tr></thead><tbody>
+      <tr><td>giga (G)</td><td>1,000,000,000</td><td>GHz, GB</td></tr>
+      <tr><td>mega (M)</td><td>1,000,000</td><td>MHz, MW</td></tr>
+      <tr><td>kilo (k)</td><td>1,000</td><td>km, kg, kW</td></tr>
+      <tr><td>hecto (h)</td><td>100</td><td>hectare (100 × 100 m)</td></tr>
+      <tr><td>centi (c)</td><td>1/100</td><td>cm</td></tr>
+      <tr><td>milli (m)</td><td>1/1,000</td><td>mm, mL, mA</td></tr>
+      <tr><td>micro (µ)</td><td>1/1,000,000</td><td>µF, µm</td></tr>
+      <tr><td>nano (n)</td><td>1/1,000,000,000</td><td>nm, nF</td></tr>
+    </tbody></table>
+    <h3>US customary units</h3>
+    <table><thead><tr><th>Unit</th><th>Equals</th></tr></thead><tbody>
+      <tr><td>1 foot</td><td>12 inches = 30.48 cm</td></tr>
+      <tr><td>1 yard</td><td>3 feet = 0.9144 m</td></tr>
+      <tr><td>1 mile</td><td>5,280 feet = 1.609 km; 1 nautical mile = 1.852 km</td></tr>
+      <tr><td>1 acre</td><td>43,560 sq ft (about 208 × 208 ft) = 0.405 hectare</td></tr>
+      <tr><td>1 US gallon</td><td>4 quarts = 8 pints = 16 cups = 128 fl oz = 3.785 L (the UK gallon is 4.546 L)</td></tr>
+      <tr><td>1 cup</td><td>8 fl oz = 16 tablespoons = 48 teaspoons ≈ 237 mL</td></tr>
+      <tr><td>1 pound</td><td>16 ounces = 453.6 g; 1 short ton = 2,000 lb</td></tr>
+      <tr><td>1 cord of firewood</td><td>4 × 4 × 8 ft stacked = 128 cubic feet</td></tr>
+      <tr><td>1 board foot (lumber)</td><td>12 × 12 × 1 in = 144 cubic inches</td></tr>
+    </tbody></table>
+    <h3>Old and trade units you may meet</h3>
+    <table><thead><tr><th>Unit</th><th>Equals</th></tr></thead><tbody>
+      <tr><td>Rod (pole, perch)</td><td>16½ ft; used for land and fences</td></tr>
+      <tr><td>Chain (Gunter's)</td><td>66 ft = 4 rods; 10 square chains = 1 acre; 80 chains = 1 mile</td></tr>
+      <tr><td>Furlong</td><td>660 ft = 10 chains</td></tr>
+      <tr><td>Fathom</td><td>6 ft (water depth, rope)</td></tr>
+      <tr><td>League</td><td>about 3 miles</td></tr>
+      <tr><td>Hand</td><td>4 in (horse heights)</td></tr>
+      <tr><td>Bushel (US)</td><td>2,150 cubic inches ≈ 35.2 L (grain, produce)</td></tr>
+      <tr><td>Grain</td><td>1/7,000 lb = 64.8 mg (gunpowder, medicines)</td></tr>
+      <tr><td>Square (roofing)</td><td>100 sq ft of roof</td></tr>
+    </tbody></table>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  function fmt(x) {
+    if (typeof x !== 'number' || isNaN(x)) { return 'not a number'; }
+    if (!isFinite(x)) { return x > 0 ? '∞' : '−∞'; }
+    if (x === 0) { return '0'; }
+    var a = Math.abs(x);
+    if (a >= 1e15 || a < 1e-9) { return x.toExponential(10).replace(/\.?0+e/, 'e'); }
+    var s = String(parseFloat(x.toPrecision(14)));
+    return s;
+  }
+  function fmt8(x) { return (typeof x === 'number' && isFinite(x) && x !== 0 && Math.abs(x) < 1e15 && Math.abs(x) >= 1e-9) ? String(parseFloat(x.toPrecision(8))) : fmt(x); }
+  function num(s) {
+    var v = parseFloat(String(s || '').replace(/,/g, ''));
+    return isNaN(v) ? null : v;
+  }
+
+  // ---------- tabs ----------
+  var tabs = document.querySelectorAll('.tabs button');
+  function show(name) {
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-tab') === name;
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      $('tab-' + tabs[i].getAttribute('data-tab')).hidden = !on;
+    }
+    try { localStorage.setItem('kj-tools-tab', name); } catch (e) {}
+  }
+  for (var t = 0; t < tabs.length; t++) { tabs[t].onclick = function () { show(this.getAttribute('data-tab')); }; }
+  var hashTab = (location.hash || '').replace('#', '');
+  if ($('tab-' + hashTab)) { show(hashTab); }
+
+  // ---------- the expression reader (no eval) ----------
+  var angle = 'deg';
+  function toRad(x) { return angle === 'deg' ? x * Math.PI / 180 : angle === 'grad' ? x * Math.PI / 200 : x; }
+  function fromRad(x) { return angle === 'deg' ? x * 180 / Math.PI : angle === 'grad' ? x * 200 / Math.PI : x; }
+  function fact(n) {
+    if (n < 0 || n !== Math.floor(n)) { return gamma(n + 1); }
+    if (n > 170) { return Infinity; }
+    var r = 1; for (var i = 2; i <= n; i++) { r *= i; } return r;
+  }
+  function gamma(z) {                       // Lanczos, for factorials of fractions
+    if (z < 0.5) { return Math.PI / (Math.sin(Math.PI * z) * gamma(1 - z)); }
+    z -= 1;
+    var g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
+      12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    var x = c[0];
+    for (var i = 1; i < g + 2; i++) { x += c[i] / (z + i); }
+    var tt = z + g + 0.5;
+    return Math.sqrt(2 * Math.PI) * Math.pow(tt, z + 0.5) * Math.exp(-tt) * x;
+  }
+  function nPr(n, r) { return fact(n) / fact(n - r); }
+  function nCr(n, r) { return fact(n) / (fact(r) * fact(n - r)); }
+  function fixTrig(v) { return Math.abs(v) < 1e-12 ? 0 : v; }
+  var FUNCS = {
+    sin: function (x) { return fixTrig(Math.sin(toRad(x))); }, cos: function (x) { return fixTrig(Math.cos(toRad(x))); },
+    tan: function (x) { var c = Math.cos(toRad(x)); if (Math.abs(c) < 1e-12) { return NaN; } return fixTrig(Math.tan(toRad(x))); },
+    asin: function (x) { return fromRad(Math.asin(x)); }, acos: function (x) { return fromRad(Math.acos(x)); },
+    atan: function (x) { return fromRad(Math.atan(x)); },
+    sinh: function (x) { return (Math.exp(x) - Math.exp(-x)) / 2; }, cosh: function (x) { return (Math.exp(x) + Math.exp(-x)) / 2; },
+    tanh: function (x) { var a = Math.exp(x), b = Math.exp(-x); return (a - b) / (a + b); },
+    ln: function (x) { return Math.log(x); }, log: function (x) { return Math.log(x) / Math.LN10; },
+    log2: function (x) { return Math.log(x) / Math.LN2; }, exp: function (x) { return Math.exp(x); },
+    sqrt: function (x) { return Math.sqrt(x); }, cbrt: function (x) { return x < 0 ? -Math.pow(-x, 1 / 3) : Math.pow(x, 1 / 3); },
+    root: function (x, y) { if (y === undefined) { return Math.sqrt(x); } return (x < 0 && y % 2 === 1) ? -Math.pow(-x, 1 / y) : Math.pow(x, 1 / y); },
+    abs: function (x) { return Math.abs(x); }, floor: function (x) { return Math.floor(x); }, ceil: function (x) { return Math.ceil(x); },
+    round: function (x, d) { var m = Math.pow(10, d || 0); return Math.round(x * m) / m; },
+    nPr: nPr, nCr: nCr
+  };
+  var lastAns = 0;
+  function tokenize(s) {
+    s = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, ' pi ').replace(/\s+mod\s+/g, ' % mod ');
+    var out = [], i = 0, m;
+    while (i < s.length) {
+      var ch = s.charAt(i);
+      if (ch === ' ') { i++; continue; }
+      if ((m = /^(\d+\.?\d*|\.\d+)(E[-+]?\d+)?/.exec(s.slice(i)))) { out.push({ t: 'n', v: parseFloat(m[0]) }); i += m[0].length; continue; }
+      if ((m = /^[A-Za-z][A-Za-z0-9]*/.exec(s.slice(i)))) { out.push({ t: 'w', v: m[0] }); i += m[0].length; continue; }
+      if ('+-*/^%!(),'.indexOf(ch) !== -1) { out.push({ t: ch }); i++; continue; }
+      throw new Error('I don’t understand "' + ch + '"');
+    }
+    // "% mod" was put in for the mod operator
+    var res = [];
+    for (var k = 0; k < out.length; k++) {
+      if (out[k].t === '%' && out[k + 1] && out[k + 1].t === 'w' && out[k + 1].v === 'mod') { res.push({ t: 'mod' }); k++; }
+      else { res.push(out[k]); }
+    }
+    return res;
+  }
+  function parse(src) {
+    var tk = tokenize(src), p = 0;
+    function peek() { return tk[p]; }
+    function take(t) { if (tk[p] && tk[p].t === t) { return tk[p++]; } return null; }
+    function need(t) { if (!take(t)) { throw new Error(t === ')' ? 'a ")" is missing' : 'something is missing'); } }
+    function startsValue(x) { return x && (x.t === 'n' || x.t === 'w' || x.t === '('); }
+    // expr := term (('+'|'-') term)*
+    function expr() {
+      var v = term();
+      for (;;) {
+        if (take('+')) { var r = term(); v = (r && r.pct !== undefined) ? v + v * r.pct : v + val(r); }
+        else if (take('-')) { var r2 = term(); v = (r2 && r2.pct !== undefined) ? v - v * r2.pct : v - val(r2); }
+        else { return v; }
+      }
+    }
+    function val(x) { return (x && x.pct !== undefined) ? x.pct : x; }
+    // term := power (('*'|'/'|mod|implicit) power)*
+    function term() {
+      var v = unary();
+      for (;;) {
+        if (take('*')) { v = val(v) * val(unary()); }
+        else if (take('/')) { v = val(v) / val(unary()); }
+        else if (take('mod')) { var b = val(unary()); v = val(v) - b * Math.floor(val(v) / b); }
+        else if (startsValue(peek())) { v = val(v) * val(unary()); }          // 2π, 3(4+1)
+        else { return v; }
+      }
+    }
+    function unary() {
+      if (take('-')) { return -val(unary()); }
+      if (take('+')) { return val(unary()); }
+      return power();
+    }
+    function power() {
+      var b = postfix();
+      if (take('^')) { var e = unary(); return Math.pow(val(b), val(e)); }   // right to left: 2^3^2 = 2^9
+      return b;
+    }
+    function postfix() {
+      var v = atom();
+      for (;;) {
+        if (take('!')) { v = fact(val(v)); }
+        else if (peek() && peek().t === '%') {
+          p++;
+          // a lone percent: 15% = 0.15; after + or -, "of what came before" (handled in expr)
+          v = { pct: val(v) / 100 };
+        }
+        else { return v; }
+      }
+    }
+    function atom() {
+      var x = peek();
+      if (!x) { throw new Error('something is missing at the end'); }
+      if (take('(')) { var v = expr(); need(')'); return v; }
+      if (x.t === 'n') { p++; return x.v; }
+      if (x.t === 'w') {
+        p++;
+        var w = x.v;
+        if (w === 'pi') { return Math.PI; }
+        if (w === 'e') { return Math.E; }
+        if (w === 'Ans') { return lastAns; }
+        if (w === 'rand') { return Math.random(); }
+        if (FUNCS[w]) {
+          need('(');
+          var args = [val(expr())];
+          while (take(',')) { args.push(val(expr())); }
+          need(')');
+          return FUNCS[w].apply(null, args);
+        }
+        throw new Error('I don’t know "' + w + '"');
+      }
+      if (x.t === ')') { throw new Error('something is missing inside the brackets'); }
+      throw new Error('something is out of place');
+    }
+    var result = expr();
+    if (p < tk.length) { throw new Error(tk[p].t === ')' ? 'there is an extra ")"' : 'something is out of place'); }
+    return val(result);
+  }
+  window.kjCalc = function (s, ang) { var a = angle; if (ang) { angle = ang; } try { return parse(s); } finally { angle = a; } };
+
+  // ---------- calculator screen ----------
+  var exprBox = $('expr'), resBox = $('result'), memory = 0, justDone = false;
+  function flags() { $('flags').textContent = (memory !== 0 ? 'M = ' + fmt(memory) + '   ' : '') + ($('angleBox').hidden ? '' : angle.toUpperCase()); }
+  function live() {
+    var s = exprBox.value;
+    resBox.className = 'result';
+    if (!s.replace(/\s/g, '')) { resBox.textContent = '0'; return; }
+    try { resBox.textContent = fmt(parse(closeParens(s))); } catch (e) { resBox.textContent = ''; }
+  }
+  function insert(txt) {
+    if (justDone && /^[0-9.(πe√a-zA-Z]/.test(txt) && txt !== 'Ans') { exprBox.value = ''; }
+    if (justDone && /^[+\-−×÷^%!*/]/.test(txt)) { exprBox.value = 'Ans'; }
+    justDone = false;
+    exprBox.value += txt;
+    live();
+  }
+  function closeParens(s) {                 // a missing ")" at the end is added for you: sqrt(9 = 3
+    var open = (s.match(/\(/g) || []).length - (s.match(/\)/g) || []).length;
+    while (open-- > 0) { s += ')'; }
+    return s;
+  }
+  function equals() {
+    var s = closeParens(exprBox.value);
+    if (!s.replace(/\s/g, '')) { return; }
+    try {
+      var v = parse(s);
+      lastAns = v;
+      resBox.className = 'result'; resBox.textContent = fmt(v);
+      var li = document.createElement('li');
+      li.textContent = s + ' = ' + fmt(v);
+      li.onclick = function () { exprBox.value = String(fmt(v)).replace('∞', ''); justDone = true; live(); };
+      $('history').insertBefore(li, $('history').firstChild);
+      justDone = true;
+    } catch (e) {
+      resBox.className = 'result err'; resBox.textContent = e.message;
+    }
+  }
+  function act(a) {
+    var cur = (function () { try { return parse(exprBox.value || '0'); } catch (e) { return null; } })();
+    if (a === 'clear') { exprBox.value = ''; justDone = false; live(); return; }
+    if (a === 'back') { exprBox.value = exprBox.value.slice(0, -1); justDone = false; live(); return; }
+    if (a === 'eq') { equals(); return; }
+    if (a === 'neg') { exprBox.value = exprBox.value ? '−(' + exprBox.value + ')' : '−'; justDone = false; live(); return; }
+    if (a === 'sqrtNow') { exprBox.value = 'sqrt(' + (exprBox.value || '') + (exprBox.value ? ')' : ''); justDone = false; live(); if (exprBox.value.slice(-1) === ')') { equals(); } return; }
+    if (a === 'mc') { memory = 0; flags(); return; }
+    if (a === 'mr') { insert(String(fmt(memory))); return; }
+    if (a === 'mplus' && cur !== null) { memory += cur; flags(); return; }
+    if (a === 'mminus' && cur !== null) { memory -= cur; flags(); return; }
+    if (a === 'frac' && cur !== null) { resBox.textContent = toFraction(cur); return; }
+    if (a === 'hex' && cur !== null) {
+      var n = Math.round(cur);
+      resBox.textContent = (n < 0 ? '−' : '') + '0x' + Math.abs(n).toString(16).toUpperCase() + '   0b' + Math.abs(n).toString(2);
+      return;
+    }
+  }
+  function toFraction(x) {
+    if (!isFinite(x)) { return fmt(x); }
+    var sign = x < 0 ? '−' : ''; x = Math.abs(x);
+    var whole = Math.floor(x), f = x - whole;
+    if (f < 1e-12) { return sign + whole; }
+    var h1 = 1, h0 = 0, k1 = 0, k0 = 1, b = f;
+    for (var i = 0; i < 40; i++) {
+      var a = Math.floor(b), h = a * h1 + h0, k = a * k1 + k0;
+      h0 = h1; h1 = h; k0 = k1; k1 = k;
+      if (Math.abs(f - h1 / k1) < 1e-10 || k1 > 100000) { break; }
+      b = 1 / (b - a);
+    }
+    return sign + (whole ? whole + ' ' : '') + h1 + '/' + k1 + (whole ? '  (= ' + (whole * k1 + h1) + '/' + k1 + ')' : '');
+  }
+  var keys = document.querySelectorAll('.keys button');
+  for (var kk = 0; kk < keys.length; kk++) {
+    keys[kk].onclick = function () {
+      var i = this.getAttribute('data-in'), a = this.getAttribute('data-act');
+      if (i !== null) { insert(i); } else if (a) { act(a); }
+    };
+  }
+  exprBox.addEventListener('input', function () { justDone = false; live(); });
+  exprBox.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); equals(); }
+    if (e.key === 'Escape') { exprBox.value = ''; live(); }
+  });
+  function mode(sci) {
+    $('mSimple').setAttribute('aria-pressed', sci ? 'false' : 'true');
+    $('mSci').setAttribute('aria-pressed', sci ? 'true' : 'false');
+    $('sciKeys').hidden = !sci; $('angleBox').hidden = !sci;
+    exprBox.setAttribute('inputmode', sci ? 'text' : 'none');
+    flags();
+    try { localStorage.setItem('kj-calc-mode', sci ? 'sci' : 'simple'); } catch (e) {}
+  }
+  $('mSimple').onclick = function () { mode(false); };
+  $('mSci').onclick = function () { mode(true); };
+  var angBtns = document.querySelectorAll('#angleBox button');
+  for (var ab = 0; ab < angBtns.length; ab++) {
+    angBtns[ab].onclick = function () {
+      angle = this.getAttribute('data-ang');
+      for (var j = 0; j < angBtns.length; j++) { angBtns[j].setAttribute('aria-pressed', angBtns[j] === this ? 'true' : 'false'); }
+      flags(); live();
+    };
+  }
+  try { if (localStorage.getItem('kj-calc-mode') === 'sci') { mode(true); } } catch (e) {}
+
+  // ---------- statistics ----------
+  $('statIn').addEventListener('input', function () {
+    var xs = (this.value.match(/-?\d+(\.\d+)?(e-?\d+)?/gi) || []).map(parseFloat);
+    if (!xs.length) { $('statOut').hidden = true; return; }
+    var n = xs.length, sum = 0, i;
+    for (i = 0; i < n; i++) { sum += xs[i]; }
+    var mean = sum / n, ss = 0;
+    for (i = 0; i < n; i++) { ss += (xs[i] - mean) * (xs[i] - mean); }
+    var sorted = xs.slice().sort(function (a, b) { return a - b; });
+    var median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+    $('statOut').hidden = false;
+    $('statOut').textContent = 'Count ' + n + '   Sum ' + fmt(sum) + '   Average (mean) ' + fmt(mean) + '   Middle (median) ' + fmt(median) +
+      '\nSmallest ' + fmt(sorted[0]) + '   Largest ' + fmt(sorted[n - 1]) + '   Range ' + fmt(sorted[n - 1] - sorted[0]) +
+      '\nStandard deviation: of a sample ' + (n > 1 ? fmt(Math.sqrt(ss / (n - 1))) : '—') + ', of the whole group ' + fmt(Math.sqrt(ss / n));
+  });
+
+  // ---------- unit converter ----------
+  // Each unit: [name, how many base units one of it is].  Base unit first in each list.
+  var CATS = {
+    'Length': { base: 'meter', units: [['meter (m)', 1], ['millimeter (mm)', 0.001], ['centimeter (cm)', 0.01], ['kilometer (km)', 1000],
+      ['inch (in)', 0.0254], ['foot (ft)', 0.3048], ['yard (yd)', 0.9144], ['mile (mi)', 1609.344], ['nautical mile', 1852],
+      ['rod', 5.0292], ['chain', 20.1168], ['furlong', 201.168], ['fathom', 1.8288], ['hand', 0.1016], ['league', 4828.032]] },
+    'Area': { units: [['square meter (m²)', 1], ['square centimeter', 1e-4], ['hectare', 1e4], ['square kilometer', 1e6],
+      ['square inch', 0.00064516], ['square foot', 0.09290304], ['square yard', 0.83612736], ['acre', 4046.8564224], ['square mile', 2589988.110336],
+      ['roofing square (100 sq ft)', 9.290304]] },
+    'Volume (liquid and dry)': { units: [['liter (L)', 1], ['milliliter (mL)', 0.001], ['cubic meter (m³)', 1000],
+      ['US gallon', 3.785411784], ['US quart', 0.946352946], ['US pint', 0.473176473], ['US cup', 0.2365882365], ['US fluid ounce', 0.0295735295625],
+      ['tablespoon (US)', 0.01478676478125], ['teaspoon (US)', 0.00492892159375], ['UK (imperial) gallon', 4.54609], ['cubic foot', 28.316846592],
+      ['cubic inch', 0.016387064], ['cubic yard', 764.554857984], ['US bushel', 35.23907016688], ['barrel (oil, 42 gal)', 158.987294928],
+      ['cord (firewood)', 3624.556363776], ['board foot', 2.359737216]] },
+    'Weight / mass': { units: [['kilogram (kg)', 1], ['gram (g)', 0.001], ['milligram (mg)', 1e-6], ['metric ton (tonne)', 1000],
+      ['ounce (oz)', 0.028349523125], ['pound (lb)', 0.45359237], ['stone', 6.35029318], ['short ton (US, 2,000 lb)', 907.18474],
+      ['long ton (UK)', 1016.0469088], ['grain', 0.00006479891], ['troy ounce', 0.0311034768], ['carat', 0.0002]] },
+    'Temperature': { special: 'temp', units: [['Fahrenheit (°F)'], ['Celsius (°C)'], ['Kelvin (K)']] },
+    'Speed': { units: [['meters per second', 1], ['kilometers per hour', 1 / 3.6], ['miles per hour', 0.44704], ['knots', 0.514444444444],
+      ['feet per second', 0.3048]] },
+    'Pressure': { units: [['kilopascal (kPa)', 1], ['psi', 6.894757293168], ['bar', 100], ['millibar (hPa)', 0.1], ['atmosphere', 101.325],
+      ['inches of mercury (inHg)', 3.386388666], ['mm of mercury (mmHg)', 0.133322387415], ['inches of water', 0.249088908333]] },
+    'Energy': { units: [['joule (J)', 1], ['kilojoule', 1000], ['food Calorie (kcal)', 4184], ['calorie (small)', 4.184],
+      ['watt-hour (Wh)', 3600], ['kilowatt-hour (kWh)', 3600000], ['BTU', 1055.05585262], ['therm', 105505585.262]] },
+    'Power': { units: [['watt (W)', 1], ['kilowatt (kW)', 1000], ['horsepower (hp)', 745.69987158227], ['BTU per hour', 0.29307107017],
+      ['ton of cooling (AC)', 3516.8528420667]] },
+    'Time': { units: [['second', 1], ['minute', 60], ['hour', 3600], ['day', 86400], ['week', 604800], ['year (365.25 days)', 31557600]] },
+    'Angle': { units: [['degree', 1], ['radian', 180 / Math.PI], ['gradian', 0.9], ['minute of arc', 1 / 60], ['second of arc', 1 / 3600],
+      ['turn (full circle)', 360], ['mil (NATO, 6400)', 360 / 6400]] },
+    'Fuel economy': { special: 'fuel', units: [['miles per US gallon'], ['liters per 100 km'], ['kilometers per liter'], ['miles per UK gallon']] },
+    'Data': { units: [['byte', 1], ['kilobyte (KB, 1,000)', 1e3], ['megabyte (MB)', 1e6], ['gigabyte (GB)', 1e9], ['terabyte (TB)', 1e12],
+      ['kibibyte (KiB, 1,024)', 1024], ['mebibyte (MiB)', 1048576], ['gibibyte (GiB)', 1073741824], ['bit', 0.125]] },
+    'Cooking (by volume)': { units: [['US cup', 236.5882365], ['tablespoon', 14.78676478125], ['teaspoon', 4.92892159375], ['fluid ounce', 29.5735295625],
+      ['milliliter', 1], ['liter', 1000], ['pint (US)', 473.176473], ['quart (US)', 946.352946], ['stick of butter (½ cup)', 118.29411825]] }
+  };
+  var catSel = $('cat'), fromSel = $('cfrom'), toSel = $('cto');
+  for (var cname in CATS) { if (CATS.hasOwnProperty(cname)) { catSel.appendChild(new Option(cname, cname)); } }
+  function fillUnits() {
+    var c = CATS[catSel.value];
+    fromSel.innerHTML = ''; toSel.innerHTML = '';
+    for (var i = 0; i < c.units.length; i++) { fromSel.appendChild(new Option(c.units[i][0], i)); toSel.appendChild(new Option(c.units[i][0], i)); }
+    toSel.value = c.units.length > 1 ? 1 : 0;
+    if (catSel.value === 'Length') { fromSel.value = 5; toSel.value = 0; }
+    if (catSel.value === 'Temperature') { fromSel.value = 0; toSel.value = 1; }
+    convert();
+  }
+  function tempTo(v, from, to) {
+    var c = from === 0 ? (v - 32) * 5 / 9 : from === 1 ? v : v - 273.15;
+    return to === 0 ? c * 9 / 5 + 32 : to === 1 ? c : c + 273.15;
+  }
+  function fuelTo(v, from, to) {
+    // to L/100km first
+    var l100 = from === 0 ? 235.214583 / v : from === 1 ? v : from === 2 ? 100 / v : 282.480936 / v;
+    return to === 0 ? 235.214583 / l100 : to === 1 ? l100 : to === 2 ? 100 / l100 : 282.480936 / l100;
+  }
+  function conv(v, c, from, to) {
+    if (c.special === 'temp') { return tempTo(v, from, to); }
+    if (c.special === 'fuel') { return fuelTo(v, from, to); }
+    return v * c.units[from][1] / c.units[to][1];
+  }
+  window.kjConvert = function (cat, v, from, to) { return conv(v, CATS[cat], from, to); };
+  function convert() {
+    var c = CATS[catSel.value], v = num($('cv').value), from = +fromSel.value, to = +toSel.value;
+    var tbody = $('call'); tbody.innerHTML = '';
+    if (v === null) { $('cout').textContent = 'Type an amount.'; return; }
+    $('cout').textContent = fmt(v) + ' ' + c.units[from][0] + ' = ' + fmt8(conv(v, c, from, to)) + ' ' + c.units[to][0];
+    $('cnote').textContent = c.special === 'temp' ? 'Water freezes at 32 °F (0 °C) and boils at 212 °F (100 °C) at sea level; body temperature is about 98.6 °F (37 °C).' :
+      catSel.value === 'Cooking (by volume)' ? 'US measures. A cup of flour weighs about 125 g, sugar about 200 g, water 237 g.' : '';
+    for (var i = 0; i < c.units.length; i++) {
+      var tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+      a.textContent = c.units[i][0]; b.textContent = fmt8(conv(v, c, from, i));
+      tr.appendChild(a); tr.appendChild(b); tbody.appendChild(tr);
+    }
+  }
+  catSel.onchange = fillUnits; fromSel.onchange = convert; toSel.onchange = convert; $('cv').oninput = convert;
+  fillUnits();
+
+  // ---------- radio and electrical ----------
+  function antenna(mhz) {
+    var lam = 299.792458 / mhz;
+    return 'Wavelength ' + fmt(+lam.toFixed(3)) + ' m (' + fmt(+(lam * 3.28084).toFixed(2)) + ' ft).\n' +
+      'Half-wave dipole, total: ' + fmt(+(lam / 2 * 0.95).toFixed(3)) + ' m (' + fmt(+(468 / mhz).toFixed(2)) + ' ft; the "468 ÷ MHz" rule), each leg half that.\n' +
+      'Quarter-wave vertical: ' + fmt(+(lam / 4 * 0.95).toFixed(3)) + ' m (' + fmt(+(234 / mhz).toFixed(2)) + ' ft).\n' +
+      'Trim long and cut back while checking the SWR.';
+  }
+  $('freq').oninput = function () { var f = num(this.value); if (f && f > 0) { $('wave').value = fmt(+(299.792458 / f).toFixed(4)); $('antOut').textContent = antenna(f); } };
+  $('wave').oninput = function () { var w = num(this.value); if (w && w > 0) { var f = 299.792458 / w; $('freq').value = fmt(+f.toFixed(4)); $('antOut').textContent = antenna(f); } };
+  $('dbm').oninput = function () { var d = num(this.value); if (d !== null) { $('watts').value = fmt(+Math.pow(10, (d - 30) / 10).toPrecision(5)); } };
+  $('watts').oninput = function () { var w = num(this.value); if (w && w > 0) { $('dbm').value = fmt(+(10 * Math.log(w * 1000) / Math.LN10).toFixed(2)); } };
+  var ohm = ['ohV', 'ohI', 'ohR', 'ohP'];
+  function ohms() {
+    var V = num($('ohV').value), I = num($('ohI').value), R = num($('ohR').value), P = num($('ohP').value);
+    var have = [V, I, R, P].filter(function (x) { return x !== null; }).length;
+    if (have !== 2) { $('ohOut').textContent = 'V = I × R, P = V × I. Fill in exactly two boxes (clear the others); the other two are worked out.'; return; }
+    if (V !== null && I !== null) { R = V / I; P = V * I; }
+    else if (V !== null && R !== null) { I = V / R; P = V * I; }
+    else if (V !== null && P !== null) { I = P / V; R = V / I; }
+    else if (I !== null && R !== null) { V = I * R; P = V * I; }
+    else if (I !== null && P !== null) { V = P / I; R = V / I; }
+    else if (R !== null && P !== null) { V = Math.sqrt(P * R); I = V / R; }
+    $('ohOut').textContent = 'Volts ' + fmt(+V.toPrecision(6)) + '   Amps ' + fmt(+I.toPrecision(6)) + '   Ohms ' + fmt(+R.toPrecision(6)) + '   Watts ' + fmt(+P.toPrecision(6));
+  }
+  for (var o = 0; o < ohm.length; o++) { $(ohm[o]).oninput = ohms; }
+  window.kjOhms = function (v, i, r, p) { $('ohV').value = v; $('ohI').value = i; $('ohR').value = r; $('ohP').value = p; ohms(); return $('ohOut').textContent; };
+  function battery() {
+    var ah = num($('bAh').value), v = num($('bV').value), w = num($('bW').value), d = num($('bD').value);
+    if (!ah || !v || !w || !d) { return; }
+    var wh = ah * v * d / 100, hours = wh / w;
+    $('bOut').textContent = 'Usable energy ' + fmt(+wh.toFixed(1)) + ' Wh. At ' + fmt(w) + ' W: about ' + fmt(+hours.toFixed(1)) + ' hours (' +
+      fmt(+(hours / 24).toFixed(2)) + ' days). Current drawn: ' + fmt(+(w / v).toFixed(2)) + ' A. Inverters waste 10–15% more.';
+  }
+  $('bAh').oninput = battery; $('bV').oninput = battery; $('bW').oninput = battery; $('bD').oninput = battery;
+  var bases = { bdec: 10, bhex: 16, bbin: 2, boct: 8 };
+  function baseFrom(id) {
+    var s = $(id).value.trim().replace(/^0x/i, '').replace(/^0b/i, '');
+    if (!s) { return; }
+    var n = parseInt(s, bases[id]);
+    if (isNaN(n)) { return; }
+    for (var k in bases) { if (bases.hasOwnProperty(k) && k !== id) { $(k).value = n.toString(bases[k]).toUpperCase(); } }
+  }
+  for (var bk in bases) { if (bases.hasOwnProperty(bk)) { (function (id) { $(id).oninput = function () { baseFrom(id); }; })(bk); } }
+
+  flags(); live();
+  try { var kept = localStorage.getItem('kj-tools-tab'); if (!hashTab && kept && $('tab-' + kept)) { show(kept); } } catch (e) {}
+})();
+</script>
+    <footer class="st-foot"><a href="/info/source/">Source code and licence</a></footer>
+  </div></main>
+</div>
+</body>
+</html>

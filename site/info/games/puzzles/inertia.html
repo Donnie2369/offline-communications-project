@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inertia – Puzzles</title><link rel="stylesheet" href="../games.css"><link rel="stylesheet" href="puzzles.css">
+<script src="inertia.js"></script>
+</head>
+<body><div class="wrap">
+  <a class="back" href="./">&#8592; Puzzles</a>
+  <h1>Inertia</h1>
+  <p class="how">Slide across the ice to collect every gem; avoid the mines.</p>
+  <div id="puzzle" style="display: none">
+    <div class="tools">
+      <button type="button" class="ghost" id="new">New</button>
+      <button type="button" class="ghost" id="restart">Restart</button>
+      <button type="button" class="ghost" id="undo">Undo</button>
+      <button type="button" class="ghost" id="redo">Redo</button>
+      <button type="button" class="ghost" id="solve">Solve</button>
+      <select id="gametype" aria-label="Size and difficulty"></select>
+    </div>
+    <div class="board"><div id="resizable" style="position:relative; left:0; top:0">
+      <canvas style="display: block" id="puzzlecanvas" width="1" height="1" tabindex="1" aria-label="Inertia puzzle"></canvas>
+      <div id="statusbarholder" style="display: block"></div>
+    </div></div>
+    
+    
+    <div hidden><button type="button" id="specific">Game ID</button><button type="button" id="random">Seed</button>
+      <a id="permalink-desc">id</a><a id="permalink-seed">seed</a></div>
+  </div>
+  <div id="apology" class="msg">Loading the puzzle… If it never appears, this browser is too old for it; try another game.</div>
+  <details open><summary>How to play</summary>
+  <p><strong>On a phone or tablet:</strong> tap where the instructions say "click"; drag works too. Use the menu above the puzzle for other sizes and difficulty levels.</p>
+  <p>
+Slide the ball around the grid picking up the gems. Every time the
+ball moves, it will keep sliding until it either hits a wall, or
+stops on a stop square (the broken circles). Try to collect every
+gem without running into any of the mines.
+<p>
+Use the numeric keypad to slide the ball horizontally, vertically or
+diagonally. Alternatively, click on the grid to make the ball move
+towards where you clicked.
+<p>
+If you hit a mine and explode, you can select Undo from the Game
+menu and continue playing; the game will track how many times you
+died.
+
+  </details>
+  <p class="credit">From Simon Tatham's Portable Puzzle Collection (free software, MIT licence). <a href="credits.html">Credits</a></p>
+</div>
+<script src="phone.js"></script>
+</body></html>

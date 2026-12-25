@@ -1,0 +1,139 @@
+{# Website logo (24 Nov 2026): beside the website title on every public page. See site_logo.py. #}
+<div class="card mb-4" id="logoCard">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong><i class="bi bi-image"></i> Website logo and group name</strong>
+    {% if now %}<span class="badge bg-success">Showing</span>{% else %}<span class="badge bg-secondary">None</span>{% endif %}
+  </div>
+  <div class="card-body">
+    <p class="small text-muted mb-3">Your group's logo and name at the top left of every public page (in place of the badge and
+      "Communication Center"), with the website title on the right; the logo also shows on the Wi-Fi welcome.
+      Use one of the project's icons, or upload your ACS, ARES, CERT, club or agency logo. Group logos aren't included with
+      the project: they belong to their organisations, so use the one your group already uses, with its permission.</p>
+
+    <div class="small fw-semibold mb-1">How the website looks now</div>
+    <div class="logo-sample mb-3">
+      {% if now %}<img src="/forms/look/logo.png?v={{ now.v }}" alt="" class="logo-sample-img logo-plate-{{ now.plate or 'light' }}">{% else %}<span class="logo-sample-badge" title="The usual badge"></span>{% endif %}
+      <span class="logo-sample-org">{{ org or 'Communication Center' }}</span>
+      <span class="logo-sample-title">{{ title }}</span>
+    </div>
+
+    {% if p %}
+    <div class="border rounded p-3 mb-3 bg-light">
+      <div class="small fw-semibold mb-1">New logo, not on the website yet: check it</div>
+      <div class="logo-sample mb-2">
+        <img src="{{ url_for('site_logo.preview_png') }}?t={{ p.v }}" alt="" class="logo-sample-img logo-plate-{{ p.plate }}">
+        <span class="logo-sample-org">{{ org or 'Communication Center' }}</span>
+        <span class="logo-sample-title">{{ title }}</span>
+      </div>
+      <div class="logo-sample logo-sample-phone mb-2" title="About how it looks on a phone">
+        <img src="{{ url_for('site_logo.preview_png') }}?t={{ p.v }}" alt="" class="logo-sample-img logo-plate-{{ p.plate }}">
+        <span class="logo-sample-org">{{ org or 'Communication Center' }}</span>
+        <span class="logo-sample-title">{{ title }}</span>
+      </div>
+      <p class="small mb-2">From <code>{{ p.source }}</code> ({{ p.from_w }} x {{ p.from_h }} pixels); made {{ p.w }} x {{ p.h }} with its border cut off.</p>
+      {% for n in p.notes %}<div class="alert alert-warning small py-1 px-2 mb-2"><i class="bi bi-exclamation-triangle"></i> {{ n }}</div>{% endfor %}
+      {% if is_admin %}
+      <form method="POST" class="d-flex gap-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <button type="submit" class="btn btn-success btn-sm" formaction="{{ url_for('site_logo.logo_action', action='use') }}"
+                title="Put this logo on the website"><i class="bi bi-check-lg"></i> Use this logo</button>
+        <button type="submit" class="btn btn-outline-secondary btn-sm" formaction="{{ url_for('site_logo.logo_action', action='discard') }}"
+                title="Forget this file"><i class="bi bi-x-lg"></i> Don't use it</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if is_admin %}
+    <form method="POST" action="{{ url_for('site_logo.logo_action', action='org') }}" class="mb-3">{{ csrf_field() if csrf_field is defined else '' }}
+      <label for="logoOrg" class="form-label small fw-semibold mb-1">Group name beside the logo</label>
+      <div class="d-flex gap-2 flex-wrap">
+        <input type="text" class="form-control form-control-sm" style="max-width: 24rem" id="logoOrg" name="org" maxlength="{{ org_max }}"
+               value="{{ org }}" placeholder="e.g. St. George Emergency Communications">
+        <button type="submit" class="btn btn-primary btn-sm" title="Put this name beside the logo"><i class="bi bi-check-lg"></i> Save</button>
+      </div>
+      <div class="form-text">Up to {{ org_max }} characters. Leave it empty for "Communication Center".</div>
+    </form>
+
+    <form method="POST" action="{{ url_for('site_logo.logo_action', action='upload') }}" enctype="multipart/form-data" class="mb-3" id="logoUpload">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="small fw-semibold mb-1">Upload a logo</div>
+      <label for="logoFile" class="logo-drop d-block text-center p-3 mb-2" id="logoDrop">
+        <i class="bi bi-cloud-arrow-up fs-3 d-block"></i>
+        <span class="fw-semibold">Drag the logo file here</span>, or click to choose it
+        <span class="d-block small text-muted" id="logoChosen">No file chosen</span>
+      </label>
+      <input type="file" class="d-none" id="logoFile" name="logo"
+             accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp,image/tiff,image/x-icon,.heic,.heif,.psd,.jp2,.tga,.docx,.pptx,.xlsx,.odt,.odp,.ods,.odg" required>
+      <div class="alert alert-danger small py-2 d-none" id="logoRefused" role="alert"></div>
+      <button type="submit" class="btn btn-primary btn-sm" id="logoSend" disabled title="See how it looks before it goes on the website"><i class="bi bi-upload"></i> Upload</button>
+      <div class="form-text">Almost any picture file works and is turned into a PNG: PNG, JPEG, iPhone photos, GIF, WebP, BMP, TIFF,
+        Photoshop, or a Word or PowerPoint file with the logo in it. A PNG with a see-through background looks best; at least {{ sharp_h }} pixels
+        tall looks sharp. <strong>Not accepted:</strong> SVG, PDF, Illustrator and EPS drawing files, which can contain hidden code; export the
+        logo as PNG instead. Borders are cut off and it is sized to fit by itself, and you see it before it goes on.</div>
+    </form>
+    <script>
+    (function () {
+      var refused = {{ refused|tojson }}, input = document.getElementById('logoFile'), drop = document.getElementById('logoDrop'),
+          said = document.getElementById('logoRefused'), send = document.getElementById('logoSend'), chosen = document.getElementById('logoChosen');
+      if (!input || !drop) return;
+      function check(file) {
+        said.classList.add('d-none'); send.disabled = true;
+        if (!file) { chosen.textContent = 'No file chosen'; return; }
+        var name = file.name.toLowerCase(), bad = refused.filter(function (e) { return name.slice(-e.length) === e; })[0];
+        chosen.textContent = file.name;
+        if (bad) {
+          said.textContent = bad.slice(1).toUpperCase() + ' files aren\'t accepted. They are drawing files that can contain hidden code, ' +
+            'so for the safety of the people using this website they aren\'t taken here. Open the logo and save or export it as PNG ' +
+            '(at least {{ sharp_h }} pixels tall), then upload that.';
+          said.classList.remove('d-none'); input.value = ''; chosen.textContent = 'No file chosen'; return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          said.textContent = 'That file is ' + Math.round(file.size / 1e6) + ' MB; the most is 10 MB. A logo needs far less: save a smaller copy as PNG.';
+          said.classList.remove('d-none'); input.value = ''; chosen.textContent = 'No file chosen'; return;
+        }
+        send.disabled = false;
+      }
+      input.addEventListener('change', function () { check(input.files[0]); });
+      ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('logo-drop-on'); }); });
+      ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('logo-drop-on'); }); });
+      drop.addEventListener('drop', function (e) {
+        var files = e.dataTransfer && e.dataTransfer.files;
+        if (!files || !files.length) return;
+        try { input.files = files; } catch (err) {}
+        check(files[0]);
+      });
+    })();
+    </script>
+
+    <div class="small fw-semibold mb-1">Or use one of the project's icons</div>
+    <form method="POST" action="{{ url_for('site_logo.logo_action', action='builtin') }}" class="d-flex gap-2 flex-wrap mb-3">{{ csrf_field() if csrf_field is defined else '' }}
+      {% for key, label in builtin.items() %}
+      <button type="submit" name="name" value="{{ key }}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2" title="Show the {{ label|lower }} icon">
+        <img src="{{ url_for('site_logo.builtin_png', name=key) }}" alt="" style="height: 32px; width: auto"> {{ label }}</button>
+      {% endfor %}
+    </form>
+
+    {% if now %}
+    <form method="POST" action="{{ url_for('site_logo.logo_action', action='remove') }}">{{ csrf_field() if csrf_field is defined else '' }}
+      <button type="submit" class="btn btn-outline-danger btn-sm" title="Show the title with no logo"><i class="bi bi-trash"></i> No logo</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <p class="small text-muted mb-0">An admin can change it.</p>
+    {% endif %}
+    {% if now and now.used_at %}<p class="small text-muted mt-2 mb-0">Set by {{ now.used_by or 'unknown' }} at {{ now.used_at|ktime }}.</p>{% endif %}
+  </div>
+</div>
+<style>
+  .logo-sample { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid #dee2e6; border-bottom: 4px solid #1f5f6b; border-radius: 8px; background: #fff; flex-wrap: wrap; }
+  .logo-sample-org { font: 800 1rem/1.2 Montserrat, "Segoe UI", Arial, sans-serif; color: #2f383e; max-width: 16rem; }
+  .logo-sample-title { font: 700 1.6rem/1.15 Georgia, serif; color: #3d4449; margin-left: auto; }
+  .logo-sample-img { height: 72px; width: auto; max-width: 40%; object-fit: contain; }
+  .logo-sample-badge { width: 36px; height: 36px; border-radius: 50%; background: #003080; display: inline-block; }
+  .logo-plate-light { border-radius: 8px; }
+  .logo-plate-dark { background: #2f383e; border-radius: 8px; padding: 4px; }
+  .logo-sample-phone { max-width: 360px; }
+  .logo-drop { border: 2px dashed #9aa5ae; border-radius: 10px; background: #f8f9fa; cursor: pointer; max-width: 32rem; }
+  .logo-drop:hover, .logo-drop-on { border-color: #0d6efd; background: #e7f1ff; }
+  .logo-sample-phone .logo-sample-img { height: 56px; max-width: 40%; }
+  .logo-sample-phone .logo-sample-title { font-size: 1.2rem; margin-left: 0; width: 100%; }
+</style>

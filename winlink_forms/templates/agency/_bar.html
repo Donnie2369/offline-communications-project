@@ -1,0 +1,5 @@
+<div class="alert alert-secondary py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <span><i class="bi bi-person-badge"></i> Signed in as <strong>{{ who.first }} {{ who.last }}</strong>, {{ who.agency }} (ID {{ who.id }}).
+    Your name goes with every form you send.</span>
+  <a title="Sign out of the served-agency forms" class="btn btn-sm btn-outline-secondary" href="{{ url_for('agency.signout') }}">Sign out</a>
+</div>

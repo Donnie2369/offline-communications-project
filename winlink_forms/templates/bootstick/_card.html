@@ -1,0 +1,201 @@
+{# Make a boot stick (17 Nov 2026): bootstick_view.py; the writer (host/bootstick-writer) runs as root. #}
+{% from '_refresh_macros.html' import working, why_grey, self_updating %}
+{% set st = b.status %}
+{# 13 Dec 2026: also every 20 s while this version's image is awaited, so "no image" changes by itself when it comes #}
+{% set every = 10 if (b.running or b.pending or b.just_ended) else (20 if ((b.download and b.download.running) or b.waiting_image) else 0) %}
+<div class="card mb-4" id="bootstickCard" data-fold="bootstick" data-refresh="bootstick" data-refresh-every="{{ every }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-usb-drive"></i> Boot sticks</strong>
+    {% if not b.installed %}<span class="badge bg-secondary">Not installed</span>
+    {% elif b.running or b.pending %}<span class="badge bg-info text-dark">Working…</span>
+    {% elif st.state == 'done' %}<span class="badge bg-success">Last one made</span>
+    {% elif st.state == 'failed' %}<span class="badge bg-warning text-dark">Last try stopped</span>{% endif %}
+  </div>
+  <div class="card-body">
+    <p class="small mb-2">Make a boot stick: it turns almost any laptop into a message kiosk, with nothing installed on the
+      laptop. The stick is made from this server's own version.</p>
+
+    {# 1. Is this server up to date? #}
+    {% if b.newer %}
+    <div class="alert alert-warning small">
+      <strong>A newer release is ready: {{ b.newer.version }}.</strong> We recommend updating this server first, then making the boot stick.<br>
+      A boot stick is a copy of this server's program, frozen at the version it is made from. Laptops that start from it run that
+      version until the stick is updated. Fixes in the newer release only reach the stick if this server has them first.<br>
+      <a class="btn btn-sm btn-warning mt-1" href="{{ url_for('manager', tab='system') }}#updateCard" title="Open the Updates card, then Install now">Update this server first</a>
+      <span class="d-block mt-1">When the update finishes, come back here. You can still make one now with {{ b.here }} below.</span>
+    </div>
+    {% elif b.checked_at %}
+    <div class="alert alert-success small py-2">This server is on <strong>{{ b.here }}</strong>, the newest release on its channel
+      (checked {{ b.checked_at|replace('T', ' ')|replace('Z', ' UTC') }}). The boot stick will carry every fix in it.</div>
+    {% else %}
+    <div class="alert alert-secondary small py-2">This server hasn't checked for updates yet, so we can't tell whether a newer
+      release exists. To check: connect this server to the internet and press <strong>Check now</strong> on the Updates card.
+      Or make the stick with {{ b.here }} now.</div>
+    {% endif %}
+
+    {% if not b.installed %}
+    <div class="alert alert-secondary small mb-0">The boot stick writer is not on this computer yet. At the server, type once:
+      <code>cd ~/docker/auxcomm &amp;&amp; bash setup/setup.sh host</code></div>
+    {% else %}
+
+    {# 2. The image #}
+    {% if b.image and b.image.signed %}
+    <p class="small mb-2"><i class="bi bi-check-circle text-success"></i> Boot stick image <strong>{{ b.here }}</strong> is on this
+      server and signed ({{ '%.1f'|format(b.image.size / 1e9) }} GB).</p>
+    {% elif b.image %}
+    <div class="alert alert-warning small">The boot stick image for {{ b.here }} is here, but it can't be used: {{ b.image.problem }}.
+      Copy the signed image, <code>SHA256SUMS</code> and <code>SHA256SUMS.minisig</code> into the Recovery Kit again
+      (<code>boot-sticks/{{ b.here }}/</code>).</div>
+    {% else %}
+    {% set d = b.download %}
+    <div class="alert alert-secondary small" id="bootstickImageLine">
+      {# 18 Nov 2026: once the download says ready, say so plainly instead of "no image yet" #}
+      {# 18 Nov 2026: only when the note is about this server's own version (a 17.2 note said "downloaded" on a 17.3 server) #}
+      {% if d.note and d.note.startswith(b.here ~ ' ') and ('ready' in d.note or 'up to date' in d.note) %}
+      The boot stick image for <strong>{{ b.here }}</strong> has been downloaded. Press <strong>Look for sticks</strong> to use it.
+      {% else %}
+      There is no boot stick image for <strong>{{ b.here }}</strong> on this server yet
+      {# 24 Nov 2026: "looked" is when the download helper last looked for the image (not when sticks were last listed) #}
+      {% set looked = d.checked_at or b.listed_at %}{% if looked %}(looked {{ looked|ktime }}){% endif %}.
+      {% endif %}
+      {# 17 Nov 2026: the station fetches it by itself while it has internet (Recovery Kit helper, through the hub) #}
+      {% if d.off %}
+        <br><strong>Download switched off</strong> on this station (slow or paid-by-the-gigabyte internet).
+      {% elif d.running %}
+        <br><strong>Downloading it now</strong>{% if d.size_text %} ({{ d.size_text }}){% endif %}. It carries on
+        where it stopped if the internet drops. You can keep working.
+        {% if d.progress %}{% from '_progress_line.html' import progress_line %}{{ progress_line(d.progress, id='bootstickImageProgress') }}
+        {% elif d.pct is not none %}<br>About {{ d.pct }}% so far.{% endif %}
+      {% elif d.state == 'failed' %}
+        <br><strong>The download stopped:</strong> {{ d.error }}. It tries again within 3 hours, or press <strong>Get it now</strong>.
+      {% elif d.state in ('waiting', 'ok') and d.note and (d.note.startswith(b.here ~ ' ') or not ('ready' in d.note or 'up to date' in d.note)) %}
+        <br><strong>Download:</strong> {{ d.note }}.
+      {% elif not d.helper %}
+        <br>This station does not download it by itself (its Recovery Kit helper is not running).
+      {% else %}
+        <br>This station downloads it by itself while it has internet.
+      {% endif %}
+      With no internet, copy it in by hand: Recovery Kit folder <code>boot-sticks/{{ b.here }}/</code>, with <code>SHA256SUMS</code> and
+      <code>SHA256SUMS.minisig</code>. {% if not b.listed_at %}Press <strong>Look for sticks</strong> to check.{% endif %}
+      <form method="POST" action="{{ url_for('bootstick.image_action') }}" class="d-flex flex-wrap gap-2 mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+        {% if d.off %}
+        <button class="btn btn-sm btn-outline-primary" name="do" value="on" title="Download the boot stick image again from now on">Switch the download back on</button>
+        {% else %}
+        <button class="btn btn-sm btn-outline-primary" name="do" value="now" title="Ask for the boot stick image now (about 1.6 GB)"
+          {% if d.running %}disabled{% endif %}>Get it now</button>
+        <button class="btn btn-sm btn-outline-secondary" name="do" value="off" title="For slow or paid-by-the-gigabyte internet: don&#39;t download the 1.6 GB image here">Switch the download off</button>
+        {% endif %}
+      </form></div>
+    {% endif %}
+
+    {# 3. Progress or the result of the last one #}
+    {% if b.running %}
+      {{ working(st.step or 'Making the boot stick', 'about 5 to 15 minutes') }}
+      <div class="progress mb-2" role="progressbar" aria-label="Boot stick progress" aria-valuenow="{{ st.pct or 0 }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-bar" style="width: {{ st.pct or 0 }}%">{{ st.pct or 0 }}%</div></div>
+      {% if st.left_s %}<p class="small text-muted">About {{ ((st.left_s + 59) // 60)|int }} min left. Don't pull the stick.</p>{% endif %}
+    {% elif st.state == 'running' %}
+      <div class="alert alert-warning small"><strong>The writer has not reported for a few minutes.</strong> Don't pull the stick yet:
+        some sticks take a long time to save the last part. Wait 10 minutes; if nothing changes, press Look for sticks.</div>
+    {% elif st.state == 'done' and st.recent %}
+      <div class="alert alert-success small">{% if st.ended_at %}<strong>Finished {{ st.ended_at|ktime }}.</strong> {% endif %}{{ st.message }}{% if st.added %} Added: {{ st.added|join(', ') }}.{% endif %}
+        Stick ID {{ st.stick_id }}.<br><strong>You can pull the stick out now</strong>: it is finished and closed, no
+        Safely remove needed.</div>
+    {% elif st.state == 'done' %}
+      {# 22 Nov 2026: an old result is a plain line with its time, not a green "pull it out now" #}
+      <p class="small text-muted" id="bootstickLast">Last boot stick made{% if st.ended_at %} {{ st.ended_at|ktime }}{% endif %}: stick ID {{ st.stick_id }}.</p>
+    {% elif st.state == 'failed' %}
+      <div class="alert alert-warning small"><strong>The last boot stick{% if st.ended_at %} ({{ st.ended_at|ktime }}){% endif %} was not made.</strong> {{ st.problem }}<br>
+        <strong>What to do:</strong> {{ st.solution }}</div>
+    {% endif %}
+
+    {# 4. The sticks #}
+    <form method="POST" action="{{ url_for('bootstick.look') }}" class="mb-2">{{ csrf_field() if csrf_field is defined else '' }}
+      <button class="btn btn-sm btn-outline-primary" type="submit" title="List the USB sticks plugged into this server"
+        {% if b.running or b.pending %}disabled{% endif %}>Look for sticks</button>
+      <span class="small text-muted ms-1">Plug in the stick you want to use (16 GB or larger; <strong>everything on it will be erased</strong>), then press this.</span>
+    </form>
+    {% if b.pending and not b.running %}{{ working('Looking for sticks', 'a few seconds') }}{% endif %}
+
+    {% if b.sticks %}
+    {# 22 Nov 2026: the list is what was plugged in when someone last pressed Look for sticks: say when #}
+    {% if b.listed_at %}<p class="small text-muted mb-1" id="bootstickListedAt">Sticks plugged in at {{ b.listed_at|ktime }}. Changed a stick since? Press Look for sticks again.</p>{% endif %}
+    <div class="table-responsive"><table class="table table-sm small align-middle mb-2">
+      <thead><tr><th>Stick</th><th>Size</th><th></th></tr></thead>
+      <tbody>
+      {% for s in b.sticks %}
+        {% set usable = s.kind in ('spare', 'boot-stick') %}
+        <tr class="{{ '' if usable else 'text-muted' }}">
+          <td>{{ s.name }}{% if s.labels %} <span class="text-muted">({{ s.labels|join(', ') }})</span>{% endif %}
+            <span class="d-block text-muted">{{ s.path }}{% if s.kind == 'boot-stick' %} &middot; already a boot stick: making it again writes it over{% endif %}</span></td>
+          <td>{{ s.gb }} GB</td>
+          <td>
+          {% if usable %}
+            <form method="POST" action="{{ url_for('bootstick.write') }}" class="d-flex flex-wrap gap-2 align-items-center"
+                  onsubmit="return confirm('Erase the stick at {{ s.path }} ({{ s.gb }} GB) and make it boot stick {{ b.here }}?\n\nBatching: ' + ((this.batching && this.batching.value === 'unlocked') ? 'Unlocked (test group only)' : 'Locked') + '\n\nEverything on this stick will be erased.');">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="hidden" name="path" value="{{ s.path }}">
+              {% if b.batching_choice %}
+              <select name="batching" class="form-select form-select-sm w-auto" title="Unlocked lets this stick build batch files. Batching is still in testing with RRI, so give unlocked sticks only to your test group.">
+                <option value="locked" selected>Batching: Locked</option>
+                <option value="unlocked">Batching: Unlocked (test group only)</option>
+              </select>
+              {% endif %}
+              <button class="btn btn-sm btn-primary" type="submit" title="Erase this stick and make it a boot stick"
+                {% if b.running or b.pending or not (b.image and b.image.signed) %}disabled{% endif %}>Use this stick</button>
+            </form>
+          {% else %}
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#bsWhy{{ loop.index }}"
+              title="Why this stick can't be used">Can't use this one</button>
+          {% endif %}
+          </td>
+        </tr>
+        {% if not usable %}
+        <tr class="collapse" id="bsWhy{{ loop.index }}"><td colspan="3">
+          <div class="alert alert-secondary small mb-0"><strong>{{ s.problem }}</strong><br>{{ s.solution }}
+          {% if s.kind == 'message-stick' and s.serial and b.image and b.image.signed %}
+            {# 22 Nov 2026: override after ticking a box that names the stick and its message count #}
+            <form method="POST" action="{{ url_for('bootstick.write') }}" class="mt-2" id="bsOverride{{ loop.index }}"
+                  onsubmit="return confirm('Erase {{ (s.labels|join(', ')) or s.name }} ({{ s.gb }} GB) and make it boot stick {{ b.here }}?\n\n{{ s.messages or 0 }} message file(s) on it are erased.');">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="hidden" name="path" value="{{ s.path }}">
+              <input type="hidden" name="ack_messages" value="{{ s.messages or 0 }}">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="override" value="yes" id="bsAck{{ loop.index }}" required>
+                <label class="form-check-label" for="bsAck{{ loop.index }}">I understand: <b>{{ (s.labels|join(', ')) or s.name }}</b>
+                  {% if s.messages %}holds <b>{{ s.messages }} message file{{ '' if s.messages == 1 else 's' }}</b> that are erased{% else %}is a message stick{% endif %}.
+                  Make it a boot stick anyway.</label>
+              </div>
+              <button class="btn btn-sm btn-outline-danger mt-1" type="submit" title="Erase this message stick (and the messages on it) and make it a boot stick"
+                {% if b.running or b.pending %}disabled{% endif %}>Erase it and make a boot stick</button>
+            </form>
+          {% endif %}</div></td></tr>
+        {% endif %}
+      {% endfor %}
+      </tbody></table></div>
+    {% elif b.list_stale %}
+    <p class="small text-muted">The last look for sticks was {{ b.listed_at|ktime }}. Plug in the stick you want to use and press <strong>Look for sticks</strong>.</p>
+    {% elif b.listed_at %}
+    <p class="small text-muted">No USB sticks were found. Plug one in, wait a few seconds, and press Look for sticks.</p>
+    {% endif %}
+    {% if b.batching_choice %}{{ why_grey('Unlocked batching is offered because batching is unlocked on this station. Locked is the default.') }}{% endif %}
+    <p class="small text-muted mb-1">Log on the stick: <strong>{{ {'full': 'full (R&D)', 'light': 'lighter (Field Test)'}.get(b.logging, 'off (Stable)') }}</strong>.
+      It follows this station's channel. The stick keeps its laptop's log (no message contents), and a station it is plugged into collects it for the hub.</p>
+
+    {% if b.sticklogs and b.sticklogs.sticks %}
+    <details class="small mt-2"><summary>Logs collected from boot sticks ({{ b.sticklogs.sticks|length }} stick{{ '' if b.sticklogs.sticks|length == 1 else 's' }}{% if b.sticklogs.waiting %}, {{ b.sticklogs.waiting }} waiting for the hub{% endif %})</summary>
+      <p class="mb-1 text-muted">A boot stick plugged in here gives up its laptop's log; the next hub check-in sends it. Each stick also carries a sync record (KJ6TTN-boot-stick/sync.txt): one line per station that collected from it.</p>
+      <ul class="mb-0">{% for r in b.sticklogs.sticks %}<li><strong>{{ r.stick }}</strong>: {{ r.logs }} log{{ '' if r.logs == 1 else 's' }}{% if r.waiting %}, {{ r.waiting }} waiting for the hub{% else %}, all at the hub{% endif %}, last plugged in {{ (r.seen or '')|replace('T', ' ')|replace('Z', ' UTC') }}
+        {% for e in r.elsewhere %}<br><span class="text-muted">Before here: {{ e.station or '?' }}, {{ (e.at or '')|replace('T', ' ')|replace('Z', ' UTC') }} ({{ e.logs or '' }}; hub {{ e.hub or '?' }})</span>{% endfor %}
+        {% if r.sync %}<details><summary>Sync record (last {{ r.sync|length }})</summary><ul>{% for e in r.sync %}<li>{% if not e.ok %}<span class="text-danger">damaged line:</span> {% endif %}{{ e.line }}</li>{% endfor %}</ul></details>{% endif %}
+      </li>{% endfor %}</ul></details>
+    {% endif %}
+
+    {% if b.log %}
+    <details class="small mt-2"><summary>Boot sticks made here (last {{ b.log|length }})</summary>
+      <ul class="mb-0">{% for e in b.log %}<li>{{ (e.at or '')|replace('T', ' ')|replace('Z', ' UTC') }}:
+        {% if e.done == 'made' %}{{ e.version }}, batching {{ e.batching }}{% if e.logging %}, log {{ e.logging }}{% endif %}, ID {{ e.stick_id }}{% if e.made_by %}, by {{ e.made_by }}{% endif %}
+        {% else %}not made: {{ e.problem }}{% endif %}</li>{% endfor %}</ul></details>
+    {% endif %}
+    {% endif %}
+    {{ self_updating(every) }}
+  </div>
+</div>

@@ -1,0 +1,39 @@
+{% extends "public/base.html" %}
+{# Shown instead of a bare server error when a message could not be saved (2026-10-17).
+   If it was already safe when something later failed, the sender is told so, with its number. #}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-body py-5">
+        {% if saved %}
+        <h2 class="mb-3 text-center">Your message has been received</h2>
+        {% if seq %}<p class="lead text-center">Message number <strong>{{ seq }}</strong>. Please keep it.</p>{% endif %}
+        <p class="text-muted text-center">A radio operator will send it. If you are unsure, show this page to the radio operator.</p>
+        {% else %}
+        {# 25 Oct 2026: calm, not red: the person needs a next step, not an alarm (docs/WELLBEING-GUIDE.md). #}
+        <h2 class="mb-3 text-center">Your message was not saved yet</h2>
+        <p class="lead text-center mb-4"><strong>Please show this page to the radio operator. They can help you send it.</strong></p>
+        <p class="text-muted text-center">Nothing was sent. The operator has been alerted on the station's screen.
+          {% if seq %}(Reference {{ seq }}.){% endif %}</p>
+        {% if form_data and form_data.get('message_text') %}
+        <div class="alert alert-secondary small">
+          <div class="mb-1"><strong>What you wrote</strong> (copy it if you like, so you do not have to type it again):</div>
+          <div>For: {{ form_data.get('name', '') }}{% if form_data.get('city') %}, {{ form_data.get('city') }}{% endif %}{% if form_data.get('state') %} {{ form_data.get('state') }}{% endif %}</div>
+          <div style="white-space: pre-wrap">{{ form_data.get('message_text', '') }}</div>
+          <div>From: {{ form_data.get('signature', '') }}</div>
+        </div>
+        <form method="POST" action="{{ url_for('public_intake.send') }}" class="text-center">{{ csrf_field() if csrf_field is defined else '' }}
+          {% for k, v in form_data.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+          <button class="btn btn-primary" type="submit">Try again</button>
+          <a href="/" class="btn btn-outline-secondary ms-2">Back to Website</a>
+        </form>
+        {% else %}
+        <div class="text-center"><a href="/" class="btn btn-outline-secondary">Back to Website</a></div>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

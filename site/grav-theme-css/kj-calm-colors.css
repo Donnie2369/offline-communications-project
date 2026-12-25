@@ -1,0 +1,92 @@
+/* kj-calm-colors: KJ6TTN shelter server (made by make_calm_colors.py, do not edit by hand).
+   Calm, readable colours for the main website so it matches the /info/ pages.
+   Replaces the theme's coral-red accent with teal and darkens light grey text.
+   Added to the theme's custom.css between the kj-calm-colors markers by the install script. */
+body, input, select, textarea { color: #2f383e; }
+::placeholder { color: #69757c !important; opacity: 1; }
+
+a {
+  color: #1d5c66;
+}
+a:hover {
+  border-bottom-color: #1d5c66;
+  color: #1d5c66 !important;
+}
+#back-to-top {
+  background-color: #1d5c66;
+}
+.box.primary {
+  background-color: #1d5c66;
+}
+input[type=submit], input[type=reset], input[type=button], button, .button {
+  box-shadow: inset 0 0 0 2px #1d5c66;
+  color: #1d5c66 !important;
+}
+input[type=submit]:hover, input[type=reset]:hover, input[type=button]:hover, button:hover, .button:hover {
+  background-color: rgba(29, 92, 102, 0.05);
+}
+input[type=submit]:active, input[type=reset]:active, input[type=button]:active, button:active, .button:active {
+  background-color: rgba(29, 92, 102, 0.15);
+}
+input[type=submit].primary, input[type=reset].primary, input[type=button].primary, button.primary, .button.primary {
+  background-color: #1d5c66;
+}
+input[type=submit].outline, input[type=reset].outline, input[type=button].outline, button.outline, .button.outline {
+  color: #1d5c66 !important;
+  box-shadow: inset 0 0 0 2px #1d5c66;
+}
+input[type=submit].outline:hover, input[type=reset].outline:hover, input[type=button].outline:hover, button.outline:hover, .button.outline:hover {
+  background: rgba(29, 92, 102, 0.07);
+}
+input[type=submit].outline-primary, input[type=reset].outline-primary, input[type=button].outline-primary, button.outline-primary, .button.outline-primary {
+  color: #1d5c66 !important;
+  box-shadow: inset 0 0 0 2px #1d5c66;
+}
+input[type=submit].outline-primary:hover, input[type=reset].outline-primary:hover, input[type=button].outline-primary:hover, button.outline-primary:hover, .button.outline-primary:hover {
+  background: rgba(29, 92, 102, 0.07);
+}
+ul.contact li:before {
+  color: #1d5c66;
+}
+.features article .icon:before {
+  color: #1d5c66;
+}
+input[type=text]:focus, input[type=password]:focus, input[type=email]:focus, input[type=tel]:focus, input[type=search]:focus, input[type=url]:focus, select:focus, textarea:focus {
+  border-color: #1d5c66;
+  box-shadow: 0 0 0 1px #1d5c66;
+}
+input[type=checkbox]:focus + label:before, input[type=radio]:focus + label:before {
+  border-color: #1d5c66;
+  box-shadow: 0 0 0 1px #1d5c66;
+}
+.mini-posts article a.featured-title h3:hover {
+  color: #1d5c66;
+}
+ul.pagination li > .page.active {
+  background-color: #1d5c66;
+}
+header.major > h1, header.major > h2, header.major > h3, header.major > h4, header.major > h5, header.major > h6 {
+  border-bottom: solid 3px #1d5c66;
+}
+.team .member .text p:nth-of-type(1) {
+  color: #1d5c66;
+}
+.team .member .links a i {
+  color: #1d5c66;
+}
+#header {
+  border-bottom: solid 5px #1d5c66;
+}
+#menu ul li .dropdown:hover {
+  color: #1d5c66;
+}
+.archive_items {
+  background-color: #1d5c66;
+}
+.score {
+  background-color: #1d5c66;
+}
+/* hover states last so they win */
+a:hover, a:focus { color: #14454d !important; border-bottom-color: #14454d !important; }
+.button.primary:hover, button.primary:hover, input[type="submit"].primary:hover { background-color: #14454d !important; }
+.button.primary, button.primary, input[type="submit"].primary { color: #ffffff !important; }

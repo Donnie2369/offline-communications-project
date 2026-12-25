@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solitaire</title><link rel="stylesheet" href="../games.css">
+<style>
+  .wrap { max-width: 640px; }
+  .row { display: grid; grid-template-columns: repeat(7, 1fr); grid-gap: 5px; gap: 5px; }
+  .slot { position: relative; aspect-ratio: 5 / 7; border-radius: 7px; border: 2px dashed var(--line); }
+  .tab { position: relative; min-height: 62vh; align-items: start; }
+  .card { position: absolute; left: 0; right: 0; aspect-ratio: 5 / 7; border-radius: 7px; background: #fff; color: #1d2832;
+    border: 1px solid #c9d0cc; font-weight: 800; font-size: 15px; font-size: clamp(12px, 3.6vw, 18px); line-height: 1; padding: 3px 4px;
+    cursor: pointer; text-align: left; font-family: inherit; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .card.red { color: #c0392b; }
+  .card.back { background: repeating-linear-gradient(45deg, #1d5c66 0 6px, #24707c 6px 12px); border-color: #1d5c66; color: transparent; cursor: default; }
+  .card.sel { outline: 3px solid var(--lamp); outline-offset: 1px; z-index: 50; }
+  .card .big { position: absolute; right: 4px; bottom: 4px; font-size: 1.6em; }
+  .slot .hint { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; display: grid; place-items: center; color: var(--soft); font-size: 22px; }
+  .gap { height: 10px; }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="/info/entertainment/#games">&#8592; Games</a>
+  <h1>Solitaire</h1>
+  <p class="how">Build the four piles at the top from Ace to King by suit. Tap a card, then tap where it goes. Double-tap sends a card up to its pile. Tap the deck to turn a card.</p>
+  <div class="bar"><button class="ghost" id="new">New game</button><button class="ghost" id="undo">Undo</button>
+    <span class="stat"><small>Moves</small><span id="moves">0</span></span></div>
+  <div class="row" id="top"></div>
+  <div class="gap"></div>
+  <div class="row tab" id="tab"></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+</div>
+<script>
+'use strict';
+var SUITS = ['♠', '♥', '♦', '♣'], NAMES = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+var st, sel = null, undoStack = [], moves = 0, lastTap = {id: null, t: 0};
+function red(c) { return c.s === 1 || c.s === 2; }
+function newDeck() { var d = []; for (var s = 0; s < 4; s++) for (var r = 1; r <= 13; r++) d.push({s: s, r: r, up: false});
+  for (var i = d.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = d[i]; d[i] = d[j]; d[j] = t; } return d; }
+function start() {
+  var d = newDeck(); st = {stock: [], waste: [], found: [[], [], [], []], tab: [[], [], [], [], [], [], []]};
+  for (var i = 0; i < 7; i++) for (var j = i; j < 7; j++) { var c = d.pop(); c.up = (j === i); st.tab[j].push(c); }
+  st.stock = d; sel = null; undoStack = []; moves = 0; draw('');
+}
+function save() { undoStack.push(JSON.stringify(st)); if (undoStack.length > 200) undoStack.shift(); }
+function canFound(c, f) { var top = f[f.length - 1]; return top ? (top.s === c.s && c.r === top.r + 1) : c.r === 1; }
+function canTab(c, col) { var top = col[col.length - 1]; return top ? (top.up && red(top) !== red(c) && c.r === top.r - 1) : c.r === 13; }
+function cardsAt(where) {  // where = {pile:'waste'|'tab'|'found', i, k}
+  if (where.pile === 'waste') return st.waste.slice(-1);
+  if (where.pile === 'found') return st.found[where.i].slice(-1);
+  return st.tab[where.i].slice(where.k);
+}
+function remove(where, n) {
+  var pile = where.pile === 'waste' ? st.waste : where.pile === 'found' ? st.found[where.i] : st.tab[where.i];
+  pile.splice(pile.length - n, n);
+  if (where.pile === 'tab' && pile.length && !pile[pile.length - 1].up) pile[pile.length - 1].up = true;
+}
+function tryMove(from, to) {
+  var cs = cardsAt(from); if (!cs.length) return false;
+  if (to.pile === 'found') { if (cs.length !== 1 || !canFound(cs[0], st.found[to.i])) return false;
+    save(); remove(from, 1); st.found[to.i].push(cs[0]); }
+  else if (to.pile === 'tab') { if (from.pile === 'tab' && from.i === to.i) return false; if (!canTab(cs[0], st.tab[to.i])) return false;
+    save(); remove(from, cs.length); st.tab[to.i] = st.tab[to.i].concat(cs); }
+  else return false;
+  moves++; return true;
+}
+function autoUp(from) {
+  var cs = cardsAt(from); if (cs.length !== 1) return false;
+  for (var f = 0; f < 4; f++) if (tryMove(from, {pile: 'found', i: f})) return true;
+  return false;
+}
+function tapCard(where) {
+  var id = where.pile + where.i + ':' + where.k, now = Date.now();
+  if (lastTap.id === id && now - lastTap.t < 400) { sel = null; lastTap = {id: null, t: 0}; if (autoUp(where)) return after(); }
+  lastTap = {id: id, t: now};
+  if (sel) { var ok = tryMove(sel, where.pile === 'waste' ? {} : {pile: where.pile, i: where.i}); sel = null; if (ok) return after(); }
+  sel = where; draw('');
+}
+function tapEmpty(to) { if (sel && tryMove(sel, to)) { sel = null; return after(); } sel = null; draw(''); }
+function tapStock() {
+  save(); sel = null;
+  if (st.stock.length) { var c = st.stock.pop(); c.up = true; st.waste.push(c); }
+  else { st.stock = st.waste.reverse().map(function (c) { c.up = false; return c; }); st.waste = []; }
+  moves++; draw('');
+}
+function after() {
+  if (st.found.every(function (f) { return f.length === 13; })) { draw('You won in ' + moves + ' moves!'); return; }
+  draw('');
+}
+function cardEl(c, where, top) {
+  var b = document.createElement('button');
+  b.className = 'card' + (c.up ? (red(c) ? ' red' : '') : ' back');
+  if (c.up) { b.innerHTML = NAMES[c.r] + SUITS[c.s] + '<span class="big">' + SUITS[c.s] + '</span>';
+    b.setAttribute('aria-label', NAMES[c.r] + ' of ' + ['spades', 'hearts', 'diamonds', 'clubs'][c.s]); }
+  else b.setAttribute('aria-label', 'Face-down card');
+  if (sel && where && sel.pile === where.pile && sel.i === where.i && (where.pile !== 'tab' || where.k >= sel.k)) b.classList.add('sel');
+  if (top !== undefined) b.style.top = top;
+  return b;
+}
+function draw(msg) {
+  var top = document.getElementById('top'), tab = document.getElementById('tab');
+  top.textContent = ''; tab.textContent = '';
+  var stock = document.createElement('div'); stock.className = 'slot';
+  if (st.stock.length) { var sb = cardEl({up: false}); sb.style.cursor = 'pointer'; sb.setAttribute('aria-label', 'Deck: turn a card'); sb.onclick = tapStock; stock.appendChild(sb); }
+  else { stock.innerHTML = '<span class="hint">&#8635;</span>'; stock.onclick = tapStock; stock.style.cursor = 'pointer'; stock.setAttribute('aria-label', 'Turn the deck over'); }
+  top.appendChild(stock);
+  var waste = document.createElement('div'); waste.className = 'slot';
+  if (st.waste.length) { var w = {pile: 'waste', i: 0, k: 0}, wb = cardEl(st.waste[st.waste.length - 1], w); wb.onclick = function () { tapCard(w); }; waste.appendChild(wb); }
+  top.appendChild(waste);
+  top.appendChild(document.createElement('div'));
+  st.found.forEach(function (f, i) {
+    var s = document.createElement('div'); s.className = 'slot';
+    if (f.length) { var fw = {pile: 'found', i: i, k: f.length - 1}, fb = cardEl(f[f.length - 1], fw); fb.onclick = function () { tapCard(fw); }; s.appendChild(fb); }
+    else { s.innerHTML = '<span class="hint">A</span>'; s.onclick = function () { tapEmpty({pile: 'found', i: i}); }; }
+    top.appendChild(s);
+  });
+  st.tab.forEach(function (col, i) {
+    var s = document.createElement('div'); s.className = 'slot'; s.style.border = col.length ? '0' : '';
+    var y = 0;
+    if (!col.length) s.onclick = function () { tapEmpty({pile: 'tab', i: i}); };
+    col.forEach(function (c, k) {
+      var where = {pile: 'tab', i: i, k: k}, b = cardEl(c, where, y + 'px');
+      if (c.up) b.onclick = function (e) { e.stopPropagation(); if (sel && sel.pile !== 'tab' || (sel && sel.i !== i)) tapCard({pile: 'tab', i: i, k: col.length - 1}); else tapCard(where); };
+      s.appendChild(b); y += c.up ? 24 : 9;
+    });
+    tab.appendChild(s);
+  });
+  document.getElementById('moves').textContent = moves;
+  document.getElementById('msg').textContent = msg;
+}
+document.getElementById('new').onclick = start;
+document.getElementById('undo').onclick = function () { if (undoStack.length) { st = JSON.parse(undoStack.pop()); sel = null; draw(''); } };
+start();
+</script><script src="../aspect.js"></script><script>kjAspect([['.slot', 7 / 5], ['.card', 7 / 5]]);</script>
+</body></html>

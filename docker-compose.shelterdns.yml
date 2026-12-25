@@ -1,0 +1,28 @@
+# Name service for the shelter Wi-Fi only (see winlink_forms/shelter_dns.py).
+# Every name a shelter phone looks up points at this server; every other kind
+# of question gets an empty answer at once.  Never asks the internet.
+# The gateway hands this server out as the name server on the shelter Wi-Fi
+# network only; other networks keep the gateway's own.
+#
+#   docker compose -f docker-compose.shelterdns.yml up -d --build
+#
+# Kept in its own file so it can be stopped on its own:
+#   docker stop shelter-dns
+# ("Found orphan containers" warnings from the main file mean this one: harmless.)
+services:
+  shelter_dns:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: shelter-dns
+    restart: unless-stopped
+    # On the server's own network, listening only on its LAN address, so the
+    # phones' questions arrive directly and Ubuntu's own resolver is untouched.
+    network_mode: host
+    command: ["python", "shelter_dns.py"]
+    environment:
+      - SHELTER_DNS_ANSWER=192.168.208.83
+      - SHELTER_DNS_BIND=192.168.208.83
+      - SHELTER_DNS_PORT=53
+      - SHELTER_DNS_TTL=30

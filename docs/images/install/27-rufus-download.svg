@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='430' viewBox='0 0 760 430' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13'>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#d1242f'/></marker></defs>
+<text x='24' y='28' font-size='15' font-weight='600' fill='#1f2328'>Step 2 (with internet): download Rufus from rufus.ie</text>
+<rect x='24' y='44' width='480' height='360' rx='6' fill='#ffffff' stroke='#8c959f' stroke-width='1'/>
+<rect x='24' y='44' width='480' height='34' rx='6' fill='#eef1f4' stroke='#eef1f4' stroke-width='1'/>
+<rect x='84' y='51' width='400' height='20' rx='10' fill='#ffffff' stroke='#8c959f' stroke-width='1'/>
+<text x='96' y='65' font-size='12' fill='#57606a'>rufus.ie</text>
+<circle cx='42' cy='61' r='5' fill='#c9ced6'/><circle cx='58' cy='61' r='5' fill='#c9ced6'/>
+<text x='48' y='100' font-size='20' fill='#1f2328' font-weight='600'>Download</text>
+<text x='48' y='124' font-size='12' fill='#57606a'>Last updated <tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹date›</tspan>:</text>
+<rect x='48' y='144' width='432' height='34' rx='0' fill='#ffffff' stroke='#8c959f' stroke-width='1'/>
+<text x='60' y='166' font-size='13' fill='#0969da'>Rufus <tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹4.x›</tspan> Standard</text>
+<text x='330' y='166' font-size='12' fill='#57606a'>Windows x64</text>
+<rect x='48' y='184' width='432' height='34' rx='0' fill='#ffffff' stroke='#8c959f' stroke-width='1'/>
+<text x='60' y='206' font-size='13' fill='#0969da'>Rufus <tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹4.x›</tspan> Portable</text>
+<text x='330' y='206' font-size='12' fill='#57606a'>Windows x64</text>
+<rect x='48' y='224' width='432' height='34' rx='0' fill='#f6f8fa' stroke='#8c959f' stroke-width='1'/>
+<text x='60' y='246' font-size='13' fill='#0969da'>Rufus <tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹4.x›</tspan> Standard</text>
+<text x='330' y='246' font-size='12' fill='#57606a'>Windows x86</text>
+<rect x='48' y='264' width='432' height='34' rx='0' fill='#f6f8fa' stroke='#8c959f' stroke-width='1'/>
+<text x='60' y='286' font-size='13' fill='#0969da'>Rufus <tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹4.x›</tspan> Standard</text>
+<text x='330' y='286' font-size='12' fill='#57606a'>Windows ARM64</text>
+<rect x='44' y='140' width='440' height='82' rx='4' fill='none' stroke='#d1242f' stroke-width='3'/>
+<text x='48' y='324' font-size='11' fill='#57606a'>Portable: runs without installing. Standard: installs like any program.</text>
+<text x='48' y='344' font-size='11' fill='#57606a'>Both write the same stick.</text>
+<rect x='520' y='130' width='226' height='84' rx='6' fill='#fff8f0' stroke='#d1242f' stroke-width='1'/>
+<text x='530' y='152' font-size='12' fill='#1f2328'>Most Windows computers: one of</text>
+<text x='530' y='170' font-size='12' fill='#1f2328'>the two x64 lines (Portable is</text>
+<text x='530' y='188' font-size='12' fill='#1f2328'>simplest). Not sure? See the</text>
+<text x='530' y='206' font-size='12' fill='#1f2328'>next picture.</text>
+<line x1='520' y1='170' x2='486' y2='180' stroke='#d1242f' stroke-width='2.5' marker-end='url(#a)'/>
+<rect x='520' y='262' width='226' height='66' rx='6' fill='#fff8f0' stroke='#d1242f' stroke-width='1'/>
+<text x='530' y='284' font-size='12' fill='#1f2328'>x86: only very old 32-bit</text>
+<text x='530' y='302' font-size='12' fill='#1f2328'>Windows. ARM64: Windows on</text>
+<text x='530' y='320' font-size='12' fill='#1f2328'>Snapdragon laptops.</text>
+</svg>

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 690" width="1440" height="690" font-family="Arial, Helvetica, sans-serif">
+<rect width="1440" height="690" fill="#ffffff"/>
+<text x="720" y="40" text-anchor="middle" font-size="26" font-weight="bold" fill="#1a1a1a">Planned: shelter server on the AREDN mesh: pages and message forms over RF</text>
+<text x="720" y="68" text-anchor="middle" font-size="16" fill="#555">An idea still to try: the server sits off site; the shelter reaches it over amateur radio mesh links (plain http).</text>
+<rect x="601.5" y="82" width="237" height="30" rx="15" fill="#fde8e6" stroke="#c62828" stroke-width="2"/>
+<text x="720" y="103" text-anchor="middle" font-size="15" font-weight="bold" fill="#c62828">PLANNED: NOT TESTED</text>
+<line x1="720" y1="150" x2="720" y2="660" stroke="#8a8d91" stroke-width="2.5" stroke-dasharray="10 8"/>
+<text x="300" y="160" text-anchor="middle" font-size="16" font-weight="bold" fill="#666">OFF SITE</text>
+<text x="1130" y="160" text-anchor="middle" font-size="16" font-weight="bold" fill="#666">ON SITE: AT THE SHELTER</text>
+<rect x="30" y="190" width="260" height="160" rx="14" fill="#e8f0fb" stroke="#2b5fa8" stroke-width="3"/>
+<text x="160" y="232" text-anchor="middle" font-size="22" font-weight="bold" fill="#1d3f73">THE SERVER</text>
+<text x="160" y="258" text-anchor="middle" font-size="14" font-weight="normal" fill="#1d3f73">(a small computer: Pi, mini PC or Dell)</text>
+<text x="160" y="290" text-anchor="middle" font-size="15" font-weight="normal" fill="#1a1a1a">Keeps every form, radiogram</text>
+<text x="160" y="310" text-anchor="middle" font-size="15" font-weight="normal" fill="#1a1a1a">and message in one place</text>
+<text x="160" y="335" text-anchor="middle" font-size="14" font-weight="bold" fill="#1d3f73">Shelter pages and forms</text>
+<path d="M290,270 L400,270" fill="none" stroke="#2a7fd4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="345" y="236" text-anchor="middle" font-size="13" font-weight="bold" fill="#2a7fd4">USB network</text>
+<text x="345" y="254" text-anchor="middle" font-size="13" font-weight="bold" fill="#2a7fd4">adapter</text>
+<rect x="400" y="243" width="130" height="54" rx="8" fill="#1d1f22" stroke="#000" stroke-width="2"/><rect x="414" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><rect x="436" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><rect x="458" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><rect x="480" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><rect x="502" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><circle cx="512" cy="257" r="4" fill="#3ddc6a"/>
+<text x="465" y="323" text-anchor="middle" font-size="16" font-weight="bold" fill="#1d3f73">AREDN node</text>
+<path d="M530,270 L560,270 L560,220 L590,220" fill="none" stroke="#444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="600" y1="160" x2="600" y2="390" stroke="#555" stroke-width="5"/>
+<path d="M600,170 a32,32 0 0 1 0,64 Z" fill="#d9dde0" stroke="#555" stroke-width="2"/>
+<path d="M600,240 a32,32 0 0 1 0,64 Z" fill="#d9dde0" stroke="#555" stroke-width="2"/>
+<text x="600" y="416" text-anchor="middle" font-size="15" font-weight="bold" fill="#1d3f73">Mesh radios</text>
+<path d="M650,205 Q720,145 800,205" fill="none" stroke="#a85a00" stroke-width="2.5" stroke-dasharray="7 6"/>
+<path d="M650,235 Q720,175 800,235" fill="none" stroke="#a85a00" stroke-width="2.5" stroke-dasharray="7 6"/>
+<path d="M650,265 Q720,205 800,265" fill="none" stroke="#a85a00" stroke-width="2.5" stroke-dasharray="7 6"/>
+<rect x="660" y="282" width="120" height="44" fill="#fff"/><text x="720" y="300" text-anchor="middle" font-size="15" font-weight="bold" fill="#a85a00">RF link</text>
+<text x="720" y="318" text-anchor="middle" font-size="13" font-weight="normal" fill="#a85a00">(amateur radio)</text>
+<line x1="850" y1="160" x2="850" y2="390" stroke="#555" stroke-width="5"/>
+<path d="M850,170 a32,32 0 0 0 0,64 Z" fill="#d9dde0" stroke="#555" stroke-width="2"/>
+<path d="M850,240 a32,32 0 0 0 0,64 Z" fill="#d9dde0" stroke="#555" stroke-width="2"/>
+<text x="850" y="416" text-anchor="middle" font-size="15" font-weight="bold" fill="#1d3f73">Mesh radios</text>
+<path d="M840,220 L870,220 L870,270 L920,270" fill="none" stroke="#444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="920" y="243" width="130" height="54" rx="8" fill="#1d1f22" stroke="#000" stroke-width="2"/><rect x="934" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><rect x="956" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><rect x="978" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><rect x="1000" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><rect x="1022" y="275" width="15" height="11" rx="2" fill="#3a3d41"/><circle cx="1032" cy="257" r="4" fill="#3ddc6a"/>
+<text x="985" y="323" text-anchor="middle" font-size="16" font-weight="bold" fill="#1d3f73">AREDN node</text>
+<path d="M1050,270 L1110,270 L1110,400" fill="none" stroke="#444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1090" y="400" width="240" height="40" rx="6" fill="#3a3d41" stroke="#1f2124" stroke-width="2"/>
+<rect x="1099" y="418" width="22" height="15" rx="2" fill="#15171a"/><circle cx="1104" cy="410" r="2.2" fill="#3ddc6a"/><circle cx="1116" cy="410" r="2.2" fill="#f0b429"/>
+<rect x="1139" y="418" width="22" height="15" rx="2" fill="#15171a"/><circle cx="1144" cy="410" r="2.2" fill="#3ddc6a"/><circle cx="1156" cy="410" r="2.2" fill="#f0b429"/>
+<rect x="1179" y="418" width="22" height="15" rx="2" fill="#15171a"/><circle cx="1184" cy="410" r="2.2" fill="#3ddc6a"/><circle cx="1196" cy="410" r="2.2" fill="#f0b429"/>
+<rect x="1219" y="418" width="22" height="15" rx="2" fill="#15171a"/><circle cx="1224" cy="410" r="2.2" fill="#3ddc6a"/><circle cx="1236" cy="410" r="2.2" fill="#f0b429"/>
+<rect x="1259" y="418" width="22" height="15" rx="2" fill="#15171a"/><circle cx="1264" cy="410" r="2.2" fill="#3ddc6a"/><circle cx="1276" cy="410" r="2.2" fill="#f0b429"/>
+<rect x="1299" y="418" width="22" height="15" rx="2" fill="#15171a"/><circle cx="1304" cy="410" r="2.2" fill="#3ddc6a"/><circle cx="1316" cy="410" r="2.2" fill="#f0b429"/>
+<text x="1210.0" y="392" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">Dumb switch</text>
+<path d="M1150,440 L1150,460 L900,460 L900,500" fill="none" stroke="#777" stroke-width="2.2"/>
+<path d="M1190,440 L1190,466 L1000,466 L1000,500" fill="none" stroke="#777" stroke-width="2.2"/>
+<path d="M1230,440 L1230,472 L1100,472 L1100,500" fill="none" stroke="#777" stroke-width="2.2"/>
+<path d="M1270,440 L1270,478 L1200,478 L1200,500" fill="none" stroke="#777" stroke-width="2.2"/>
+<path d="M1310,440 L1310,484 L1300,484 L1300,500" fill="none" stroke="#777" stroke-width="2.2"/>
+<rect x="864" y="500" width="72" height="50" rx="5" fill="#2b2b2b"/><rect x="868" y="504" width="64" height="42" rx="1" fill="#ffffff"/><rect x="868" y="504" width="64" height="9" fill="#2e7d46"/><rect x="873" y="518" width="44" height="3" rx="1" fill="#c9cbce"/><rect x="873" y="525" width="52" height="3" rx="1" fill="#c9cbce"/><rect x="873" y="532" width="36" height="3" rx="1" fill="#c9cbce"/><rect x="904" y="538" width="22" height="6" rx="1.5" fill="#2a7fd4"/><path d="M858,550 L942,550 L948,558 L852,558 Z" fill="#c9cbce" stroke="#8a8d91" stroke-width="1"/>
+<rect x="964" y="500" width="72" height="50" rx="5" fill="#2b2b2b"/><rect x="968" y="504" width="64" height="42" rx="1" fill="#ffffff"/><rect x="968" y="504" width="64" height="9" fill="#2e7d46"/><rect x="973" y="518" width="44" height="3" rx="1" fill="#c9cbce"/><rect x="973" y="525" width="52" height="3" rx="1" fill="#c9cbce"/><rect x="973" y="532" width="36" height="3" rx="1" fill="#c9cbce"/><rect x="1004" y="538" width="22" height="6" rx="1.5" fill="#2a7fd4"/><path d="M958,550 L1042,550 L1048,558 L952,558 Z" fill="#c9cbce" stroke="#8a8d91" stroke-width="1"/>
+<rect x="1064" y="500" width="72" height="50" rx="5" fill="#2b2b2b"/><rect x="1068" y="504" width="64" height="42" rx="1" fill="#ffffff"/><rect x="1068" y="504" width="64" height="9" fill="#2e7d46"/><rect x="1073" y="518" width="44" height="3" rx="1" fill="#c9cbce"/><rect x="1073" y="525" width="52" height="3" rx="1" fill="#c9cbce"/><rect x="1073" y="532" width="36" height="3" rx="1" fill="#c9cbce"/><rect x="1104" y="538" width="22" height="6" rx="1.5" fill="#2a7fd4"/><path d="M1058,550 L1142,550 L1148,558 L1052,558 Z" fill="#c9cbce" stroke="#8a8d91" stroke-width="1"/>
+<rect x="1164" y="500" width="72" height="50" rx="5" fill="#2b2b2b"/><rect x="1168" y="504" width="64" height="42" rx="1" fill="#ffffff"/><rect x="1168" y="504" width="64" height="9" fill="#2e7d46"/><rect x="1173" y="518" width="44" height="3" rx="1" fill="#c9cbce"/><rect x="1173" y="525" width="52" height="3" rx="1" fill="#c9cbce"/><rect x="1173" y="532" width="36" height="3" rx="1" fill="#c9cbce"/><rect x="1204" y="538" width="22" height="6" rx="1.5" fill="#2a7fd4"/><path d="M1158,550 L1242,550 L1248,558 L1152,558 Z" fill="#c9cbce" stroke="#8a8d91" stroke-width="1"/>
+<rect x="1264" y="500" width="72" height="50" rx="5" fill="#2b2b2b"/><rect x="1268" y="504" width="64" height="42" rx="1" fill="#ffffff"/><rect x="1268" y="504" width="64" height="9" fill="#2e7d46"/><rect x="1273" y="518" width="44" height="3" rx="1" fill="#c9cbce"/><rect x="1273" y="525" width="52" height="3" rx="1" fill="#c9cbce"/><rect x="1273" y="532" width="36" height="3" rx="1" fill="#c9cbce"/><rect x="1304" y="538" width="22" height="6" rx="1.5" fill="#2a7fd4"/><path d="M1258,550 L1342,550 L1348,558 L1252,558 Z" fill="#c9cbce" stroke="#8a8d91" stroke-width="1"/>
+<text x="1100" y="595" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e5a31">Shelter laptops on the switch</text>
+<text x="1100" y="617" text-anchor="middle" font-size="14" font-weight="normal" fill="#333">read the shelter pages and fill out message forms</text>
+<text x="1100" y="639" text-anchor="middle" font-size="14" font-weight="normal" fill="#555">The Manager stays off the mesh.</text>
+<path d="M160,350 L160,400" fill="none" stroke="#444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="114" y="400" width="92" height="46" rx="6" fill="#3a3a3a" stroke="#1a1a1a" stroke-width="2"/><rect x="122" y="408" width="52" height="18" rx="2" fill="#bfe8ff"/><text x="148" y="421" text-anchor="middle" font-size="9" font-weight="bold" fill="#1d3f73">WINLINK</text><circle cx="190" cy="417" r="10" fill="#666" stroke="#222" stroke-width="1.5"/><path d="M206,423 L224,423" stroke="#111" stroke-width="3"/><line x1="224" y1="436" x2="224" y2="368" stroke="#333" stroke-width="3"/><line x1="224" y1="436" x2="212" y2="448" stroke="#333" stroke-width="2.5"/><line x1="224" y1="436" x2="236" y2="448" stroke="#333" stroke-width="2.5"/><path d="M232,376 a10,10 0 0 1 0,16 M238,371 a17,17 0 0 1 0,26" fill="none" stroke="#c07a12" stroke-width="2"/><path d="M216,376 a10,10 0 0 0 0,16 M210,371 a17,17 0 0 0 0,26" fill="none" stroke="#c07a12" stroke-width="2"/>
+<text x="169" y="475" text-anchor="middle" font-size="13" font-weight="normal" fill="#333">UHF/VHF or HF radio</text>
+<text x="169" y="493" text-anchor="middle" font-size="13" font-weight="normal" fill="#333">or Telnet via Starlink</text>
+<line x1="254" y1="430" x2="254" y2="448" stroke="#555" stroke-width="2.5"/><line x1="245" y1="448" x2="263" y2="448" stroke="#555" stroke-width="2.5"/><rect x="238" y="418" width="32" height="15" rx="2" fill="#f4f4f4" stroke="#555" stroke-width="2" transform="rotate(-25 254 426)"/>
+<text x="299" y="417" text-anchor="start" font-size="13" font-weight="bold" fill="#1d3f73">Pat Winlink on the server</text>
+<text x="299" y="435" text-anchor="start" font-size="13" font-weight="normal" fill="#1d3f73">sends the messages out</text>
+<rect x="60" y="540" width="560" height="96" rx="10" fill="#fff6e5" stroke="#b26a00" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="340" y="570" text-anchor="middle" font-size="15" font-weight="bold" fill="#b26a00">Still being worked out: privacy for messages</text>
+<text x="340" y="596" text-anchor="middle" font-size="14" font-weight="normal" fill="#7a4a00">The mesh is open: Part 97 allows no encryption,</text>
+<text x="340" y="618" text-anchor="middle" font-size="14" font-weight="normal" fill="#7a4a00">so anyone on the mesh could read a message.</text>
+<text x="1424" y="678" text-anchor="end" font-size="13" font-weight="bold" fill="#8a8d91">KJ6TTN</text>
+</svg>

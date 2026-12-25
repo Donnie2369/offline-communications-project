@@ -1,0 +1,14 @@
+# Files and folders setup/check-release.py does not scan: they are for people working on the code.
+# One pattern per line (fnmatch style, matched against the path from the repo top; a folder ends in /).
+# setup/check-release.py reads this list. The owner, 4 Nov 2026.
+
+# The rules for people working on the repo.
+RULES.md
+release-exclude.txt
+
+# Old dated install packages: history of what was installed on the QTH and gobox. New ones are built from
+# the current code, so they are checked like everything else when they are made.
+setup/packages/
+
+# The release check itself: it has to list the words it looks for, so it isn't scanned either (5 Nov 2026).
+setup/check-release.py

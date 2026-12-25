@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- ICS-213 General Message: the project's own simple stand-in for the website demo (6 Nov 2026).
+     The ICS-213 is a public-domain U.S. government form; on a real station the Winlink standard form opens instead. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICS 213 General Message</title>
+<style>
+  body { font: 15px/1.4 Arial, sans-serif; color: #111; background: #fff; margin: 0; padding: 12px; }
+  .sheet { max-width: 820px; margin: 0 auto; border: 2px solid #000; }
+  .row { display: flex; border-top: 1px solid #000; }
+  .row:first-child { border-top: 0; }
+  .cell { flex: 1; padding: 6px 8px; border-left: 1px solid #000; }
+  .cell:first-child { border-left: 0; }
+  h1 { font-size: 18px; margin: 0; text-align: center; padding: 8px; background: #e8e8e8; border-bottom: 2px solid #000; }
+  label { display: block; font-weight: bold; font-size: 13px; margin-bottom: 3px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 4px; border: 1px solid #888; }
+  textarea { min-height: 9em; }
+  .buttons { max-width: 820px; margin: 12px auto; display: flex; gap: 8px; }
+  button { font: 600 15px Arial, sans-serif; padding: 8px 16px; border: 1px solid #333; background: #f0f0f0; cursor: pointer; }
+  button.go { background: #0b5ed7; color: #fff; border-color: #0b5ed7; }
+</style></head>
+<body>
+<form method="post" action="/forms/submit" id="ics213">
+<div class="sheet">
+  <h1>GENERAL MESSAGE (ICS 213)</h1>
+  <div class="row"><div class="cell"><label for="inc">1. Incident Name (Optional)</label><input id="inc" name="incident"></div></div>
+  <div class="row"><div class="cell"><label for="to">2. To (Name and Position)</label><input id="to" name="to" required></div></div>
+  <div class="row"><div class="cell"><label for="from">3. From (Name and Position)</label><input id="from" name="from" required></div></div>
+  <div class="row"><div class="cell"><label for="subj">4. Subject</label><input id="subj" name="subject" required></div>
+    <div class="cell" style="flex:.45"><label for="d">5. Date</label><input id="d" name="date" type="date"></div>
+    <div class="cell" style="flex:.35"><label for="t">6. Time</label><input id="t" name="time" type="time"></div></div>
+  <div class="row"><div class="cell"><label for="msg">7. Message</label><textarea id="msg" name="message" required></textarea></div></div>
+  <div class="row"><div class="cell"><label for="appr">8. Approved by (Name, Signature, Position/Title)</label><input id="appr" name="approved"></div></div>
+  <div class="row"><div class="cell"><label for="reply">9. Reply</label><textarea id="reply" name="reply" style="min-height:4em" disabled placeholder="Filled in by the person who receives it"></textarea></div></div>
+</div>
+<div class="buttons"><button type="submit" class="go">Submit</button><button type="reset">Clear</button></div>
+</form>
+</body></html>

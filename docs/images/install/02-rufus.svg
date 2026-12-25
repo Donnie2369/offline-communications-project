@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='500' viewBox='0 0 760 500' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13'>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#d1242f'/></marker></defs>
+<text x='24' y='28' font-size='15' font-weight='600' fill='#1f2328'>Step 3: Rufus settings for the Ubuntu stick (Windows)</text>
+<rect x='24' y='44' width='420' height='400' rx='6' fill='#f3f3f3' stroke='#8c959f'/>
+<rect x='24' y='44' width='420' height='28' rx='6' fill='#e6ecf5'/><text x='36' y='63' font-size='12' fill='#1f2328'>Rufus <tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan> (Portable)</text>
+<text x='36' y='98' font-size='17' font-weight='600' fill='#1f2328'>Drive Properties</text>
+<text x='36' y='122' font-size='12' fill='#1f2328'>Device</text>
+<rect x='36' y='128' width='396' height='24' fill='#ffffff' stroke='#8c959f'/><text x='42' y='145' font-size='12' fill='#1f2328'><tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹your stick›</tspan> (<tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹letter›</tspan>:) [<tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹size›</tspan>]</text>
+<text x='36' y='172' font-size='12' fill='#1f2328'>Boot selection</text>
+<rect x='36' y='178' width='300' height='24' fill='#ffffff' stroke='#8c959f'/><text x='42' y='195' font-size='12' fill='#1f2328'>ubuntu-<tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan>-live-server-amd64.iso</text>
+<rect x='344' y='178' width='88' height='24' fill='#ffffff' stroke='#8c959f'/><text x='388' y='195' text-anchor='middle' font-size='12' fill='#1f2328'>SELECT</text>
+<text x='36' y='222' font-size='12' fill='#1f2328'>Partition scheme</text><text x='240' y='222' font-size='12' fill='#1f2328'>Target system</text>
+<rect x='36' y='228' width='190' height='24' fill='#ffffff' stroke='#8c959f'/><text x='42' y='245' font-size='12' fill='#1f2328'>MBR</text>
+<rect x='240' y='228' width='192' height='24' fill='#ffffff' stroke='#8c959f'/><text x='246' y='245' font-size='12' fill='#1f2328'>BIOS or UEFI</text>
+<text x='36' y='282' font-size='17' font-weight='600' fill='#1f2328'>Format Options</text>
+<text x='36' y='304' font-size='12' fill='#1f2328'>Volume label</text>
+<rect x='36' y='310' width='396' height='24' fill='#ffffff' stroke='#8c959f'/><text x='42' y='327' font-size='12' fill='#1f2328'>Ubuntu-Server <tspan fill='#9a5b00' font-style='italic' font-weight='700'>‹version›</tspan> LTS amd64</text>
+<text x='36' y='352' font-size='12' fill='#1f2328'>File system: Large FAT32 (Default)</text>
+<rect x='36' y='370' width='396' height='22' fill='#1a7f37'/><text x='234' y='386' text-anchor='middle' font-size='12' fill='#ffffff'>READY</text>
+<rect x='236' y='404' width='92' height='28' fill='#ffffff' stroke='#0969da' stroke-width='1.5'/><text x='282' y='423' text-anchor='middle' font-size='12' fill='#1f2328'>START</text>
+<rect x='340' y='404' width='92' height='28' fill='#ffffff' stroke='#8c959f'/><text x='386' y='423' text-anchor='middle' font-size='12' fill='#1f2328'>CLOSE</text>
+<path d='M520 140 H 438' fill='none' stroke='#d1242f' stroke-width='2.5' marker-end='url(#a)'/>
+<text x='528' y='136' font-size='12.5' font-weight='600' fill='#d1242f'>1. Device: your SPARE stick,</text><text x='528' y='154' font-size='12.5' fill='#d1242f'>8 GB or more. Check the size.</text>
+<path d='M520 190 H 438' fill='none' stroke='#d1242f' stroke-width='2.5' marker-end='url(#a)'/>
+<text x='528' y='186' font-size='12.5' font-weight='600' fill='#d1242f'>2. SELECT the Ubuntu .iso</text><text x='528' y='204' font-size='12.5' fill='#d1242f'>from your Downloads folder.</text>
+<path d='M520 240 H 438' fill='none' stroke='#d1242f' stroke-width='2.5' marker-end='url(#a)'/>
+<text x='528' y='236' font-size='12.5' font-weight='600' fill='#d1242f'>3. Leave what Rufus picks</text><text x='528' y='254' font-size='12.5' fill='#d1242f'>(MBR + BIOS or UEFI is fine).</text>
+<path d='M520 462 C 420 470, 300 468, 282 438' fill='none' stroke='#d1242f' stroke-width='2.5' marker-end='url(#a)'/>
+<text x='528' y='450' font-size='12.5' font-weight='600' fill='#d1242f'>4. START, then "ISO Image</text><text x='528' y='468' font-size='12.5' fill='#d1242f'>mode", then OK to erase.</text><text x='528' y='486' font-size='12.5' fill='#d1242f'>Done at READY (about 3.5 min).</text>
+<text x='24' y='496' font-size='10.5' fill='#59636e'>Recreated screen, not a photo</text>
+</svg>

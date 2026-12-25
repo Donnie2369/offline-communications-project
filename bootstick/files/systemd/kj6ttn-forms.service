@@ -1,0 +1,11 @@
+[Unit]
+Description=Boot stick: the message form and Manager (started by the start screen)
+[Service]
+User=kj6ttn
+Group=kj6ttn
+WorkingDirectory=/app
+EnvironmentFile=/etc/kj6ttn/forms.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ExecStart=/opt/kj6ttn/venv/bin/gunicorn --bind 127.0.0.1:5000 --workers 2 --threads 4 --timeout 120 app:app
+Restart=always
+RestartSec=2

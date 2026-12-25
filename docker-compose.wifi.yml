@@ -1,0 +1,27 @@
+# Phones on this computer's own Wi-Fi, for a station that is not a portable kit (22 Nov 2026).
+# setup.sh network adds this file to COMPOSE_FILE when the answer is "Wi-Fi for phones, the cable stays on the router"
+# and the station doesn't already use docker-compose.kit.yml (which has the same name service).
+# The name service answers every name on the phones' Wi-Fi with this server, so phones get the welcome pop-up.
+# It runs from the forms' own image (setup tags it), so it starts with no internet.
+services:
+  netwatch:
+    environment:
+      - NETWATCH_AP_TYPE=${AP_TYPE:-other}
+      - NETWATCH_LEASES=/kitleases/kj6ttn-kit.leases
+    volumes:
+      - /var/lib/misc:/kitleases:ro
+  kit_dns:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: kit-dns
+    restart: unless-stopped
+    network_mode: host
+    command: ["python", "shelter_dns.py"]
+    environment:
+      - SHELTER_DNS_ANSWER=${KIT_SERVER_ADDR:-192.168.208.83}
+      - SHELTER_DNS_BIND=${KIT_SERVER_ADDR:-192.168.208.83}
+      - SHELTER_DNS_PORT=53
+      - SHELTER_DNS_TTL=30
+    profiles: ["kitnet"]

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Towers – Puzzles</title><link rel="stylesheet" href="../games.css"><link rel="stylesheet" href="puzzles.css">
+<script src="towers.js"></script>
+</head>
+<body><div class="wrap">
+  <a class="back" href="./">&#8592; Puzzles</a>
+  <h1>Towers</h1>
+  <p class="how">Place towers of different heights so the clues see the right number.</p>
+  <div id="puzzle" style="display: none">
+    <div class="tools">
+      <button type="button" class="ghost" id="new">New</button>
+      <button type="button" class="ghost" id="restart">Restart</button>
+      <button type="button" class="ghost" id="undo">Undo</button>
+      <button type="button" class="ghost" id="redo">Redo</button>
+      <button type="button" class="ghost" id="solve">Solve</button>
+      <select id="gametype" aria-label="Size and difficulty"></select>
+    </div>
+    <div class="board"><div id="resizable" style="position:relative; left:0; top:0">
+      <canvas style="display: block" id="puzzlecanvas" width="1" height="1" tabindex="1" aria-label="Towers puzzle"></canvas>
+      <div id="statusbarholder" style="display: block"></div>
+    </div></div>
+    <div class="keypad" id="keypad"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="Backspace" aria-label="Clear">✕</button></div>
+    <label class="opt"><input type="checkbox" id="rightmode"> Tap = right-click</label>
+    <div hidden><button type="button" id="specific">Game ID</button><button type="button" id="random">Seed</button>
+      <a id="permalink-desc">id</a><a id="permalink-seed">seed</a></div>
+  </div>
+  <div id="apology" class="msg">Loading the puzzle… If it never appears, this browser is too old for it; try another game.</div>
+  <details open><summary>How to play</summary>
+  <p><strong>On a phone or tablet:</strong> tap where the instructions say "click"; drag works too. Where they say <em>right-click</em>, press and hold for half a second, or switch on "Tap = right-click" under the puzzle. To enter a number, tap a square and then a number on the pad; ✕ clears it. Use the menu above the puzzle for other sizes and difficulty levels.</p>
+  <p>
+Fill in the grid with towers whose heights range from 1 to the grid
+size, so that every possible height appears exactly once in each row
+and column, and so that each clue around the edge counts the number
+of towers that are visible when looking into the grid from that
+direction. (Taller towers hide shorter ones behind them. So the
+sequence 2,1,4,3,5 would match a clue of 3 on the left, because the
+1 is hidden behind the 2 and the 3 is hidden behind the 4. On the
+right, it would match a clue of 1 because the 5 hides everything
+else.)
+<p>
+To place a tower, click in a square to select it, then type the
+desired height on the keyboard. To erase a tower, click to select a
+square and then press Backspace.
+<p>
+Right-click in a square and then type a number to add or remove the
+number as a pencil mark, indicating tower heights that you think
+<em>might</em> go in that square.
+
+  </details>
+  <p class="credit">From Simon Tatham's Portable Puzzle Collection (free software, MIT licence). <a href="credits.html">Credits</a></p>
+</div>
+<script src="phone.js"></script>
+</body></html>

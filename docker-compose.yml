@@ -1,0 +1,771 @@
+networks:
+  eoc:
+    external: true
+    
+services:
+  # 6 Nov 2026: the website program (Grav) is gone.  The website's pages are drawn by the forms program
+  # (winlink_forms/site_pages.py) from the same page files, still kept in data/grav/user/pages.
+
+  # Library shelves (2026-10-15): one Kiwix server per shelf, reading its own
+  # folder under data/kiwix (the library helper adds and updates the books).
+  # No port on the server: reached only through nginx at /resources/<shelf>/.
+  # The list of shelves is also in winlink_forms/library_shelves.json.
+
+  kiwix-shelf-government:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Government
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_government
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/government:/data
+    command:
+      - --urlRootLocation resources/government
+      - '*.zim'
+
+  kiwix-shelf-medical:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Health & Medicine
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_medical
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/medical:/data
+    command:
+      - --urlRootLocation resources/medical
+      - '*.zim'
+
+  kiwix-shelf-self-reliance:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Practical Skills
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_self_reliance
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/self-reliance:/data
+    command:
+      - --urlRootLocation resources/self-reliance
+      - '*.zim'
+
+  kiwix-shelf-reference:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Reference
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_reference
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/reference:/data
+    command:
+      - --urlRootLocation resources/reference
+      - '*.zim'
+
+  kiwix-shelf-learning:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Learning
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_learning
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/learning:/data
+    command:
+      - --urlRootLocation resources/learning
+      - '*.zim'
+
+  kiwix-shelf-entertainment:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Books, Music & Games
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_entertainment
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/entertainment:/data
+    command:
+      - --urlRootLocation resources/entertainment
+      - '*.zim'
+
+  kiwix-shelf-videos:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Videos
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_videos
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/videos:/data
+    command:
+      - --urlRootLocation resources/videos
+      - '*.zim'
+
+  kiwix-shelf-faith:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Faith & Spirituality
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_faith
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/faith:/data
+    command:
+      - --urlRootLocation resources/faith
+      - '*.zim'
+
+  kiwix-shelf-tech:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Computers & Tech
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_tech
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/tech:/data
+    command:
+      - --urlRootLocation resources/tech
+      - '*.zim'
+
+  kiwix-shelf-stackoverflow:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # Stack Overflow
+    image: ghcr.io/kiwix/kiwix-serve:latest
+    restart: always
+    container_name: kiwix_shelf_stackoverflow
+    networks:
+      - eoc
+    volumes:
+      - ./data/kiwix/stackoverflow:/data
+    command:
+      - --urlRootLocation resources/stackoverflow
+      - '*.zim'
+
+  filebrowser:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    image: hurlenko/filebrowser
+    container_name: filebrowser
+    restart: always
+    networks:
+      - eoc
+    environment:
+      - FB_BASEURL=/filebrowser
+      - PUID=${KJ6TTN_UID:-1000}
+      - PGID=${KJ6TTN_GID:-1000}
+    command:
+      - --root=/data
+      - --address=0.0.0.0
+      - --database=/config/filebrowser.db
+    volumes:
+    - ./data/filebrowser/data:/data
+    - ./data/filebrowser/settings.json:/config/settings.json
+    - ./data/filebrowser/filebrowser.db:/config/filebrowser.db
+
+  forms:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: winlink-forms
+    restart: unless-stopped
+    # Passwords (as hashes) and the session key are in this file (2026-10-15).
+    env_file: winlink_forms/.env
+    environment:
+      - FLASK_ENV=production
+      - FLASK_APP=app.py
+      - STANDARD_FORMS_PATH=/app/Standard_Forms
+      - APPLICATION_ROOT=/forms
+      - KIT_SERVER_ADDR=${KIT_SERVER_ADDR:-}   # 14 Dec 2026: a kit station's borrowed address (Copy card warns)
+      - SCRIPT_NAME=/forms
+      - PAT_SEND_ON_SAVE=1
+      - PAT_BASE_URL=http://pat:8080
+      - PAT_DEFAULT_TO=${PAT_DEFAULT_TO:-FORMSERVER}
+      # Station defaults from .env (2026-10-22; setup.sh asks them).  Blank: the Manager shows "not set yet"
+      # and the public form waits until someone on duty sets them on the Station on duty card.
+      - RRI_STATION_CALL=${STATION_CALL:-}
+      - RRI_ORIGIN_PLACE=${STATION_PLACE:-}
+      # The website title (Manager, General tab) and the tactical call written to Pat (2026-10-22).
+      - SITE_GRAV_CONFIG=/app/grav_config/site.yaml
+      - SITE_GRAV_HOME=/app/grav_home/default.md
+      - PAT_CONFIG_FILE=/app/pat_config/config.json
+      # - PAT_DEFAULT_SENDER="Emergency_Center"
+      - PAT_DEFAULT_SENDER="KJ6TTN"
+      # Where the forms program reads Pat's record of who collected what (see the volume below).
+      - PAT_DATA_DIR=/app/pat_data
+      # Add a document (2026-10-15): the Offline Resources card puts manuals here.
+      - DOCS_ROOT=/docs
+      - INFO_DOCS_FOLDERS=Repair Manuals=Repair Manuals,Ham Radio=Radio,Maps=Maps
+      - AGENCY_FORMS=${AGENCY_FORMS:-yes}
+      - AUXCOMM_HOST_DIR=${AUXCOMM_HOST_DIR:-}   # 7 Nov 2026: the Updates card shows the line to type
+      - BATCHING_TEST=${BATCHING_TEST:-no}   # 31 Oct : RRI batch files are test-only; 'yes' offers Batch in the Manager
+      - WELFARE_FORMS=${WELFARE_FORMS:-yes}   # 31 Oct : 'no' = served agency forms only   # 30 Oct : 'no' = a public-only kit, no served agency forms
+      - WEATHER_STATION=${WEATHER_STATION:-yes}   # 13 Nov 2026: shown on the Features card
+      - STATION_KIT=${KIT:-}   # 6 Nov 2026: "Is this a portable kit?" (yes = go box / kit, no = fixed station); hub_client.detect_kind
+      - KIT_KIND=${KIT_KIND:-full}   # 30 Oct: 'usb' = Raspberry Pi USB-stick-only kit (setup.sh start; Manager hides what isn't there)
+    networks:
+      - eoc
+    # No port on the server: reached only through nginx (2026-10-15).
+    volumes:
+      # - ./forms:/app/forms
+      - ./data/forms/submissions:/app/submissions
+      - ./data/forms/Standard_Templates:/app/Standard_Forms:rw
+      # Pat's data folder, read-only: lets the message log record which call sign picked up each message.
+      - ./data/pat:/app/pat_data:ro
+      # Website title and tactical call (2026-10-22): the two Grav folders holding the title, and Pat's folder
+      # writable for its config.json (only the first auxiliary address is ever changed, with a copy kept).
+      - ./data/grav/user/config:/app/grav_config
+      - ./data/grav/user/pages/08.home:/app/grav_home
+      # The whole pages folder (30 Oct 2026): the Communications Plan card writes only that page (comms_plan.py).
+      - ./data/grav/user/pages:/app/grav_pages
+      - ./data/pat:/app/pat_config
+      # The website's Current Events folder: the Manager's Updates tab posts here.
+      - ./data/grav/user/pages/01.current-events:/app/grav_updates
+      # Video in the Shelter Feed (2026-10-17): read what the media service made.
+      - ./data/info/media:/app/info_media:ro
+      # Add a document (2026-10-15; whole File Browser folder since 2026-10-16 so the
+      # Manager can make new document sections).  It only writes into folders that
+      # hold the ".shelter-section" tag, or a new one it makes; it never replaces
+      # or deletes anything.
+      - "./data/filebrowser/data:/docs"
+      # Share with a new server (2026-10-20): reads the library and Recovery Kit to list their files for a
+      # new server holding a code (share_view.py).  Read only.
+      - ./data/kiwix:/share/library:ro
+      - ./data/recovery-kit:/share/recovery-kit:ro
+      # 11 Nov 2026: the station's own system name, for the hub check-in (read only)
+      - /etc/os-release:/host/os-release:ro
+    entrypoint: ["/app/entrypoint.sh"]
+    command: ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--threads", "4", "--timeout", "120", "app:app"]
+    healthcheck:
+      # Python, not curl: the image has no curl (2026-10-15).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/forms/login', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  forms_public:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: winlink_forms_public/
+      dockerfile: Dockerfile
+    container_name: winlink-forms-public
+    restart: unless-stopped
+    # Passwords (as hashes) and the session key are in this file (2026-10-15).
+    env_file: winlink_forms/.env
+    environment:
+      - FLASK_ENV=production
+      - FLASK_APP=app.py
+      - STANDARD_FORMS_PATH=/app/Standard_Forms
+      # - APPLICATION_ROOT=/forms-public
+      # - SCRIPT_NAME=/forms-public
+      - BASE_PATH=/forms-public
+      - KIT_KIND=${KIT_KIND:-full}
+      - PAT_SEND_ON_SAVE=1
+      - PAT_BASE_URL=http://pat:8080
+      - PAT_DEFAULT_TO=${PAT_DEFAULT_TO:-FORMSERVER}
+      # - PAT_DEFAULT_SENDER="Emergency_Center"
+      - PAT_DEFAULT_SENDER="KJ6TTN"
+    networks:
+      - eoc
+    # No port on the server: reached only through nginx (2026-10-15).
+    volumes:
+      # - ./forms:/app/forms
+      - ./data/forms-public/submissions:/app/submissions
+      - ./data/forms-public/Standard_Templates:/app/Standard_Forms:rw
+    entrypoint: ["/app/entrypoint.sh"]
+    command: ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--threads", "4", "--timeout", "120", "app:app"]
+    healthcheck:
+      # Python, not curl: the image has no curl (2026-10-15).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # Keeps the offline library (the Kiwix ZIM files) up to date. It does the
+  # checking and downloading that the manager's "Offline library" page asks
+  # for, as a separate program so that a download lasting days is not tied to
+  # the forms and carries on after a restart. Same image as the forms.
+  library_helper:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: library-helper
+    restart: unless-stopped
+    command: ["python", "library_helper.py"]
+    environment:
+      - LIBRARY_ROOT=/library
+      - LIBRARY_STATE_DIR=/app/submissions/manager/library
+      # Music list for the Entertainment page (2026-10-15), every 10 minutes.
+      - INFO_MUSIC_ROOT=/filebrowser/Music
+      - INFO_MUSIC_INDEX=/info-data/music-index.json
+      # Manuals & Repair page (2026-10-15): only these File Browser folders are listed.
+      - INFO_DOCS_ROOT=/filebrowser
+      - INFO_DOCS_INDEX=/info-data/docs-index.json
+      - INFO_DOCS_FOLDERS=Repair Manuals=Repair Manuals,Ham Radio=Radio,Maps=Maps
+      # Fingerprints of those documents, for the Manager's duplicate check (2026-10-15).
+      - INFO_DOCS_HASHES=/app/submissions/manager/documents/hashes.json
+    volumes:
+      # The ZIM files the Kiwix servers read.
+      - ./data/kiwix:/library
+      # File Browser's files, read only, so the Offline Resources tab can
+      # show how much space they take.
+      - ./data/filebrowser/data:/filebrowser:ro
+      # Where the music list is written for the Info pages (2026-10-15).
+      - ./data/info/data:/info-data
+      # Shared with the forms program: instructions in, status out.
+      - ./data/forms/submissions:/app/submissions
+      # Lets the helper restart a Kiwix server as soon as a new file is in
+      # place, so the file is on show without anyone logging in to the server.
+      # This line gives this container control of Docker on this machine; the
+      # helper only ever uses it to restart the kiwix_server_* containers
+      # named in winlink_forms/library_shelves.json. Put a # in front of it to
+      # take that away: the manager page then shows the restart command to
+      # run by hand instead.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Copy from another station (24 Nov 2026): the worker behind the Manager's "Copy from another station" card
+  # (Offline Resources).  It asks another station on this network (with a share code from that station) what it
+  # has, and copies only what the admin ticked, so a smaller drive takes what fits.  Same image as the forms.  It
+  # writes only into these folders, and only files the other station listed.  See winlink_forms/copy_helper.py.
+  copy_helper:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: copy-helper
+    restart: unless-stopped
+    command: ["python", "copy_helper.py"]
+    environment:
+      - KIT_SERVER_ADDR=${KIT_SERVER_ADDR:-}   # 14 Dec 2026: a kit station's borrowed address (points back at itself)
+      - COPY_STATE_DIR=/app/submissions/manager/copy-from
+      - LIBRARY_STATE_DIR=/app/submissions/manager/library
+      - COPY_DST_LIBRARY=/dst/library
+      - COPY_DST_FILEBROWSER=/dst/filebrowser
+      - COPY_DST_RECOVERY=/dst/recovery-kit
+      - COPY_DST_SPEECH=/app/submissions/manager/media/models
+    volumes:
+      # Shared with the forms program: instructions in, status out; the translator's models are in here too.
+      - ./data/forms/submissions:/app/submissions
+      # Where copied files go.
+      - ./data/kiwix:/dst/library
+      - ./data/filebrowser/data:/dst/filebrowser
+      - ./data/recovery-kit:/dst/recovery-kit
+
+  # Make a ZIM from a website (2026-10-16): the worker behind the Manager's
+  # "Make a ZIM from a website" card (Offline Resources).  One copy at a time:
+  # it runs Zimit as its own short-lived container (zim-maker-job-<id>), at
+  # most 2 processor cores, then puts the finished book on the chosen shelf
+  # and restarts that shelf.  See winlink_forms/zim_maker.py.
+  zim_maker:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: zim-maker
+    restart: unless-stopped
+    command: ["python", "zim_maker.py"]
+    # Talks only to Docker (through the socket); Zimit's own container has the internet.
+    network_mode: none
+    environment:
+      - ZIM_STATE_DIR=/app/submissions/manager/library/zim
+      - ZIM_LIBRARY=/library
+      - ZIM_WORK=/library/.zim-maker
+      # The same work folder as the server sees it, for Zimit's container.
+      - ZIM_WORK_HOST=${AUXCOMM_HOST_DIR:-/home/kj6ttn/docker/auxcomm}/data/kiwix/.zim-maker
+      - ZIMIT_IMAGE=ghcr.io/openzim/zimit:3.1.3
+      - ZIM_MIN_FREE_GB=20
+      # YouTube (28 Nov 2026): one channel starts per 24 hours, one video at a time with a 5-20 s pause, so
+      # YouTube doesn't block the station ("not a bot").  See the user guide before changing these.
+      - ZIM_YT_SPACING_HOURS=24
+      - ZIM_YT_CONCURRENCY=1
+      - ZIM_YT_SLEEP=5:20
+      - ZIM_CPUS=2
+      # YouTube channels and playlists (2026-10-16): openZIM's youtube2zim.
+      - YOUTUBE_IMAGE=ghcr.io/openzim/youtube:latest
+      # The YouTube API key, set with: docker exec -it zim-maker python zim_maker.py set-youtube-key
+      - ZIM_SECRETS=/secrets
+    volumes:
+      - ./data/kiwix:/library
+      - ./data/forms/submissions:/app/submissions
+      # Lets it start Zimit and restart the Kiwix shelf a new book went on.
+      # Put a # in front to take that away: copies then wait, saying why.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The YouTube API key lives here; only this container mounts it.
+      - ./data/zim-maker:/secrets
+      # 12 Dec 2026: Zimit and the YouTube copier come from the Recovery Kit's saved programs when there is no internet.
+      - ./data/recovery-kit/9-rebuild-this-server/This_server_s_Docker_images:/kit-images:ro
+
+  # Website certificate "Renew now" (2026-10-18): when an admin presses it on the Manager's
+  # System tab, runs the same certbot renewal as the nightly 03:00 job (plus --force-renewal)
+  # in a throwaway certbot container, then reloads nginx.  See winlink_forms/cert_helper.py.
+  cert_helper:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: cert-helper
+    restart: unless-stopped
+    command: ["python", "cert_helper.py"]
+    # Talks only to Docker (through the socket); certbot's own container has the internet.
+    network_mode: none
+    environment:
+      - CERT_STATE_DIR=/app/submissions/manager/cert
+      - CERTBOT_IMAGE=certbot/dns-cloudflare
+      - CERT_LE_HOST=${AUXCOMM_HOST_DIR:-/home/kj6ttn/docker/auxcomm}/data/letsencrypt
+      - CERT_CF_HOST=${AUXCOMM_HOST_DIR:-/home/kj6ttn/docker/auxcomm}/data/certbot/cloudflare
+    volumes:
+      - ./data/forms/submissions:/app/submissions
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Backups (2026-10-15): makes a system backup when an admin presses the
+  # button on the Manager's General tab (settings, records, code, WeeWX,
+  # Samba, Tailscale, SSH, how every container runs; the big data is listed
+  # by name).  Everything it reads is mounted read only; it writes only into
+  # data/forms/submissions/manager/backup.  See backup/backup_helper.py.
+  # USB hand-off (2026-10-17): writes waiting messages to approved USB sticks
+  # as Winlink form Save data, for a site with no radio operator. See
+  # usb_handoff/handoff_helper.py.  No network; sees only the USB sticks the
+  # server opens by itself (99-kj6ttn-usb.rules) and its control folder.
+  usb_handoff:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: usb_handoff/
+    container_name: usb-handoff
+    restart: unless-stopped
+    network_mode: none
+    # 2026-10-25 (usbcopy): a stuck or failing stick can only slow this helper, never the server.
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 64
+    environment:
+      - HANDOFF_STATE_DIR=/app/submissions/manager/handoff
+      - HANDOFF_USB_ROOT=/usb
+    volumes:
+      - /media/kj6ttn-usb:/usb:rslave
+      - ./data/forms/submissions:/app/submissions
+      # 7 Dec 2026: "Make a PC install stick" reads the Recovery Kit's PC install files (read only)
+      - ./data/recovery-kit:/kit:ro
+
+  backup_helper:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: backup/
+    container_name: backup-helper
+    restart: unless-stopped
+    # Needs no network: it only reads files and Docker's socket.
+    network_mode: none
+    environment:
+      - BACKUP_STATE_DIR=/app/submissions/manager/backup
+      - BACKUP_HOME_ON_HOST=${HOST_HOME:-/home/kj6ttn}
+      - BACKUP_KEEP=5
+      # Data backup (2026-10-16): the USB drive, opened by the server at
+      # /mnt/auxcomm-backup (see /etc/fstab).  Used only when it holds
+      # KJ6TTN-backup/.auxcomm-backup-drive and is not the server's own disk.
+      - BACKUP_DRIVE=/backup-drive
+      # Several numbered drives (2026-10-17): any USB drive the server opens by
+      # itself shows up under /media/kj6ttn-usb/<UUID> (udev rule
+      # 99-kj6ttn-usb.rules); only drives an admin adds on the Manager are used.
+      - BACKUP_DRIVES_ROOT=/usb-drives
+    volumes:
+      - ${HOST_HOME:-/home/kj6ttn}:/host/home:ro
+      # rslave: the drive shows up here when it is opened after the helper started.
+      - /mnt/auxcomm-backup:/backup-drive:rslave
+      - /media/kj6ttn-usb:/usb-drives:rslave
+      - ./data/forms/submissions:/app/submissions
+      - /etc:/host/etc:ro
+      - ${WEEWX_LIB_DIR:-/var/lib/weewx}:/host/var/lib/weewx:ro
+      - ${WEEWX_HTML_DIR:-/var/www/html/weewx}:/host/var/www/html/weewx:ro
+      - /var/lib/tailscale:/host/var/lib/tailscale:ro
+      - /var/lib/dpkg/status:/host/var/lib/dpkg/status:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # Recovery Kit (2026-10-15): keeps download-ready copies of operating
+  # systems, rescue tools, firmware, drivers, utilities, manuals and package
+  # mirrors in ./data/recovery-kit, served read-only at /recovery/ by nginx.
+  # See recovery_kit/recovery_helper.py and recovery_kit/manifest.json.
+  # The Docker socket is only used to save copies of the images this server
+  # runs (docker save), so the server can be rebuilt without Docker Hub.
+  recovery_helper:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: recovery_kit/
+    container_name: recovery-helper
+    restart: unless-stopped
+    environment:
+      - KIT_ROOT=/kit
+      - RECOVERY_STATE_DIR=/app/submissions/manager/recovery
+      # Always keep this much disk free: the larger of the two.
+      - RECOVERY_RESERVE_GB=50
+      - RECOVERY_RESERVE_PCT=5
+      # Download speed limit in megabits per second; 0 = no limit.
+      - RECOVERY_MAX_MBPS=0
+    volumes:
+      - ./data/recovery-kit:/kit
+      - ./data/forms/submissions:/app/submissions
+      # 12 Dec 2026: this station's own folder, read only: "Install a new server" is made from its signed files
+      - .:/server:ro
+      # The server's own Winlink forms library, read only: zipped into the kit when it changes (2026-10-22).
+      - ./data/forms/Standard_Templates:/local/winlink-forms:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # netwatch (2026-10-15): checks every service and page each minute, writes a
+  # crash report with the cause and fix when something breaks, and reads the
+  # Wi-Fi from the UniFi gateway every 5 minutes with a view-only account
+  # (set once with: docker exec -it netwatch python netwatch.py set-unifi).
+  # Reports show on the Manager's General tab.  Reads Docker; changes nothing.
+  # NOAA Weather Radio (2026-10-17): plays the weather radio to phones as an
+  # MP3 stream, from an RTL-SDR dongle on the server or an internet stream.
+  # Settings come from the Manager (data/forms/submissions/manager/noaa).
+  # USB: the whole USB tree is shared, and USB devices (major 189) allowed, so
+  # a dongle plugged in later is seen without restarting.  Reached only
+  # through nginx (/noaa/); no port of its own on the server.
+  noaa:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: noaa/
+    container_name: noaa
+    restart: unless-stopped
+    networks:
+      - eoc
+    environment:
+      - NOAA_CONTROL=/control
+      - NOAA_PORT=8090
+    volumes:
+      - ./data/forms/submissions/manager/noaa:/control
+      - /dev/bus/usb:/dev/bus/usb
+    device_cgroup_rules:
+      - 'c 189:* rmw'
+
+  # Video for the Shelter Feed (2026-10-17): converts uploaded videos, makes
+  # captions with whisper.cpp, and plays live cameras as HLS.  See
+  # media/media_service.py.  Requests come from the Manager through
+  # data/forms/submissions/manager/media; public files go to data/info/media
+  # (/info/media/ on the website).  USB cameras and microphones: the server's
+  # /dev is seen at /hostdev, and only cameras (major 81) and sound (major
+  # 116) may be opened.  Internet only to download the captions model once.
+  media:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: media/
+    container_name: media
+    restart: unless-stopped
+    networks:
+      - eoc
+    environment:
+      - MEDIA_CONTROL=/control
+      - MEDIA_OUT=/out
+      # Hardware H.264 encoding for lives (2026-10-22): the graphics chip's render node, through /hostdev.
+      - MEDIA_HW_DEVICE=/hostdev/dri/renderD128
+    volumes:
+      - ./data/forms/submissions/manager/media:/control
+      - ./data/info/media:/out
+      - /dev:/hostdev:ro
+    device_cgroup_rules:
+      - 'c 81:* rmw'
+      - 'c 116:* rmw'
+      - 'c 226:* rmw'    # graphics render node (hardware video encoding, 2026-10-22)
+
+  netwatch:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: netwatch/
+    container_name: netwatch
+    restart: unless-stopped
+    networks:
+      - eoc
+    environment:
+      - NETWATCH_DATA=/data
+      - NETWATCH_REPORTS=/app/submissions/manager/netwatch
+      - NETWATCH_CHECK_BASE=https://nginx
+      - NETWATCH_CHECK_HOST=kj6ttn.com
+      - WEATHER_STATION=${WEATHER_STATION:-yes}
+      - NETWATCH_CHECK_PATHS=/,/forms/login,/forms/send,/captive/api,/recovery/,/filebrowser/,/weather,/pat/,/info/,/info/noaa/,/info/map/,/info/entertainment/,/info/manuals/,/resources/government/,/resources/medical/,/resources/self-reliance/,/resources/reference/,/resources/learning/,/resources/entertainment/,/resources/videos/,/resources/faith/,/resources/tech/,/resources/stackoverflow/
+      - NETWATCH_DNS_SERVER=192.168.208.83:53
+      - NETWATCH_DISK_PATHS=/data
+      - NETWATCH_UNIFI_URL=https://192.168.208.1
+      - NETWATCH_CALLING_NETWORKS=calling
+      - NETWATCH_CALLING_CAP_KBPS=3000
+    volumes:
+      - ./data/netwatch:/data
+      - ./data/forms/submissions:/app/submissions
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Welcome pop-up for the shelter Wi-Fi.  Answers the "is there internet?"
+  # check every phone makes when it joins, shows the welcome page with one
+  # button, then tells the phone it is connected.  Same image as the forms,
+  # but its own service, so rebuilding the forms does not make every phone
+  # show the pop-up again.  Reached only through nginx; it has no port of
+  # its own on the server.  See winlink_forms/CAPTIVE.md.
+  captive:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: captive
+    restart: unless-stopped
+    # One worker on purpose: the list of phones that have tapped the button is
+    # held in that one program's memory (and saved to the data folder).
+    command: ["gunicorn", "--bind", "0.0.0.0:5080", "--workers", "1", "--threads", "8", "--timeout", "30", "captive_portal:app"]
+    environment:
+      # Networks that get the welcome page.  Every other network is always
+      # told "connected" and never sees it.  Must match the range of the
+      # shelter Wi-Fi network on the gateway.  Comma separated for more.
+      - CAPTIVE_NETWORKS=192.168.212.0/22
+      # The Calls + Info Wi-Fi (26 Nov 2026): without this the pop-up API told iPhones there "not captive",
+      # so they never showed the welcome page.  A choice saved in the Manager's settings file still wins.
+      - CAPTIVE_CALLS_NETWORKS=192.168.216.0/22
+      # How long a tap on the button lasts before the page shows again.
+      - CAPTIVE_RELEASE_HOURS=12
+      - CAPTIVE_SITE_URL=https://kj6ttn.com/
+      - CAPTIVE_SITE_NAME=kj6ttn.com
+      - CAPTIVE_STATE_DIR=/app/submissions/manager/captive
+      # The call sign on the pop-up's Wi-Fi label when none is set on the Manager (2026-10-22).
+      - RRI_STATION_CALL=${STATION_CALL:-}
+      # A kit's own Wi-Fi name, shown on the pop-up's label instead of "Info (no internet)" (22 Nov 2026).
+      - CAPTIVE_WIFI_NAME=${KIT_WIFI_NAME:-}
+      # 22 Nov 2026: the station's name for the pop-up's heading (the Manager's General tab wins), and what the
+      # station offers, so the pop-up lists only what really works here.
+      - SITE_TITLE=${SITE_TITLE:-}
+      - KIT_KIND=${KIT_KIND:-full}
+      - AGENCY_FORMS=${AGENCY_FORMS:-yes}
+      - WELFARE_FORMS=${WELFARE_FORMS:-yes}
+    networks:
+      - eoc
+    volumes:
+      # Shared data folder: settings.json (texts, on/off) and the list of
+      # phones that have tapped the button.
+      - ./data/forms/submissions:/app/submissions
+
+  pat:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    image: docker.io/la5nta/pat:latest
+    user: "${KJ6TTN_UID:-1000}:${KJ6TTN_GID:-1000}"   # 30 Oct: the installing user (1001 on a Pi, where ubuntu is 1000)
+    container_name: pat
+    restart: unless-stopped
+    command: ["pat", "--listen", "telnet", "http"]
+    ports:
+      - "127.0.0.1:8080:8080"
+      # 2026-12-22: Pat P2P telnet. Default is localhost only (secure): return mail is carried in by USB, and a
+      # server with no gateway firewall (a Pi + WAP) is protected out of the box. A station that DOES want
+      # operators to connect P2P to its Pat over the network sets PAT_P2P_BIND=0.0.0.0 in its .env (and should
+      # firewall 8774 to its trusted net and/or set a Pat telnet password first). It is unauthenticated by design.
+      - "${PAT_P2P_BIND:-127.0.0.1}:8774:8774"
+    volumes:
+      - "./data/pat:/app/pat"
+      # 2026-10-24 (street fair): Pat builds each form message from its .txt template in Standard_Forms.
+      # On the gobox that folder was empty, so every served-agency form failed.  Pat now reads the same
+      # forms library the forms program uses (read-only), so the two can never drift apart.
+      - "./data/forms/Standard_Templates:/app/pat/Standard_Forms:ro"
+    networks:
+      - eoc
+#     environment:
+#       - "PAT_ARDOP_ADDR=ardop:8515"
+#       - "PAT_AGWPE_ADDR=direwolf:8000"
+#       - "PAT_VARAHF_ADDR=varahf:8300"
+#       - "PAT_VARAFM_ADDR=varafm:8300"
+#       - "PAT_HAMLIB_RIGS_dummy=rigctld-dummy:4532"
+#       - "PAT_PREDICTION_ENGINE=voacap-api"
+#       - "PAT_PREDICTION_VOACAPAPI_BASEURL=http://voacap:8080"
+
+  certbot:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    image: certbot/dns-cloudflare
+    # 17 Dec 2026: only ever run to renew the certificate (the nightly `docker compose run --rm certbot renew ...`,
+    # and the Manager's Renew now, which starts the image itself).  In its own profile, `docker compose up` (every
+    # update) no longer starts it with no command, which left an "Exited (1)" certbot container behind each time.
+    # `docker compose run certbot` still works: naming the service turns its profile on.
+    profiles: ["certbot"]
+    volumes:
+      - ./data/letsencrypt:/etc/letsencrypt
+      - ./data/certbot/cloudflare:/cloudflare:ro
+
+  # Translator (2026-10-19): /info/translate/ -> nginx /translate/api/ -> this.  Speech in any language to
+  # English text with whisper.cpp (the captions program, from the media image) and the captions model the
+  # Manager already downloaded; typed text through LibreTranslate below.  Nothing is kept.
+  translate:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: media/
+    container_name: translate
+    restart: unless-stopped
+    command: ["python", "translate_service.py"]
+    networks:
+      - eoc
+    environment:
+      - TRANSLATE_MODEL=/models/ggml-base.bin
+      - TRANSLATE_LT_URL=http://libretranslate:5000
+      - TRANSLATE_THREADS=2
+    volumes:
+      - ./data/forms/submissions/manager/media/models:/models:ro
+    cpus: "2"
+
+  # Offline text translation (LibreTranslate with Argos language packs, 2026-10-19).  Not started by a
+  # plain "docker compose up": start it once with  docker compose --profile translator up -d libretranslate
+  # (needs internet the first time to fetch the language packs; afterwards it works offline and restarts
+  # by itself).  No port of its own and no web page of its own: only the translate service uses it.
+  libretranslate:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    image: libretranslate/libretranslate:latest
+    container_name: libretranslate
+    restart: unless-stopped
+    profiles: ["translator"]
+    networks:
+      - eoc
+    environment:
+      - LT_LOAD_ONLY=en,es,zh,ko,vi,ru,ar,fa,ja,fr
+      - LT_DISABLE_WEB_UI=true
+      - LT_THREADS=2
+    volumes:
+      - lt_models:/home/libretranslate/.local
+    cpus: "2"
+
+  nginx:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    # image: 'nginx:1.21-alpine'
+    image: 'nginx:1.31-alpine'
+    restart: always
+    container_name: nginx
+    ports:
+      - 80:80
+      - 443:443
+    networks:
+      - eoc
+    volumes:
+      - ./data/nginx/httproot:/usr/share/nginx/html/
+      - ./data/nginx/nginx.conf:/etc/nginx/conf.d/default.conf
+      - ./data/fairlog/nginx:/var/log/nginx-fair    # event day recorder (2026-10-22)
+      - ./data/nginx/.htpasswd:/etc/nginx/.htpasswd
+      - ./data/nginx/certs:/etc/nginx/certs
+      # Weather station page (install question WEATHER_STATION; no station = an empty folder).
+      - ${WEEWX_HTML_DIR:-/var/www/html/weewx}:/home/weewx/public_html
+      - ./data/forms:/var/www/forms
+      - ./data/letsencrypt:/etc/letsencrypt:ro
+      # Recovery Kit, read only, served at /recovery/ (2026-10-15).
+      - ./data/recovery-kit:/srv/recovery:ro
+      # Share with a new server (2026-10-20): the library, read only, at /share/library/ (needs a code).
+      - ./data/kiwix:/srv/share-library:ro
+      - ./data/forms/submissions/manager/media/models:/srv/share-speech:ro   # Share with a new server: voices and models (2026-11-06)
+      # Info pages for evacuees, and File Browser's Music folder only (not the
+      # rest of File Browser), read only (2026-10-15).
+      - ./data/info:/srv/info:ro
+      - ./data/filebrowser/data/Music:/srv/music:ro
+      # Manuals & Repair (2026-10-15), read only.  Since 2026-10-16 the whole File
+      # Browser folder, but nginx.conf serves /media/docs/<folder>/ only for folders
+      # holding the ".shelter-section" tag (document sections), never the others.
+      - "./data/filebrowser/data:/srv/docs:ro"
+
+volumes:
+  # LibreTranslate language packs (2026-10-19).
+  lt_models:

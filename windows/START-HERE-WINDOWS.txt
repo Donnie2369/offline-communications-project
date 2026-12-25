@@ -1,0 +1,28 @@
+KJ6TTN SERVER ON A WINDOWS PC (keeps Windows) - 31 Oct 2026
+NOT TESTED ON A REAL WINDOWS PC YET.  Try it on a spare PC first.  Full guide: docs/INSTALL-WINDOWS.md
+
+WHAT IT CAN DO ON WINDOWS
+  The website, the public message form, served agency forms, the Manager, Pat for Winlink Express, the library.
+  Other phones and laptops open it at this PC's own address, for example http://192.168.1.50
+WHAT IT CAN'T DO ON WINDOWS
+  - Be the network: a router or access point must hand out the addresses (no kj6ttn.com name, no Wi-Fi pop-up).
+  - Use USB sticks: in the Manager, download every message (zip) and copy it to a stick in File Explorer.
+  For a shelter kit that is its own network, wipe a spare laptop and use the Ubuntu way (START-HERE.txt).
+
+BEFORE: sign in to Windows as a user who is an administrator.  Plug in the charger.  About 40 GB free on C:.
+
+INSTALL
+  1. Open the stick in File Explorer, then the windows folder.
+  2. Right-click INSTALL.cmd, choose "Run as administrator", say Yes.
+  3. Answer the questions (Enter keeps the answer shown).  If it says Windows must restart: restart,
+     sign in again, and do step 2 again.  It carries on.
+  4. A black Ubuntu window opens and installs the server (20 to 40 minutes).  Its questions:
+     press Enter to keep the answer shown.  Internet: n.  Is this a portable kit?  n.
+  5. When it says SETUP IS FINISHED, close that window.
+
+AFTERWARDS
+  The server starts by itself at every Windows start.  Windows must stay on (it no longer sleeps).
+  Look inside the server: the "KJ6TTN Ubuntu" icon on the desktop (or type  wsl -d KJ6TTN  in a Command Prompt).
+  A newer PC stick: plug it in, open the KJ6TTN Ubuntu icon and type   update-server
+  Undo the Windows settings: C:\KJ6TTN\UNDO.cmd (Run as administrator).  The server and its messages stay.
+  Logs: C:\KJ6TTN\logs

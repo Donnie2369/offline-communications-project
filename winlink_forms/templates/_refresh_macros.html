@@ -1,0 +1,16 @@
+{# Cards that refresh themselves and say how long things take (2026-10-27: "a refresh or some way so
+   operators don't think it's frozen").  Used by the cards; the script is _refresh.html (Manager page).
+
+   On a card's outer element:  data-refresh="<name>" data-refresh-every="10|30|0"
+     10 = something is being done (a helper picks it up), 30 = live figures, 0 = nothing to refresh.
+   working(text, usual): the moving "working…" line, with how long it usually takes and how long so far.
+   why_grey(text): next to a greyed-out button, why it is greyed out and when it comes back. #}
+{% macro working(text, usual='') -%}
+<div class="kj-working small my-1" role="status"><span class="kj-bar" aria-hidden="true"></span><span><strong>{{ text }}</strong></span>{% if usual %}<span class="text-muted">&middot; {{ usual }}</span>{% endif %}<span class="kj-elapsed text-muted"></span></div>
+{%- endmacro %}
+{% macro why_grey(text) -%}
+<span class="small text-muted kj-why"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ text }}</span>
+{%- endmacro %}
+{% macro self_updating(every) -%}
+{% if every %}<div class="small text-muted text-end kj-updated" title="This card updates itself; no need to reload the page">Updates itself every {{ every }} seconds<span class="kj-stamp"></span></div>{% endif %}
+{%- endmacro %}

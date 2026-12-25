@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""KJ6TTN stick light (root; 2026-10-27, usbsticks-20261027).  Raspberry Pi only.
+
+The Pi's green light (ACT, or led0 on older systems) tells the people at the site about the
+CARRY stick, so nobody needs a screen to know when it is OK to pull it (27 Oct):
+
+    solid green   no carry stick in use
+    slow blink    a carry stick is in and everything is on it: OK to pull
+    fast blink    writing to the carry stick: do not pull
+
+The USB helper writes manager/handoff/light.json ({"mode": "solid" | "slow", "at": ...}) every
+few seconds and manager/handoff/busy.json while it writes to a carry stick.  If the helper
+stops, its file goes old and the light stays solid (never "OK to pull" by mistake).
+
+On start the light's normal job (the SD card light) is noted and switched off; on stop it is
+put back.  Reads only those two files (never through a link); writes only the light.
+"""
+import calendar
+import json
+import os
+import signal
+import stat
+import sys
+import time
+
+H = os.environ.get('KJ6TTN_HANDOFF_DIR', '/home/kj6ttn/docker/auxcomm/data/forms/submissions/manager/handoff')
+LEDS = os.environ.get('KJ6TTN_LEDS', '/sys/class/leds')
+NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
+STALE = 30            # seconds: an older file from the helper counts as no helper
+TICK = 0.1
+
+
+def led_dir():
+    for name in ('ACT', 'led0'):
+        d = os.path.join(LEDS, name)
+        if os.path.isfile(os.path.join(d, 'brightness')):
+            return d
+    return ''
+
+
+def read_small(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | NOFOLLOW | getattr(os, 'O_NONBLOCK', 0))   # a pipe never blocks us
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            return {}
+        with os.fdopen(fd, encoding='utf-8') as f:
+            data = json.loads(f.read(4096) or '{}')
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def fresh(data, now):
+    try:
+        t = calendar.timegm(time.strptime(str(data.get('at', '')), '%Y-%m-%dT%H:%M:%SZ'))
+    except (ValueError, OverflowError):
+        return False
+    return abs(now - t) < STALE              # a clock stepped back never keeps an old "OK to pull"
+
+
+def mode_now(now):
+    busy = read_small(os.path.join(H, 'busy.json'))
+    if busy and fresh(busy, now):
+        return 'fast'
+    light = read_small(os.path.join(H, 'light.json'))
+    if light and fresh(light, now) and light.get('mode') == 'slow':
+        return 'slow'
+    return 'solid'
+
+
+def is_on(mode, now):
+    if mode == 'fast':
+        return int(now / 0.1) % 2 == 0          # 0.1 s on, 0.1 s off
+    if mode == 'slow':
+        return int(now / 1.0) % 2 == 0          # 1 s on, 1 s off
+    return True
+
+
+def current_trigger(d):
+    try:
+        with open(os.path.join(d, 'trigger')) as f:
+            text = f.read()
+    except OSError:
+        return ''
+    for word in text.split():
+        if word.startswith('[') and word.endswith(']'):
+            return word[1:-1]
+    return ''
+
+
+def write(path, value):
+    try:
+        with open(path, 'w') as f:
+            f.write(value)
+    except OSError:
+        pass
+
+
+def main():
+    d = led_dir()
+    if not d:
+        print('kj6ttn-usb-light: no light this program can use on this computer; stopping', flush=True)
+        return 0
+    before = current_trigger(d) or 'mmc0'
+    try:
+        top = open(os.path.join(d, 'max_brightness')).read().strip() or '1'
+    except OSError:
+        top = '1'
+
+    def stop(*_):
+        write(os.path.join(d, 'trigger'), before)
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    write(os.path.join(d, 'trigger'), 'none')
+    shown, mode, checked = None, 'solid', 0.0
+    while True:
+        now = time.time()
+        if now - checked >= 0.5:
+            mode, checked = mode_now(now), now
+        on = is_on(mode, now)
+        if on != shown:
+            write(os.path.join(d, 'brightness'), top if on else '0')
+            shown = on
+        time.sleep(TICK)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,54 @@
+{# Cards that fold (2026-10-16).  A card with data-fold="name" gets a chevron
+   in its header; a click on the header (not on its buttons or boxes) folds
+   the parts marked .fold-body.  How each card was left is remembered in this
+   browser only.  data-fold-default="closed" starts it folded. #}
+<style>
+  [data-fold] > .card-header { cursor: pointer; user-select: none; }
+  [data-fold] > .card-header .fold-chev { display: inline-block; transition: transform .15s; margin-right: .35rem;
+    font-size: .85em; color: #1d3557; }
+  [data-fold].folded > .card-header .fold-chev { transform: rotate(-90deg); }
+  [data-fold].folded > .card-header { border-bottom: 0; }
+  [data-fold].folded .fold-body { display: none !important; }
+</style>
+<script>
+(function () {
+  function init() {
+  function get(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+  function put(key, value) { try { window.localStorage.setItem(key, value); } catch (e) {} }
+  document.querySelectorAll('[data-fold]').forEach(function (card) {
+    var header = card.querySelector(':scope > .card-header');
+    if (!header || header.dataset.foldReady) { return; }
+    header.dataset.foldReady = '1';
+    var key = 'fold:' + card.getAttribute('data-fold');
+    var saved = get(key);
+    var folded = saved ? saved === 'closed' : card.getAttribute('data-fold-default') === 'closed';
+    // A link to this card (#zimCard) always opens it.
+    if (window.location.hash && card.id && window.location.hash === '#' + card.id) { folded = false; }
+    var chev = document.createElement('i');
+    chev.className = 'bi bi-chevron-down fold-chev';
+    chev.setAttribute('aria-hidden', 'true');
+    var title = header.querySelector('strong') || header.firstElementChild;
+    (title || header).insertBefore(chev, (title || header).firstChild);
+    header.setAttribute('role', 'button');
+    header.setAttribute('tabindex', '0');
+    function show() {
+      card.classList.toggle('folded', folded);
+      header.setAttribute('aria-expanded', folded ? 'false' : 'true');
+    }
+    function flip(e) {
+      if (e.target.closest('a, button, input, select, textarea, label, form')) { return; }
+      folded = !folded;
+      put(key, folded ? 'closed' : 'open');
+      show();
+    }
+    header.addEventListener('click', flip);
+    header.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === header) { e.preventDefault(); flip(e); }
+    });
+    show();
+  });
+  }
+  window.kjFold = init;   // 2026-10-28: a card that refreshed itself gets its fold chevron again
+  init();
+})();
+</script>

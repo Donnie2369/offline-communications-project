@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN power: restart or shut down when an admin asks on the Manager
+
+[Path]
+PathExistsGlob=@DATA@/forms/submissions/manager/power/requests/*.json
+Unit=kj6ttn-power.service
+
+[Install]
+WantedBy=multi-user.target

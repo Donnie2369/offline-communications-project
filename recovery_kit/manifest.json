@@ -1,0 +1,3149 @@
+{
+ "categories": [
+  {
+   "id": "1-operating-systems",
+   "title": "Operating systems",
+   "about": "Install media for Linux, Windows and macOS."
+  },
+  {
+   "id": "2-rescue-tools",
+   "title": "Rescue and USB tools",
+   "about": "Boot a broken machine, image or restore disks, test memory, wipe safely, make bootable USB sticks, scan for viruses."
+  },
+  {
+   "id": "3-network",
+   "title": "Network: routers, firewalls, mesh",
+   "about": "Firewall systems, router firmware, MikroTik, UniFi controllers and AREDN mesh firmware."
+  },
+  {
+   "id": "4-drivers-firmware",
+   "title": "Drivers and firmware",
+   "about": "So network cards, Wi-Fi and radio programming cables work on a fresh install."
+  },
+  {
+   "id": "5-utilities",
+   "title": "Utilities",
+   "about": "Passwords, encryption, remote access, network troubleshooting and everyday programs, for Windows, Mac and Linux."
+  },
+  {
+   "id": "6-ham-radio",
+   "title": "Ham radio software",
+   "about": "Winlink, digital modes, packet and radio programming."
+  },
+  {
+   "id": "7-manuals",
+   "title": "Manuals: radio, vehicles, software, programming",
+   "about": "Guides to read offline. More programming manuals are in the library (DevDocs, Stack Overflow)."
+  },
+  {
+   "id": "8-software-mirrors",
+   "title": "Offline software sources",
+   "about": "Package mirrors so apt install works with no internet."
+  },
+  {
+   "id": "9-rebuild-this-server",
+   "title": "Rebuild this server",
+   "about": "Saved copies of the Docker images this server runs."
+  }
+ ],
+ "items": [
+  {
+   "id": "ubuntu-desktop",
+   "name": "Ubuntu Desktop (LTS)",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://releases.ubuntu.com/",
+   "files": [
+    "^ubuntu-{ver}-desktop-amd64\\.iso$"
+   ],
+   "about": "The most common Linux desktop. Long-term support release, 64-bit PC.",
+   "dir": "^(?P<ver>\\d[02468]\\.04(?:\\.\\d+)*)/$",
+   "sums": "SHA256SUMS",
+   "require_checksum": true
+  },
+  {
+   "id": "ubuntu-server",
+   "name": "Ubuntu Server (LTS)",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://releases.ubuntu.com/",
+   "files": [
+    "^ubuntu-{ver}-live-server-amd64\\.iso$"
+   ],
+   "about": "Server install, like this server. 64-bit PC.",
+   "dir": "^(?P<ver>\\d[02468]\\.04(?:\\.\\d+)*)/$",
+   "sums": "SHA256SUMS",
+   "require_checksum": true
+  },
+  {
+   "id": "ubuntu-arm64",
+   "name": "Ubuntu Server for ARM and Raspberry Pi (LTS)",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://cdimage.ubuntu.com/ubuntu/releases/",
+   "files": [
+    "^ubuntu-[\\d.]+-live-server-arm64\\.iso$",
+    "^ubuntu-[\\d.]+-preinstalled-server-arm64\\+raspi\\.img\\.xz$"
+   ],
+   "about": "For the Pi field kit and other ARM computers.",
+   "dir": "^(?P<ver>\\d[02468]\\.04(?:\\.\\d+)*)/$",
+   "subpath": "release/",
+   "newest_file": "ubuntu-([\\d.]+)-",
+   "sums": "SHA256SUMS",
+   "require_checksum": true
+  },
+  {
+   "id": "debian-netinst",
+   "name": "Debian (small network installer)",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/",
+   "files": [
+    "^debian-[\\d.]+-amd64-netinst\\.iso$"
+   ],
+   "about": "Debian stable. Small; downloads the rest during install (works with the offline mirror in this kit).",
+   "newest_file": "debian-([\\d.]+)-",
+   "sums": "SHA256SUMS",
+   "require_checksum": true
+  },
+  {
+   "id": "debian-dvd",
+   "name": "Debian (full DVD, no network needed)",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/",
+   "files": [
+    "^debian-[\\d.]+-amd64-DVD-1\\.iso$"
+   ],
+   "about": "Debian stable, installs a complete desktop with no network.",
+   "newest_file": "debian-([\\d.]+)-",
+   "sums": "SHA256SUMS",
+   "require_checksum": true
+  },
+  {
+   "id": "debian-arm64",
+   "name": "Debian for ARM 64-bit",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://cdimage.debian.org/debian-cd/current/arm64/iso-cd/",
+   "files": [
+    "^debian-[\\d.]+-arm64-netinst\\.iso$"
+   ],
+   "about": "Debian stable for ARM computers.",
+   "newest_file": "debian-([\\d.]+)-",
+   "sums": "SHA256SUMS",
+   "require_checksum": true
+  },
+  {
+   "id": "linux-mint",
+   "name": "Linux Mint Cinnamon",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://mirrors.edge.kernel.org/linuxmint/stable/",
+   "files": [
+    "^linuxmint-{ver}-cinnamon-64bit\\.iso$"
+   ],
+   "about": "The easiest Linux for people used to Windows.",
+   "dir": "^(?P<ver>\\d+(?:\\.\\d+)?)/$",
+   "sums": "sha256sum.txt",
+   "require_checksum": true
+  },
+  {
+   "id": "fedora",
+   "name": "Fedora Workstation",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/",
+   "files": [
+    "^Fedora-Workstation-Live.*x86_64.*\\.iso$"
+   ],
+   "about": "Current Fedora desktop, 64-bit PC.",
+   "dir": "^(?P<ver>\\d+)/$",
+   "subpath": "Workstation/x86_64/iso/",
+   "sums_re": "CHECKSUM$",
+   "require_checksum": true
+  },
+  {
+   "id": "alpine",
+   "name": "Alpine Linux",
+   "category": "1-operating-systems",
+   "method": "alpine",
+   "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+   "flavors": [
+    "alpine-standard",
+    "alpine-extended",
+    "alpine-virt"
+   ],
+   "about": "Tiny Linux for routers, appliances and virtual machines.",
+   "require_checksum": true
+  },
+  {
+   "id": "proxmox",
+   "name": "Proxmox VE",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://enterprise.proxmox.com/iso/",
+   "files": [
+    "^proxmox-ve_[\\d.-]+\\.iso$"
+   ],
+   "about": "Runs many virtual machines and containers on one server; quick way to rebuild several servers on one box.",
+   "newest_file": "proxmox-ve_([\\d.-]+)\\.iso",
+   "sums": "SHA256SUMS"
+  },
+  {
+   "id": "raspios-lite",
+   "name": "Raspberry Pi OS Lite (64-bit)",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://downloads.raspberrypi.com/raspios_lite_arm64/images/",
+   "files": [
+    "\\.img\\.xz$"
+   ],
+   "about": "Pi system without a desktop, for the field kit.",
+   "dir": "^raspios_lite_arm64-(?P<ver>\\d{4}-\\d\\d-\\d\\d)/$",
+   "sidecar": ".sha256",
+   "require_checksum": true
+  },
+  {
+   "id": "raspios-desktop",
+   "name": "Raspberry Pi OS with desktop (64-bit)",
+   "category": "1-operating-systems",
+   "method": "index",
+   "url": "https://downloads.raspberrypi.com/raspios_arm64/images/",
+   "files": [
+    "\\.img\\.xz$"
+   ],
+   "about": "Pi system with a desktop.",
+   "dir": "^raspios_arm64-(?P<ver>\\d{4}-\\d\\d-\\d\\d)/$",
+   "sidecar": ".sha256",
+   "require_checksum": true
+  },
+  {
+   "id": "rpi-imager",
+   "name": "Raspberry Pi Imager",
+   "category": "1-operating-systems",
+   "method": "github",
+   "repo": "raspberrypi/rpi-imager",
+   "assets": [
+    "\\.exe$",
+    "\\.dmg$",
+    "amd64\\.deb$",
+    "x86_64\\.AppImage$"
+   ],
+   "about": "Writes Pi systems to SD cards (Windows, Mac, Linux)."
+  },
+  {
+   "id": "windows",
+   "name": "Windows 11 and 10 install media",
+   "category": "1-operating-systems",
+   "method": "manual",
+   "about": "Microsoft's install ISOs. A licence key is still needed to use Windows.",
+   "where": "Download on a computer with internet from microsoft.com/software-download/windows11 and /windows10 (or use Rufus's Download button), then copy the ISO into this folder."
+  },
+  {
+   "id": "macos",
+   "name": "macOS full installers",
+   "category": "1-operating-systems",
+   "method": "macos",
+   "catalogs": [
+    "https://swscan.apple.com/content/catalogs/others/index-26-15-14-13-12-10.16-10.15-10.14-10.13-10.12-10.11-10.10-10.9-mountainlion-lion-snowleopard-leopard.merged-1.sucatalog",
+    "https://swscan.apple.com/content/catalogs/others/index-15-14-13-12-10.16-10.15-10.14-10.13-10.12-10.11-10.10-10.9-mountainlion-lion-snowleopard-leopard.merged-1.sucatalog"
+   ],
+   "majors": 3,
+   "keep": 1,
+   "about": "Apple's full installers (InstallAssistant.pkg), latest three versions. Open the .pkg on a Mac to get 'Install macOS', then make a USB stick with createinstallmedia."
+  },
+  {
+   "id": "ventoy",
+   "name": "Ventoy (one USB stick, many ISOs)",
+   "category": "2-rescue-tools",
+   "method": "github",
+   "repo": "ventoy/Ventoy",
+   "assets": [
+    "windows\\.zip$",
+    "linux\\.tar\\.gz$",
+    "livecd\\.iso$"
+   ],
+   "about": "Install Ventoy on a USB stick once, then just copy ISO files onto it and pick one at boot.",
+   "sums": "sha256\\.txt$"
+  },
+  {
+   "id": "rufus",
+   "name": "Rufus",
+   "category": "2-rescue-tools",
+   "method": "github",
+   "repo": "pbatard/rufus",
+   "assets": [
+    "^rufus-[\\d.]+\\.exe$",
+    "^rufus-[\\d.]+p\\.exe$"
+   ],
+   "about": "Makes bootable USB sticks on Windows."
+  },
+  {
+   "id": "etcher",
+   "name": "balenaEtcher",
+   "category": "2-rescue-tools",
+   "method": "github",
+   "repo": "balena-io/etcher",
+   "assets": [
+    "Setup\\.exe$",
+    "x64\\.dmg$",
+    "arm64\\.dmg$",
+    "_amd64\\.deb$"
+   ],
+   "about": "Writes images to USB sticks and SD cards (Windows, Mac, Linux)."
+  },
+  {
+   "id": "win32diskimager",
+   "name": "Win32 Disk Imager",
+   "category": "2-rescue-tools",
+   "method": "sourceforge",
+   "project": "win32diskimager",
+   "path": "/",
+   "files": [
+    "^win32diskimager-(?P<ver>[\\d.]+)-install\\.exe$"
+   ],
+   "about": "Windows. Reads a USB stick into an image file and writes it to another stick (a whole-disk copy, e.g. of a boot stick)."
+  },
+  {
+   "id": "usbimager",
+   "name": "USBImager",
+   "category": "2-rescue-tools",
+   "method": "fixed",
+   "version_text": "https://gitlab.com/bztsrc/usbimager/-/raw/master/README.md",
+   "version_re": "usbimager_([\\d.]+)-i686-win-gdi\\.zip",
+   "urls": [
+    "https://gitlab.com/bztsrc/usbimager/raw/binaries/usbimager_{ver}-i686-win-gdi.zip",
+    "https://gitlab.com/bztsrc/usbimager/raw/binaries/usbimager_{ver}-amd64.deb",
+    "https://gitlab.com/bztsrc/usbimager/raw/binaries/usbimager_{ver}-x86_64-linux-x11.zip",
+    "https://gitlab.com/bztsrc/usbimager/raw/binaries/usbimager_{ver}-intel-macosx-cocoa.zip"
+   ],
+   "optional_urls": [
+    "https://gitlab.com/bztsrc/usbimager/raw/binaries/usbimager_{ver}-aarch64-linux-x11.zip",
+    "https://gitlab.com/bztsrc/usbimager/raw/binaries/usbimager_{ver}-armhf.deb"
+   ],
+   "about": "Windows, Linux, Mac and Raspberry Pi; tiny, no install. Reads a USB stick into an image (Read) and writes images (Write, with Verify): a whole-disk copy of a boot stick."
+  },
+  {
+   "id": "systemrescue",
+   "name": "SystemRescue",
+   "category": "2-rescue-tools",
+   "method": "sourceforge",
+   "project": "systemrescuecd",
+   "path": "/sysresccd-x86/",
+   "files": [
+    "^systemrescue-(?P<ver>[\\d.]+)-amd64\\.iso$"
+   ],
+   "about": "Boots any PC to repair disks, filesystems and boot problems."
+  },
+  {
+   "id": "clonezilla",
+   "name": "Clonezilla Live",
+   "category": "2-rescue-tools",
+   "method": "sourceforge",
+   "project": "clonezilla",
+   "path": "/clonezilla_live_stable/",
+   "files": [
+    "^clonezilla-live-(?P<ver>[\\d.-]+)-amd64\\.iso$"
+   ],
+   "about": "Copies a whole disk to an image and back: restore known-good machines fast."
+  },
+  {
+   "id": "gparted",
+   "name": "GParted Live",
+   "category": "2-rescue-tools",
+   "method": "sourceforge",
+   "project": "gparted",
+   "path": "/gparted-live-stable/",
+   "files": [
+    "^gparted-live-(?P<ver>[\\d.-]+)-amd64\\.iso$"
+   ],
+   "about": "Resize, create and repair disk partitions."
+  },
+  {
+   "id": "memtest",
+   "name": "Memtest86+",
+   "category": "2-rescue-tools",
+   "method": "fixed",
+   "version_text": "https://www.memtest.org/",
+   "version_re": "download/v([\\d.]+)/mt86plus_",
+   "urls": [
+    "https://www.memtest.org/download/v{ver}/mt86plus_{ver}_x86_64.iso.zip",
+    "https://www.memtest.org/download/v{ver}/mt86plus_{ver}.binaries.zip"
+   ],
+   "optional_urls": [
+    "https://www.memtest.org/download/v{ver}/mt86plus_{ver}_x86_64.grub.iso.zip",
+    "https://www.memtest.org/download/v{ver}/mt86plus_{ver}_USB_Installer.exe"
+   ],
+   "sums": "https://www.memtest.org/download/v{ver}/sha256sum.txt",
+   "about": "Tests a computer's memory. From memtest.org (the GitHub releases carry no ready-made files)."
+  },
+  {
+   "id": "shredos",
+   "name": "ShredOS (nwipe)",
+   "category": "2-rescue-tools",
+   "method": "github",
+   "repo": "PartialVolume/shredos.x86_64",
+   "assets": [
+    "x86-64.*\\.img$",
+    "x86-64.*\\.iso$"
+   ],
+   "about": "Securely wipes disks before a machine is rebuilt."
+  },
+  {
+   "id": "clamav",
+   "name": "ClamAV antivirus",
+   "category": "2-rescue-tools",
+   "method": "github",
+   "repo": "Cisco-Talos/clamav",
+   "assets": [
+    "win\\.x64\\.msi$",
+    "macos\\.universal\\.pkg$",
+    "linux\\.x86_64\\.deb$"
+   ],
+   "about": "Free virus scanner for Windows, Mac and Linux."
+  },
+  {
+   "id": "clamav-db",
+   "name": "ClamAV virus signatures",
+   "category": "2-rescue-tools",
+   "method": "manual",
+   "about": "Offline virus definitions for ClamAV. Copy into ClamAV's database folder.",
+   "where": "ClamAV's servers refuse plain downloads (403) and ask for their own tools. On a computer with internet: 'python3 -m pip install --user cvdupdate' then 'cvd update' (files in ~/.cvdupdate/database/), or run 'freshclam' and take them from /var/lib/clamav/. Copy main.cvd, daily.cvd and bytecode.cvd here; refresh before a deployment."
+  },
+  {
+   "id": "opnsense",
+   "name": "OPNsense firewall",
+   "category": "3-network",
+   "method": "index",
+   "url": "https://pkg.opnsense.org/releases/",
+   "files": [
+    "^OPNsense-[\\d.]+-dvd-amd64\\.iso\\.bz2$",
+    "^OPNsense-[\\d.]+-vga-amd64\\.img\\.bz2$"
+   ],
+   "about": "Free firewall and router for a PC with two network ports.",
+   "dir": "^(?P<ver>\\d+\\.\\d+)/$",
+   "newest_file": "OPNsense-([\\d.]+)-",
+   "sums_re": "checksums-amd64\\.sha256$"
+  },
+  {
+   "id": "pfsense",
+   "name": "pfSense CE firewall",
+   "category": "3-network",
+   "method": "manual",
+   "about": "Free firewall; the installer now needs a free Netgate account.",
+   "where": "netgate.com/downloads (sign in), then copy the installer here."
+  },
+  {
+   "id": "openwrt-x86",
+   "name": "OpenWrt for PCs (x86-64)",
+   "category": "3-network",
+   "method": "index",
+   "url": "https://downloads.openwrt.org/releases/",
+   "files": [
+    "generic-ext4-combined-efi\\.img\\.gz$",
+    "generic-squashfs-combined-efi\\.img\\.gz$"
+   ],
+   "about": "Turns an old PC into a router. Router-model images: add the models to the local list.",
+   "dir": "^(?P<ver>\\d+\\.\\d+\\.\\d+)/$",
+   "subpath": "targets/x86/64/",
+   "sums": "sha256sums",
+   "require_checksum": true
+  },
+  {
+   "id": "mikrotik",
+   "name": "MikroTik RouterOS 7",
+   "category": "3-network",
+   "method": "fixed",
+   "version_text": "https://upgrade.mikrotik.com/routeros/NEWESTa7.stable",
+   "version_re": "^([\\d.]+)",
+   "urls": [
+    "https://download.mikrotik.com/routeros/{ver}/routeros-{ver}-arm.npk"
+   ],
+   "optional_urls": [
+    "https://download.mikrotik.com/routeros/{ver}/all_packages-arm-{ver}.zip",
+    "https://download.mikrotik.com/routeros/{ver}/routeros-{ver}-arm64.npk",
+    "https://download.mikrotik.com/routeros/{ver}/netinstall-{ver}.zip",
+    "https://download.mikrotik.com/routeros/{ver}/netinstall-{ver}.tar.gz",
+    "https://download.mikrotik.com/routeros/{ver}/mikrotik-{ver}.iso"
+   ],
+   "about": "RouterOS for the hAP ac3 (ARM) and others, plus Netinstall to reload a router from scratch."
+  },
+  {
+   "id": "winbox",
+   "name": "MikroTik WinBox",
+   "category": "3-network",
+   "method": "manual",
+   "about": "Windows/Mac program to set up MikroTik routers.",
+   "where": "mikrotik.com/download (WinBox section)."
+  },
+  {
+   "id": "unifi-network",
+   "name": "UniFi Network Server (controller)",
+   "category": "3-network",
+   "method": "ui",
+   "queries": [
+    {
+     "product": "unifi-controller",
+     "platform": "debian",
+     "channel": "release"
+    },
+    {
+     "product": "unifi-controller",
+     "platform": "windows",
+     "channel": "release"
+    },
+    {
+     "product": "unifi-controller",
+     "platform": "macos",
+     "channel": "release"
+    },
+    {
+     "product": "unifi-controller",
+     "platform": "debian",
+     "channel": "release",
+     "version_major": "8"
+    },
+    {
+     "product": "unifi-controller",
+     "platform": "debian",
+     "channel": "release",
+     "version_major": "7"
+    }
+   ],
+   "about": "Self-hosted UniFi controller for Linux, Windows and Mac; also the last 8.x and 7.x for older devices."
+  },
+  {
+   "id": "unifi-os-server",
+   "name": "UniFi OS Server",
+   "category": "3-network",
+   "method": "ui",
+   "queries": [
+    {
+     "product": "unifi-os-server",
+     "platform": "linux-x64",
+     "channel": "release"
+    }
+   ],
+   "about": "Ubiquiti's newer self-hosted UniFi OS."
+  },
+  {
+   "id": "unifi-firmware",
+   "name": "UniFi device firmware",
+   "category": "3-network",
+   "method": "manual",
+   "about": "Firmware for the gateway, switches and access points on site.",
+   "where": "ui.com/download; or list the models in manifest-local.json so the helper fetches them."
+  },
+  {
+   "id": "aredn",
+   "name": "AREDN mesh firmware (all stable releases)",
+   "category": "3-network",
+   "method": "mirror",
+   "url": "http://downloads.arednmesh.org/releases/",
+   "include": "/targets/",
+   "exclude": "/packages/",
+   "max_files": 40000,
+   "every_days": 30,
+   "about": "Every stable AREDN release for every supported device (Ubiquiti, MikroTik, TP-Link, GL.iNet, x86)."
+  },
+  {
+   "id": "linux-firmware",
+   "name": "Linux firmware",
+   "category": "4-drivers-firmware",
+   "method": "index",
+   "url": "https://cdn.kernel.org/pub/linux/kernel/firmware/",
+   "files": [
+    "^linux-firmware-\\d{8}\\.tar\\.xz$"
+   ],
+   "about": "Firmware for Wi-Fi and network cards that do not work on a fresh Linux install.",
+   "newest_file": "linux-firmware-(\\d{8})",
+   "sums": "sha256sums.asc",
+   "require_checksum": true
+  },
+  {
+   "id": "sdio",
+   "name": "Snappy Driver Installer Origin",
+   "category": "4-drivers-firmware",
+   "method": "index",
+   "url": "https://www.glenn.delahoy.com/snappy-driver-installer-origin/",
+   "files": [
+    "^SDIO_[\\d.]+\\.zip$"
+   ],
+   "about": "Open-source Windows driver installer. Its full driver packs (about 40 GB) are downloaded by the program itself; run it once on a PC with internet and copy the drivers folder here.",
+   "newest_file": "SDIO_([\\d.]+)\\.zip"
+  },
+  {
+   "id": "windows-network-drivers",
+   "name": "Windows network drivers (Intel, Realtek, Broadcom)",
+   "category": "4-drivers-firmware",
+   "method": "manual",
+   "about": "So a rebuilt Windows PC can get on the network.",
+   "where": "Intel: intel.com/download (Intel Ethernet and Wireless driver packs); Realtek: realtek.com downloads (PCIe/USB Ethernet)."
+  },
+  {
+   "id": "usb-serial-drivers",
+   "name": "USB programming-cable drivers (FTDI, Prolific, Silicon Labs)",
+   "category": "4-drivers-firmware",
+   "method": "manual",
+   "about": "For radio programming cables.",
+   "where": "ftdichip.com (VCP drivers), prolific.com.tw, silabs.com (CP210x)."
+  },
+  {
+   "id": "keepassxc",
+   "name": "KeePassXC",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "keepassxreboot/keepassxc",
+   "assets": [
+    "Win64\\.msi$",
+    "\\.dmg$",
+    "x86_64\\.AppImage$"
+   ],
+   "about": "Offline password manager."
+  },
+  {
+   "id": "veracrypt",
+   "name": "VeraCrypt",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "veracrypt/VeraCrypt",
+   "assets": [
+    "^VeraCrypt\\.Setup\\.[\\d.]+\\.exe$",
+    "^VeraCrypt_[\\d.]+\\.dmg$",
+    "^VeraCrypt_FUSE-T_[\\d.]+\\.dmg$",
+    "^veracrypt-[\\d.]+-setup\\.tar\\.bz2$"
+   ],
+   "sums": "-sha256sum\\.txt$",
+   "about": "Disk and USB-stick encryption (new releases are on GitHub)."
+  },
+  {
+   "id": "gpg4win",
+   "name": "Gpg4win",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://files.gpg4win.org/",
+   "files": [
+    "^gpg4win-[\\d.]+\\.exe$"
+   ],
+   "about": "Check signatures and encrypt files on Windows.",
+   "newest_file": "gpg4win-([\\d.]+)\\.exe"
+  },
+  {
+   "id": "7zip",
+   "name": "7-Zip",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "ip7z/7zip",
+   "assets": [
+    "^7z\\d+-x64\\.exe$",
+    "mac\\.tar\\.xz$",
+    "linux-x64\\.tar\\.xz$"
+   ],
+   "about": "Opens zip, 7z, tar, iso and most other archives."
+  },
+  {
+   "id": "putty",
+   "name": "PuTTY",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://the.earth.li/~sgtatham/putty/latest/w64/",
+   "files": [
+    "^putty-64bit-[\\d.]+-installer\\.msi$",
+    "^putty\\.exe$"
+   ],
+   "about": "SSH and serial terminal for Windows.",
+   "newest_file": "putty-64bit-([\\d.]+)-",
+   "sums": "../sha256sums",
+   "require_checksum": true
+  },
+  {
+   "id": "winscp",
+   "name": "WinSCP",
+   "category": "5-utilities",
+   "method": "sourceforge",
+   "project": "winscp",
+   "path": "/WinSCP/",
+   "files": [
+    "^WinSCP-(?P<ver>[\\d.]+)-Setup\\.exe$",
+    "^WinSCP-(?P<ver>[\\d.]+)-Portable\\.zip$"
+   ],
+   "about": "Copies files to and from servers (SFTP)."
+  },
+  {
+   "id": "openssh-win",
+   "name": "OpenSSH for Windows",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "PowerShell/Win32-OpenSSH",
+   "assets": [
+    "Win64.*\\.msi$"
+   ],
+   "about": "SSH client and server for Windows.",
+   "prerelease": true
+  },
+  {
+   "id": "wireshark-win",
+   "name": "Wireshark (Windows)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://www.wireshark.org/download/win64/",
+   "files": [
+    "^Wireshark-[\\d.]+-x64\\.exe$"
+   ],
+   "about": "Sees what is happening on a network.",
+   "newest_file": "Wireshark-([\\d.]+)-",
+   "sums": "https://www.wireshark.org/download/SIGNATURES-{ver}.txt"
+  },
+  {
+   "id": "wireshark-mac",
+   "name": "Wireshark (Mac)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://www.wireshark.org/download/osx/",
+   "files": [
+    "^Wireshark \\d+\\.\\d*[02468]\\.\\d+\\.dmg$"
+   ],
+   "newest_file": "Wireshark (\\d+\\.\\d+\\.\\d+)\\.dmg",
+   "sums": "https://www.wireshark.org/download/SIGNATURES-{ver}.txt",
+   "about": "Wireshark for Mac (one file for Apple Silicon and Intel; stable releases only)."
+  },
+  {
+   "id": "nmap",
+   "name": "Nmap",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://nmap.org/dist/",
+   "files": [
+    "^nmap-[\\d.]+-setup\\.exe$",
+    "^nmap-[\\d.]+\\.dmg$",
+    "^nmap-[\\d.]+\\.tar\\.bz2$"
+   ],
+   "about": "Finds what is on a network and which ports are open.",
+   "newest_file": "nmap-([\\d.]+)"
+  },
+  {
+   "id": "angryip",
+   "name": "Angry IP Scanner",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "angryip/ipscan",
+   "assets": [
+    "\\.exe$",
+    "\\.dmg$",
+    "amd64\\.deb$"
+   ],
+   "about": "Simple network scanner."
+  },
+  {
+   "id": "vlc-win",
+   "name": "VLC media player (Windows)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://get.videolan.org/vlc/last/win64/",
+   "files": [
+    "^vlc-[\\d.]+-win64\\.exe$"
+   ],
+   "about": "Plays almost any audio or video file.",
+   "newest_file": "vlc-([\\d.]+)-",
+   "sidecar": ".sha256"
+  },
+  {
+   "id": "vlc-mac",
+   "name": "VLC media player (Mac)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://get.videolan.org/vlc/last/macosx/",
+   "files": [
+    "^vlc-[\\d.]+-universal\\.dmg$"
+   ],
+   "about": "VLC for Mac.",
+   "newest_file": "vlc-([\\d.]+)-",
+   "sidecar": ".sha256"
+  },
+  {
+   "id": "libreoffice-win",
+   "name": "LibreOffice (Windows)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://download.documentfoundation.org/libreoffice/stable/",
+   "files": [
+    "^LibreOffice_{ver}_Win_x86-64\\.msi$"
+   ],
+   "about": "Free office suite: documents, spreadsheets, slides.",
+   "dir": "^(?P<ver>\\d+\\.\\d+\\.\\d+)/$",
+   "subpath": "win/x86_64/",
+   "sidecar": ".sha256"
+  },
+  {
+   "id": "libreoffice-mac",
+   "name": "LibreOffice (Mac)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://download.documentfoundation.org/libreoffice/stable/",
+   "files": [
+    "^LibreOffice_{ver}_MacOS_(x86-64|aarch64)\\.dmg$"
+   ],
+   "about": "LibreOffice for Mac (Apple chip folder).",
+   "dir": "^(?P<ver>\\d+\\.\\d+\\.\\d+)/$",
+   "subpath": "mac/aarch64/",
+   "sidecar": ".sha256"
+  },
+  {
+   "id": "firefox",
+   "name": "Firefox (offline installers)",
+   "category": "5-utilities",
+   "method": "mozilla",
+   "versions": "https://product-details.mozilla.org/1.0/firefox_versions.json",
+   "key": "LATEST_FIREFOX_VERSION",
+   "base": "https://ftp.mozilla.org/pub/firefox/releases/{ver}/",
+   "paths": [
+    "win64/en-US/Firefox Setup {ver}.exe",
+    "mac/en-US/Firefox {ver}.dmg",
+    "linux-x86_64/en-US/firefox-{ver}.tar.xz"
+   ],
+   "about": "Web browser for Windows, Mac and Linux, installs with no internet."
+  },
+  {
+   "id": "thunderbird",
+   "name": "Thunderbird",
+   "category": "5-utilities",
+   "method": "mozilla",
+   "versions": "https://product-details.mozilla.org/1.0/thunderbird_versions.json",
+   "key": "LATEST_THUNDERBIRD_VERSION",
+   "base": "https://ftp.mozilla.org/pub/thunderbird/releases/{ver}/",
+   "paths": [
+    "win64/en-US/Thunderbird Setup {ver}.exe",
+    "mac/en-US/Thunderbird {ver}.dmg"
+   ],
+   "about": "E-mail program."
+  },
+  {
+   "id": "notepadpp",
+   "name": "Notepad++",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "notepad-plus-plus/notepad-plus-plus",
+   "assets": [
+    "Installer\\.x64\\.exe$"
+   ],
+   "about": "Text and config-file editor for Windows."
+  },
+  {
+   "id": "sumatra",
+   "name": "SumatraPDF",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://www.sumatrapdfreader.org/download-free-pdf-viewer",
+   "files": [
+    "^SumatraPDF-[\\d.]+-64-install\\.exe$"
+   ],
+   "about": "Small PDF and e-book reader for Windows.",
+   "newest_file": "SumatraPDF-([\\d.]+)-"
+  },
+  {
+   "id": "crystaldiskinfo",
+   "name": "CrystalDiskInfo",
+   "category": "5-utilities",
+   "method": "sourceforge",
+   "project": "crystaldiskinfo",
+   "path": "/",
+   "files": [
+    "^CrystalDiskInfo(?P<ver>[\\d_]+)\\.(exe|zip)$"
+   ],
+   "about": "Shows whether a disk is failing (Windows)."
+  },
+  {
+   "id": "smartmontools",
+   "name": "smartmontools",
+   "category": "5-utilities",
+   "method": "sourceforge",
+   "project": "smartmontools",
+   "path": "/smartmontools/",
+   "files": [
+    "^smartmontools-(?P<ver>[\\d.]+-\\d)\\.win32-setup\\.exe$",
+    "^smartmontools-(?P<ver>[\\d.]+)\\.tar\\.gz$"
+   ],
+   "about": "Disk health checks (Windows and Linux)."
+  },
+  {
+   "id": "python",
+   "name": "Python",
+   "category": "5-utilities",
+   "method": "index",
+   "version_text": "https://www.python.org/downloads/",
+   "version_re": "Download Python (\\d+\\.\\d+\\.\\d+)",
+   "url": "https://www.python.org/ftp/python/{ver}/",
+   "files": [
+    "^python-{ver}-amd64\\.exe$",
+    "^python-{ver}-macos11\\.pkg$",
+    "^Python-{ver}\\.tar\\.xz$"
+   ],
+   "about": "Python installers for Windows and Mac, and the source."
+  },
+  {
+   "id": "git-win",
+   "name": "Git for Windows",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "git-for-windows/git",
+   "assets": [
+    "^Git-[\\d.]+-64-bit\\.exe$"
+   ],
+   "about": "Version control; also gives Windows a bash shell."
+  },
+  {
+   "id": "vscodium",
+   "name": "VSCodium",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "VSCodium/vscodium",
+   "assets": [
+    "^VSCodiumSetup-x64-[\\d.]+\\.exe$",
+    "^VSCodium\\.x64\\.[\\d.]+\\.dmg$",
+    "_amd64\\.deb$"
+   ],
+   "about": "Code and config editor (open-source build of VS Code)."
+  },
+  {
+   "id": "winlink-express",
+   "name": "Winlink Express",
+   "category": "6-ham-radio",
+   "method": "index",
+   "url": "https://downloads.winlink.org/User%20Programs/",
+   "files": [
+    "^Winlink_Express_install_[\\d-]+\\.(zip|exe)$"
+   ],
+   "about": "Winlink client for Windows.",
+   "newest_file": "install_([\\d-]+)\\.(?:zip|exe)"
+  },
+  {
+   "id": "rms-relay",
+   "name": "RMS Relay (Winlink gateway)",
+   "category": "6-ham-radio",
+   "method": "index",
+   "url": "https://downloads.winlink.org/Sysop%20Programs/",
+   "files": [
+    "^RMS_Relay_install_[\\d-]+\\.(zip|exe)$"
+   ],
+   "newest_file": "install_([\\d-]+)\\.(?:zip|exe)",
+   "about": "Winlink gateway hub program for Windows: radio users, mesh and hybrid peers, holds mail when the internet is down. Help is built in."
+  },
+  {
+   "id": "rms-trimode",
+   "name": "RMS Trimode (Winlink HF gateway)",
+   "category": "6-ham-radio",
+   "method": "index",
+   "url": "https://downloads.winlink.org/Sysop%20Programs/",
+   "files": [
+    "^RMS_Trimode_install_[\\d-]+\\.(zip|exe)$"
+   ],
+   "newest_file": "install_([\\d-]+)\\.(?:zip|exe)",
+   "about": "Winlink HF gateway program for Windows (VARA HF, ARDOP, Pactor). Runs only after Winlink authorizes the gateway call sign. Help is built in."
+  },
+  {
+   "id": "rms-packet",
+   "name": "RMS Packet (Winlink VHF/UHF gateway)",
+   "category": "6-ham-radio",
+   "method": "index",
+   "url": "https://downloads.winlink.org/Sysop%20Programs/",
+   "files": [
+    "^RMS_Packet_install_[\\d-]+\\.(zip|exe)$"
+   ],
+   "newest_file": "install_([\\d-]+)\\.(?:zip|exe)",
+   "about": "Winlink packet and VARA FM gateway program for Windows. Help is built in."
+  },
+  {
+   "id": "rms-link-test",
+   "name": "RMS Link Test",
+   "category": "6-ham-radio",
+   "method": "index",
+   "url": "https://downloads.winlink.org/Sysop%20Programs/",
+   "files": [
+    "^RMS_Link_Test_install_[\\d-]+\\.(zip|exe)$"
+   ],
+   "newest_file": "install_([\\d-]+)\\.(?:zip|exe)",
+   "about": "Winlink sysop tool for testing gateway radio links (Windows)."
+  },
+  {
+   "id": "ardop",
+   "name": "ARDOP (ardopcf)",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "pflarue/ardop",
+   "assets": [
+    "(?i)ardopcf"
+   ],
+   "source_zip": true,
+   "about": "Free sound-card HF modem used by Winlink and Pat (Windows, Linux). Development stopped in 2026; this keeps the last release."
+  },
+  {
+   "id": "tinypxe",
+   "name": "Tiny PXE Server",
+   "category": "3-network",
+   "method": "manual",
+   "about": "Small Windows netboot (DHCP/BOOTP + TFTP) server, used for the hAP ac3 AREDN install attempt on 19 Oct 2026.",
+   "where": "The author's site (pxesrv.zip); a copy is on the owner's PC in Server Project\\AREDN kit node\\TinyPXE. Add it here by hand."
+  },
+  {
+   "id": "vara-manuals",
+   "name": "VARA manuals",
+   "category": "7-manuals",
+   "method": "manual",
+   "about": "VARA HF quick guide, VARA documentation, VARA TNC commands, KISS interface and VARA FM features.",
+   "where": "Linked from rosmodem.wordpress.com; the files are on Mega, which scripts can't download. Save them in a browser and add them here by hand."
+  },
+  {
+   "id": "varac-manual",
+   "name": "VarAC user manual",
+   "category": "7-manuals",
+   "method": "manual",
+   "about": "VarAC user manual (EN, about 25 MB), quick start and technical deep dive.",
+   "where": "varac-hamradio.com/post/varac-user-manuals. Add the PDFs here by hand."
+  },
+  {
+   "id": "winlink-forms",
+   "name": "Winlink Express standard forms (offline copy)",
+   "category": "6-ham-radio",
+   "method": "local_zip",
+   "about": "Winlink Express's Standard Templates (the forms library), copied from this server's own forms library whenever it changes. For computers that will never be online: unzip into Winlink Express's 'Standard Templates' folder.",
+   "source": "/local/winlink-forms",
+   "version_file": "Standard_Forms_Version.dat",
+   "save_as": "Winlink-Standard-Templates.zip",
+   "zip_folder": "Standard Templates",
+   "every_days": 1,
+   "keep": 3
+  },
+  {
+   "id": "vara",
+   "name": "VARA HF, FM, SAT, Chat and Terminal",
+   "category": "6-ham-radio",
+   "method": "index",
+   "url": "https://downloads.winlink.org/VARA%20Products/",
+   "files": [
+    "(?i)^vara(%20|[\\s_-])*hf.*\\.zip$",
+    "(?i)^vara(%20|[\\s_-])*fm.*\\.zip$",
+    "(?i)^vara(%20|[\\s_-])*sat.*\\.zip$",
+    "(?i)^vara(%20|[\\s_-])*chat.*\\.zip$",
+    "(?i)^vara(%20|[\\s_-])*terminal.*\\.zip$"
+   ],
+   "newest_file": "(\\d+(?:\\.\\d+)+)",
+   "about": "Sound-card modems used by Winlink Express and the gateway (Windows; Linux and Mac through Wine). If this folder's file names change and the check fails, download them from the links on rosmodem.wordpress.com by hand."
+  },
+  {
+   "id": "pat",
+   "name": "Pat (Winlink client)",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "la5nta/pat",
+   "assets": [
+    "_linux_amd64\\.deb$",
+    "_linux_arm64\\.deb$",
+    "_linux_armhf\\.deb$",
+    "_windows_.*\\.zip$",
+    "_darwin_.*\\.pkg$"
+   ],
+   "about": "The Winlink client this server uses; Linux (PC, Pi 64-bit and Pi 32-bit), Windows and Mac."
+  },
+  {
+   "id": "direwolf",
+   "name": "Direwolf (packet and APRS)",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "wb2osz/direwolf",
+   "assets": [
+    "\\.zip$",
+    "\\.exe$"
+   ],
+   "about": "Sound-card packet modem and APRS.",
+   "source_zip": true
+  },
+  {
+   "id": "fldigi",
+   "name": "fldigi",
+   "category": "6-ham-radio",
+   "method": "sourceforge",
+   "project": "fldigi",
+   "path": "/fldigi/",
+   "files": [
+    "^fldigi-(?P<ver>[\\d.]+)_x64-setup\\.exe$",
+    "^fldigi-(?P<ver>[\\d.]+)\\.tar\\.gz$"
+   ],
+   "about": "Digital modes (PSK, MFSK, Olivia and more)."
+  },
+  {
+   "id": "flmsg",
+   "name": "flmsg",
+   "category": "6-ham-radio",
+   "method": "sourceforge",
+   "project": "fldigi",
+   "path": "/flmsg/",
+   "files": [
+    "^flmsg-(?P<ver>[\\d.]+).*setup\\.exe$",
+    "^flmsg-(?P<ver>[\\d.]+)\\.tar\\.gz$"
+   ],
+   "about": "ICS and radiogram forms over fldigi."
+  },
+  {
+   "id": "flrig",
+   "name": "flrig",
+   "category": "6-ham-radio",
+   "method": "sourceforge",
+   "project": "fldigi",
+   "path": "/flrig/",
+   "files": [
+    "^flrig-(?P<ver>[\\d.]+).*setup\\.exe$",
+    "^flrig-(?P<ver>[\\d.]+)\\.tar\\.gz$"
+   ],
+   "about": "Rig control for fldigi."
+  },
+  {
+   "id": "wsjtx",
+   "name": "WSJT-X",
+   "category": "6-ham-radio",
+   "method": "sourceforge",
+   "project": "wsjt",
+   "path": "/",
+   "files": [
+    "^wsjtx-(?P<ver>[\\d.]+)-win64\\.exe$",
+    "^wsjtx_(?P<ver>[\\d.]+)_amd64\\.deb$",
+    "^wsjtx-(?P<ver>[\\d.]+)-Darwin\\.dmg$"
+   ],
+   "about": "FT8, FT4 and other weak-signal modes."
+  },
+  {
+   "id": "chirp",
+   "name": "CHIRP (radio programming)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "about": "Programs most handheld and mobile radios.",
+   "where": "chirpmyradio.com/projects/chirp/wiki/Download: 'Download the latest CHIRP-next build'. Save the Windows installer .exe, the Windows .zip (portable), the macOS .app.zip and the .whl (Linux: pipx install it) into this folder. The CHIRP archive blocks automatic downloads (403)."
+  },
+  {
+   "id": "freescan",
+   "name": "FreeSCAN (Uniden scanner programming)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "about": "Free Windows program that programs and controls Uniden scanners (BCT15X, BCD996XT/T/P2, BCD396XT/T, BC346XT, BCT15, UBC3500XLT and others; not the BCD436HP/536HP or SDS series). Can import channels from RadioReference with a subscription.",
+   "where": "sites.google.com/site/sixspotsoftware/downloads (Sixspot Software, the FreeSCAN page; the installer is on Google Drive, so add it here by hand). Also save the user guide: wiki.radioreference.com/index.php/FreeSCAN_User_Guide (print to PDF)."
+  },
+  {
+   "id": "qdmr",
+   "name": "qdmr (DMR radio programming, Linux and Mac)",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "hmatuschek/qdmr",
+   "assets": [
+    "x86_64\\.flatpak\\.zip$"
+   ],
+   "about": "Free open-source programming software for many DMR radios: AnyTone AT-D878UV/D868UVE/D578UV/D168UV, Radioddity GD-77/GD-73, TYT MD-380/390/UV380/UV390/2017, Retevis RT3S/RT82/RT84, BTECH DMR-6x2 and DM-1701, Baofeng RD-5R and DM-32UV, OpenGD77 firmware. Linux (flatpak) and Mac only; there is no Windows version, so on Windows use the maker's CPS. Added 30 Nov 2026."
+  },
+  {
+   "id": "dmrconfig",
+   "name": "dmrconfig (DMR codeplug tool, command line)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "about": "Free open-source command-line tool that reads, writes and edits codeplugs for TYT MD-380/390/UV380, Baofeng RD-5R, Radioddity GD-77, AnyTone D868UV and others. Text-file setup, good for copying one setup to many radios. Added 30 Nov 2026.",
+   "where": "github.com/OpenRTX/dmrconfig (no ready-made downloads: save the source .zip from the green Code button). On Linux or a Pi: sudo apt install dmrconfig. Save the README as a PDF too."
+  },
+  {
+   "id": "editcp",
+   "name": "editcp (TYT MD-380/390 codeplug editor)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "about": "Free open-source codeplug editor for TYT MD-380, MD-390, MD-UV380/390, MD-2017 and Retevis RT3/RT3S/RT82 (Windows and Linux). Added 30 Nov 2026.",
+   "where": "github.com/DaleFarnsworth-DMR/editcp: the README links the Windows installer and Linux download. Save both here."
+  },
+  {
+   "id": "hamlib",
+   "name": "Hamlib (rig control; memories on HF radios over CAT)",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "Hamlib/Hamlib",
+   "assets": [
+    "^hamlib-w64-[\\d.]+\\.exe$",
+    "^hamlib-w64-[\\d.]+\\.zip$",
+    "^SHA256SUM-w64-[\\d.]+$"
+   ],
+   "about": "Free open-source radio control library with the rigctl command-line tool. Controls most HF radios (Icom, Kenwood, Yaesu FT-891 and others) over the CAT cable, including reading and writing memory channels on many models: a fallback when the paid programmer isn't to hand. Windows 64-bit installer and zip; Linux: sudo apt install libhamlib-utils. Added 30 Nov 2026."
+  },
+  {
+   "id": "icom-cs705",
+   "name": "Icom CS-705 (IC-705 programming)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "about": "Icom's free Windows programming software for the IC-705 (memories, settings, D-STAR repeater list). Icom offers a CS- program for most of its radios: add others for radios you own. Added 30 Nov 2026.",
+   "where": "icomamerica.com/support/firmware_driver/ (search CS-705; or icomjapan.com/support/firmware_driver/). Save the latest CS-705 zip, the IC-705 USB driver (it also covers the ID-52A, IC-905 and others) and the CS-705 instructions PDF. Read Icom's 'Regarding this Download Service' terms when you download."
+  },
+  {
+   "id": "kenwood-mcp",
+   "name": "Kenwood MCP-2A, MCP-6A and MCP-D74 (Kenwood ham radio programming)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "about": "Kenwood's free Windows programming software for its amateur radios: MCP-2A for the TM-V71A and TM-D710A, MCP-6A for the TM-D710G, MCP-D74 for the TH-D74. Not for Kenwood commercial (TK) radios: their KPG software is dealer-licensed and stays off the kit. Kenwood's terms ask for its written approval before the software is passed on to others, so this item is for the station's own radios: keep it out of any public copy of the kit. Added 30 Nov 2026.",
+   "where": "Kenwood's own pages: kenwood.com/i/products/info/amateur/mcp_2a.html (M2A322.zip), kenwood.com/i/products/info/amateur/mcp6a_e.html (M6A103.zip), kenwood.com/i/products/info/amateur/mcpd74_e.html (MCP-D74_V103.zip). Each page has the terms to agree to before downloading. Also save the Kenwood USB driver for the TH-D74."
+  },
+  {
+   "id": "uniden-sentinel",
+   "name": "Uniden Sentinel (Uniden scanner programming)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "about": "Uniden's free Windows software for its newer scanners (BCD436HP, BCD536HP, SDS100, SDS150, SDS200 and others) and their database updates. Older scanners such as the BCD996P2 use FreeSCAN (above). Added 30 Nov 2026.",
+   "where": "info.uniden.com/twiki/bin/view/UnidenMan4/BCDx36HPSentinel (or uniden.com support for your model). Save the Sentinel installer and the USB driver. Database updates need internet: refresh them before a deployment."
+  },
+  {
+   "id": "sdr-software",
+   "name": "SDR software added by hand (dump1090 for Windows)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "folder": "SDR software",
+   "about": "The SDR program that has no download page any more: dump1090-win.1.10.3010.14.zip, the build the air band go box's ADS-B map runs (616,288 bytes, SHA-256 583ff843b2fe39212eb4d3ebd7e3721ffcc0ee1f3bc7be4dc0507d2350367834; check after copying). The other SDR programs (SDRangel, SDR++, SDR#, rtl-sdr tools, Zadig, OpenCPN, Virtual Radar Server and its plugins) are downloaded by the kit itself, just below. 28 Nov 2026.",
+   "where": "UHF/VHF laptop: Desktop\\Raw Software Firmware Manuals and Info\\SDR Software\\dump1090\\ (the MalcolmRobb Windows build)."
+  },
+  {
+   "id": "sdrangel",
+   "name": "SDRangel",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "f4exb/sdrangel",
+   "assets": [
+    "-win64\\.exe$",
+    "_ubuntu-26\\.04_amd64\\.deb$"
+   ],
+   "about": "SDR receiver with many decoders in one program, including ADS-B aircraft and AIS ships on one map (Windows, and Ubuntu 26.04 like this server). For the air band and marine go box. Added 28 Nov 2026."
+  },
+  {
+   "id": "sdrpp",
+   "name": "SDR++",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "AlexandreRouma/SDRPlusPlus",
+   "assets": [
+    "^sdrpp_windows_x64\\.zip$",
+    "^sdrpp_ubuntu_resolute_amd64\\.deb$",
+    "^sdrpp_debian_bookworm_aarch64\\.deb$"
+   ],
+   "about": "Light, fast general SDR receiver (Windows zip, Ubuntu 26.04, and Raspberry Pi 64-bit). The project publishes rolling 'nightly' builds, which is what this keeps. Added 28 Nov 2026."
+  },
+  {
+   "id": "sdrsharp",
+   "name": "SDR# (SDRSharp)",
+   "category": "6-ham-radio",
+   "method": "fixed",
+   "urls": [
+    "https://airspy.com/downloads/sdrsharp-x86.zip",
+    "https://airspy.com/downloads/sdrsharp-x64.zip"
+   ],
+   "about": "Popular Windows SDR receiver from Airspy (works with RTL-SDR dongles). 32-bit and 64-bit zips; unzip and run, then run install-rtlsdr inside it for the dongle driver. Checked for a new copy monthly. Added 28 Nov 2026."
+  },
+  {
+   "id": "rtl-sdr-tools",
+   "name": "rtl-sdr tools for Windows (osmocom)",
+   "category": "6-ham-radio",
+   "method": "index",
+   "url": "https://ftp.osmocom.org/binaries/windows/rtl-sdr/",
+   "files": [
+    "^rtl-sdr-64bit-\\d{8}\\.zip$",
+    "^rtl-sdr-32bit-\\d{8}\\.zip$"
+   ],
+   "newest_file": "(\\d{8})",
+   "about": "Command-line tools for RTL-SDR dongles: rtl_test (check a dongle), rtl_eeprom (give each dongle its own serial, needed when several run on one computer), rtl_tcp, rtl_fm. Osmocom's weekly Windows builds, newest kept. Added 28 Nov 2026."
+  },
+  {
+   "id": "zadig",
+   "name": "Zadig (USB driver installer)",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "pbatard/libwdi",
+   "assets": [
+    "^zadig-[\\d.]+\\.exe$"
+   ],
+   "about": "Puts the WinUSB driver on an RTL-SDR dongle so SDR programs can use it (Windows). Added 28 Nov 2026."
+  },
+  {
+   "id": "opencpn",
+   "name": "OpenCPN (chart plotter)",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "OpenCPN/OpenCPN",
+   "assets": [
+    "_setup\\.exe$",
+    "\\.pkg$"
+   ],
+   "about": "Chart plotter for Windows and Mac: shows ships from an AIS receiver on a nautical chart. For the marine side of the air band and marine go box. Added 28 Nov 2026."
+  },
+  {
+   "id": "virtual-radar-server",
+   "name": "Virtual Radar Server and plugins",
+   "category": "6-ham-radio",
+   "method": "fixed",
+   "version": "2.4.4",
+   "urls": [
+    "https://www.virtualradarserver.co.uk/Files/VirtualRadarSetup.exe",
+    "https://www.virtualradarserver.co.uk/Files/VirtualRadarSetup-x64.exe",
+    "https://www.virtualradarserver.co.uk/Files/TileServerCachePluginSetup.exe",
+    "https://www.virtualradarserver.co.uk/Files/WebAdminPluginSetup.exe",
+    "https://www.virtualradarserver.co.uk/Files/DatabaseWriterPluginSetup.exe",
+    "https://www.virtualradarserver.co.uk/Files/DatabaseEditorPluginSetup.exe",
+    "https://www.virtualradarserver.co.uk/Files/CustomContentPluginSetup.exe"
+   ],
+   "about": "The aircraft map the air band go box runs (2.4.4, the last release, Dec 2019): 32- and 64-bit installers, plus the Tile Server Cache plugin (offline map tiles), Web Admin, Database Writer, Database Editor and Custom Content plugins. Install the program first, then the plugins. Added 28 Nov 2026."
+  },
+  {
+   "id": "radio-manuals",
+   "name": "Radio manuals",
+   "category": "7-manuals",
+   "method": "manual",
+   "about": "Owner and programming manuals for the radios in use.",
+   "where": "From the owner's laptop: Documents\\Baofeng, Icom, Kenwood, Yaesu. Add more from the makers' support pages."
+  },
+  {
+   "id": "vehicle-manuals",
+   "name": "Vehicle service manuals",
+   "category": "7-manuals",
+   "method": "manual",
+   "about": "Owner and service manuals; also the US Army TM 9-8000 'Principles of Automotive Vehicles'.",
+   "where": "Makers' owner sites for common local models; Army TMs from public archives (check the distribution statement)."
+  },
+  {
+   "id": "software-manuals",
+   "name": "Software manuals",
+   "category": "7-manuals",
+   "method": "manual",
+   "about": "Manuals for the programs in this kit (Ubuntu Server guide, UniFi, MikroTik, OPNsense and others).",
+   "where": "Each maker's documentation site; save as PDF."
+  },
+  {
+   "id": "manuals-elecraft",
+   "name": "Radio manuals: Elecraft",
+   "category": "7-manuals",
+   "method": "crawl",
+   "every_days": 90,
+   "keep": 1,
+   "pause": 1.0,
+   "start": [
+    "https://elecraft.com/pages/manuals-downloads"
+   ],
+   "follow_prefix": [
+    "https://elecraft.com/pages/"
+   ],
+   "file_prefix": [
+    "https://ftp.elecraft.com/"
+   ],
+   "depth": 0,
+   "about": "Every Elecraft manual linked from the maker's download page (K4, K3S, KX3, KX2, amplifiers). Collected automatically every 3 months; only what the maker offers freely."
+  },
+  {
+   "id": "manuals-xiegu",
+   "name": "Radio manuals: Xiegu",
+   "category": "7-manuals",
+   "method": "crawl",
+   "every_days": 90,
+   "keep": 1,
+   "pause": 1.0,
+   "start": [
+    "https://radioddity.com/pages/xiegu-download"
+   ],
+   "follow_prefix": [
+    "https://radioddity.com/pages/xiegu-download"
+   ],
+   "file_prefix": [
+    "https://radioddity.s3.amazonaws.com/",
+    "https://xiegu-x5105.s3.amazonaws.com/"
+   ],
+   "depth": 0,
+   "about": "Xiegu G90, G106, X5105, X6100, X6200 and more, from the US dealer's download page. Collected automatically every 3 months; only what the maker offers freely."
+  },
+  {
+   "id": "manuals-alinco",
+   "name": "Radio manuals: Alinco",
+   "category": "7-manuals",
+   "method": "crawl",
+   "every_days": 90,
+   "keep": 1,
+   "pause": 1.0,
+   "keep_query": true,
+   "start": [
+    "https://alinco.com/download-archive/?download-tab=instructions"
+   ],
+   "follow_prefix": [
+    "https://alinco.com/download-article/?post_id="
+   ],
+   "file_prefix": [
+    "https://alinco.com/wp-content/uploads/"
+   ],
+   "depth": 1,
+   "max_pages": 320,
+   "about": "Alinco instruction manuals from the maker's download archive (some catalogs come along). Collected automatically every 3 months; only what the maker offers freely."
+  },
+  {
+   "id": "manuals-uniden",
+   "name": "Radio manuals: Uniden (scanners, CB)",
+   "category": "7-manuals",
+   "method": "crawl",
+   "every_days": 90,
+   "keep": 1,
+   "pause": 1.0,
+   "start": [
+    "https://support.uniden.com/support/solutions/articles/153000219059-product-owners-manuals"
+   ],
+   "follow_prefix": [],
+   "file_prefix": [
+    "https://www.uniden.info/download/ompdf/"
+   ],
+   "depth": 0,
+   "about": "Uniden owner's manuals: scanners (SDS100/200, BCD series) and CB radios. Collected automatically every 3 months; only what the maker offers freely."
+  },
+  {
+   "id": "manuals-midland",
+   "name": "Radio manuals: Midland (GMRS, FRS, CB)",
+   "category": "7-manuals",
+   "method": "crawl",
+   "every_days": 90,
+   "keep": 1,
+   "pause": 1.0,
+   "start": [
+    "https://support.midlandusa.com/hc/en-us/sections/31432841490839-Digital-Owners-Manuals",
+    "https://support.midlandusa.com/hc/en-us/sections/31432841490839-Digital-Owners-Manuals?page=2"
+   ],
+   "follow_prefix": [
+    "https://support.midlandusa.com/hc/en-us/articles/"
+   ],
+   "file_prefix": [
+    "https://cdn.shopify.com/s/files/1/0531/2856/0817/files/"
+   ],
+   "depth": 1,
+   "max_pages": 80,
+   "about": "Midland GMRS/FRS/CB owner's manuals (the ones Midland offers as PDF files). Collected automatically every 3 months; only what the maker offers freely."
+  },
+  {
+   "id": "manuals-flexradio",
+   "name": "Radio manuals: FlexRadio",
+   "category": "7-manuals",
+   "method": "crawl",
+   "every_days": 90,
+   "keep": 1,
+   "pause": 1.0,
+   "start": [
+    "https://www.flexradio.com/documentation/"
+   ],
+   "follow_prefix": [
+    "https://www.flexradio.com/documentation/"
+   ],
+   "file_prefix": [
+    "https://edge.flexradio.com/www/uploads/",
+    "https://edge.flexradio.com/www/offload/"
+   ],
+   "depth": 2,
+   "max_pages": 200,
+   "about": "FlexRadio manuals and guides (also some release notes). Collected automatically every 3 months; only what the maker offers freely."
+  },
+  {
+   "id": "manuals-uv5r",
+   "name": "Radio manuals: Baofeng UV-5R (Miklor)",
+   "category": "7-manuals",
+   "method": "manual",
+   "about": "The UV-5R manuals, including the plain-English annotated one: the radio people most often bring.",
+   "where": "Miklor's site doesn't allow automatic downloads (it answers our downloader with code 465), so these are added by hand. In a browser, save these three files: https://www.miklor.com/UV5R/pdf/UV5R_Manual.pdf, https://www.miklor.com/UV5R/pdf/UV5R_v1.0.pdf and https://www.miklor.com/UV5R/pdf/UV5R_v1.0-annotated_by_KC9HI.pdf. Then copy them into this folder (Recovery Kit, 7-manuals, the UV-5R folder) on the server, or with File Browser."
+  },
+  {
+   "id": "manual-sources",
+   "name": "Where to find more manuals (with internet)",
+   "category": "7-manuals",
+   "method": "manual",
+   "about": "Sources not copied automatically (they need a browser, a search, or the owner's permission).",
+   "where": "Radios: Icom (icomamerica.com/support/manual), Kenwood (manual.kenwood.com), Yaesu (yaesu.com, product pages), BTECH/Baofeng (baofengtech.com), AnyTone, TYT, Retevis, Wouxun, Cobra, Whistler. Hobby archives: KB7TBT (qsl.net/k/kb7tbt/manuals), KO4BB (ko4bb.com), BAMA vintage (bama.edebris.com), Repeater-Builder (repeater-builder.com), RadioReference wiki. Vehicles: iFixit (also a Kiwix book), Operation CHARM (charm.li, view online), carmakers' owner-manual sites, Chilton through the public library, US Army TMs marked Distribution A (TM 9-8000). Generators: Honda Power, Champion, Generac owner-manual pages."
+  },
+  {
+   "id": "direwolf-guide",
+   "name": "Direwolf user guide",
+   "category": "7-manuals",
+   "method": "fixed",
+   "urls": [
+    "https://github.com/wb2osz/direwolf/raw/master/doc/User-Guide.pdf"
+   ],
+   "optional_urls": [
+    "https://github.com/wb2osz/direwolf/raw/master/doc/Raspberry-Pi-APRS.pdf"
+   ],
+   "about": "How to set up Direwolf for packet and APRS."
+  },
+  {
+   "id": "aredn-docs",
+   "name": "AREDN documentation",
+   "category": "7-manuals",
+   "method": "fixed",
+   "urls": [
+    "https://arednmesh.readthedocs.io/_/downloads/en/latest/pdf/"
+   ],
+   "about": "The full AREDN manual as a PDF.",
+   "save_as": [
+    "AREDN-documentation.pdf"
+   ]
+  },
+  {
+   "id": "python-docs",
+   "name": "Python documentation",
+   "category": "7-manuals",
+   "method": "index",
+   "url": "https://docs.python.org/3/download.html",
+   "files": [
+    "^python-[\\d.]+-docs-pdf-letter\\.zip$",
+    "^python-[\\d.]+-docs-html\\.zip$"
+   ],
+   "newest_file": "python-([\\d.]+)-docs",
+   "about": "The full Python manuals (PDF and HTML)."
+  },
+  {
+   "id": "progit",
+   "name": "Pro Git (book)",
+   "category": "7-manuals",
+   "method": "github",
+   "repo": "progit/progit2",
+   "assets": [
+    "\\.pdf$",
+    "\\.epub$"
+   ],
+   "about": "The complete Git book (free licence)."
+  },
+  {
+   "id": "kiwix-desktop",
+   "name": "Kiwix Desktop (reads the library's ZIM books)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://download.kiwix.org/release/kiwix-desktop/",
+   "files": [
+    "^kiwix-desktop_windows_x64_[\\d.]+\\.zip$",
+    "^kiwix-desktop_x86_64_[\\d.]+\\.appimage$"
+   ],
+   "newest_file": "_([\\d.]+)\\.(?:zip|appimage)$",
+   "sidecar": ".sha256",
+   "about": "Open any ZIM book from this library on a Windows or Linux computer, with no server and no internet (added 2026-10-19)."
+  },
+  {
+   "id": "kiwix-android",
+   "name": "Kiwix for Android (phone app file)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://download.kiwix.org/release/kiwix-android/",
+   "files": [
+    "^kiwix-[\\d.]+\\.apk$"
+   ],
+   "newest_file": "^kiwix-([\\d.]+)\\.apk$",
+   "sidecar": ".sha256",
+   "about": "Install on Android phones and tablets straight from the file (allow 'install unknown apps'); reads ZIM books copied to the phone."
+  },
+  {
+   "id": "kiwix-tools",
+   "name": "kiwix-tools (kiwix-serve)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://download.kiwix.org/release/kiwix-tools/",
+   "files": [
+    "^kiwix-tools_linux-x86_64-[\\d.]+\\.tar\\.gz$",
+    "^kiwix-tools_linux-aarch64-[\\d.]+\\.tar\\.gz$",
+    "^kiwix-tools_win-[a-z0-9_]+-[\\d.]+\\.zip$",
+    "^kiwix-tools_macos-[a-z0-9_]+-[\\d.]+\\.tar\\.gz$"
+   ],
+   "newest_file": "-([\\d.]+)\\.(?:tar\\.gz|zip)$",
+   "sidecar": ".sha256",
+   "about": "Serve a copy of the library from any Linux PC, Raspberry Pi (aarch64), Windows laptop or Mac: kiwix-serve --port 8080 *.zim. The personal edition brings these from here (2026-10-21: macOS added)."
+  },
+  {
+   "id": "meshtastic-firmware",
+   "name": "Meshtastic firmware",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "meshtastic/firmware",
+   "assets": [
+    "^firmware-.*\\.zip$"
+   ],
+   "about": "Off-grid text messaging on cheap LoRa radios. Firmware for the common boards (flash with the web flasher or the Python tool)."
+  },
+  {
+   "id": "meshtastic-android",
+   "name": "Meshtastic for Android (phone app file)",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "meshtastic/Meshtastic-Android",
+   "assets": [
+    "fdroid.*\\.apk$",
+    "google.*\\.apk$",
+    "\\.apk$"
+   ],
+   "about": "The phone app for Meshtastic radios (Bluetooth). Install straight from the file."
+  },
+  {
+   "id": "js8call",
+   "name": "JS8Call",
+   "category": "6-ham-radio",
+   "method": "github",
+   "repo": "JS8Call-improved/JS8Call-improved",
+   "assets": [
+    "(?i)installer\\.exe$",
+    "\\.dmg$",
+    "x86_64\\.AppImage$",
+    "aarch64\\.AppImage$"
+   ],
+   "about": "Keyboard-to-keyboard messaging over HF that gets through weak conditions (Windows, Mac, Linux, Pi 64-bit via the aarch64 AppImage). The maintained JS8Call-improved project; the original is no longer developed."
+  },
+  {
+   "id": "varac",
+   "name": "VarAC (chat over VARA)",
+   "category": "6-ham-radio",
+   "method": "manual",
+   "about": "Windows chat and messaging program that uses VARA HF/FM (Linux and Pi through Wine).",
+   "where": "varac-hamradio.com/varac-releases (installer and zip are on Dropbox). Add them here by hand."
+  },
+  {
+   "id": "organic-maps",
+   "name": "Organic Maps for Android (phone app file)",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "organicmaps/organicmaps",
+   "assets": [
+    "\\.apk$"
+   ],
+   "about": "Offline maps and directions on Android phones (download the California map once while online)."
+  },
+  {
+   "id": "osmand",
+   "name": "OsmAnd for Android (phone app file)",
+   "category": "5-utilities",
+   "method": "index",
+   "url": "https://download.osmand.net/releases/",
+   "files": [
+    "^net\\.osmand-[\\d.]+-\\d+\\.apk$"
+   ],
+   "newest_file": "net\\.osmand-([\\d.]+)-",
+   "about": "Offline maps with topo and trails on Android; install straight from the file."
+  },
+  {
+   "id": "fdroid",
+   "name": "F-Droid (app store from a file)",
+   "category": "5-utilities",
+   "method": "fixed",
+   "urls": [
+    "https://f-droid.org/F-Droid.apk"
+   ],
+   "about": "Open-source Android app store; install from the file to get more free apps where there is internet."
+  },
+  {
+   "id": "tftpd64",
+   "name": "Tftpd64 (TFTP server)",
+   "category": "3-network",
+   "method": "github",
+   "repo": "PJO2/tftpd64",
+   "assets": [
+    "\\.exe$",
+    "\\.zip$"
+   ],
+   "about": "Windows TFTP/DHCP server for rescuing a router or AREDN node that only takes firmware over TFTP."
+  },
+  {
+   "id": "iperf3-win",
+   "name": "iperf3 for Windows",
+   "category": "3-network",
+   "method": "github",
+   "repo": "ar51an/iperf3-win-builds",
+   "assets": [
+    "win64.*\\.zip$"
+   ],
+   "about": "Measures the real speed of a link (Wi-Fi, mesh, Starlink) between two computers."
+  },
+  {
+   "id": "winmtr",
+   "name": "WinMTR",
+   "category": "3-network",
+   "method": "github",
+   "repo": "White-Tiger/WinMTR",
+   "assets": [
+    "\\.zip$",
+    "\\.exe$"
+   ],
+   "about": "Shows where along the path packets are lost (traceroute + ping in one)."
+  },
+  {
+   "id": "rescuezilla",
+   "name": "Rescuezilla",
+   "category": "2-rescue-tools",
+   "method": "github",
+   "repo": "rescuezilla/rescuezilla",
+   "assets": [
+    "64bit\\..*noble.*\\.iso$",
+    "64bit\\..*\\.iso$"
+   ],
+   "about": "Point-and-click disk imaging and restore (Clonezilla-compatible) from a USB stick."
+  },
+  {
+   "id": "virtualbox",
+   "name": "VirtualBox",
+   "category": "5-utilities",
+   "method": "index",
+   "version_text": "https://download.virtualbox.org/virtualbox/LATEST-STABLE.TXT",
+   "version_re": "([\\d.]+)",
+   "url": "https://download.virtualbox.org/virtualbox/{ver}/",
+   "files": [
+    "^VirtualBox-{ver}-\\d+-Win\\.exe$",
+    "^VirtualBox-{ver}-\\d+-macOSArm64\\.dmg$",
+    "^VirtualBox-{ver}-\\d+-OSX\\.dmg$"
+   ],
+   "sums": "SHA256SUMS",
+   "about": "Run a saved system image (even this server's) on any Windows or Mac laptop."
+  },
+  {
+   "id": "calibre",
+   "name": "Calibre (ebooks)",
+   "category": "5-utilities",
+   "method": "github",
+   "repo": "kovidgoyal/calibre",
+   "assets": [
+    "^calibre-64bit-[\\d.]+\\.msi$",
+    "^calibre-[\\d.]+\\.dmg$",
+    "^calibre-[\\d.]+-x86_64\\.txz$"
+   ],
+   "about": "Reads and converts ebooks (EPUB, MOBI, PDF) on Windows, Mac and Linux."
+  },
+  {
+   "id": "ubuntu-mirror",
+   "name": "Ubuntu LTS packages (main, restricted)",
+   "category": "8-software-mirrors",
+   "method": "debmirror",
+   "host": "archive.ubuntu.com",
+   "root": "ubuntu",
+   "dists": [
+    "resolute",
+    "resolute-updates",
+    "resolute-security"
+   ],
+   "sections": [
+    "main",
+    "restricted"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "keyring": "ubuntu-archive-keyring.gpg",
+   "expect_gb": 120,
+   "every_days": 14,
+   "how": "On an Ubuntu 26.04 PC on the shelter network, use this line in /etc/apt/sources.list.d/offline.list:\n  deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://192.168.208.83/recovery/8-software-mirrors/ubuntu resolute resolute-updates resolute-security main restricted\n(the address is the kit's folder for this mirror)",
+   "about": "Ubuntu 26.04 LTS packages, 64-bit PC, so apt install works with no internet.",
+   "folder": "ubuntu"
+  },
+  {
+   "id": "debian-mirror",
+   "name": "Debian stable packages",
+   "category": "8-software-mirrors",
+   "method": "debmirror",
+   "host": "deb.debian.org",
+   "root": "debian",
+   "dists": [
+    "trixie",
+    "trixie-updates"
+   ],
+   "sections": [
+    "main",
+    "contrib",
+    "non-free-firmware"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "keyring": "debian-archive-keyring.gpg",
+   "expect_gb": 150,
+   "every_days": 14,
+   "how": "deb http://192.168.208.83/recovery/8-software-mirrors/debian trixie trixie-updates main contrib non-free-firmware",
+   "about": "Debian 13 (trixie) packages, 64-bit PC.",
+   "folder": "debian"
+  },
+  {
+   "id": "debian-security-mirror",
+   "name": "Debian security updates",
+   "category": "8-software-mirrors",
+   "method": "debmirror",
+   "host": "deb.debian.org",
+   "root": "debian-security",
+   "dists": [
+    "trixie-security"
+   ],
+   "sections": [
+    "main",
+    "contrib",
+    "non-free-firmware"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "keyring": "debian-archive-keyring.gpg",
+   "expect_gb": 10,
+   "every_days": 7,
+   "how": "deb http://192.168.208.83/recovery/8-software-mirrors/debian-security trixie-security main contrib non-free-firmware",
+   "about": "Security fixes for Debian 13.",
+   "folder": "debian-security"
+  },
+  {
+   "id": "docker-mirror",
+   "name": "Docker Engine packages (Ubuntu)",
+   "category": "8-software-mirrors",
+   "method": "debmirror",
+   "host": "download.docker.com",
+   "root": "linux/ubuntu",
+   "dists": [
+    "resolute",
+    "noble"
+   ],
+   "sections": [
+    "stable"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "key_url": "https://download.docker.com/linux/ubuntu/gpg",
+   "key_fingerprint": "9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88",
+   "plain": true,
+   "expect_gb": 5,
+   "every_days": 30,
+   "how": "To install Docker with no internet, on Ubuntu 26.04:\n  deb [trusted=yes] http://192.168.208.83/recovery/8-software-mirrors/docker-ubuntu resolute stable\n(or copy Docker's key from this kit's state folder and use signed-by instead of trusted=yes)",
+   "about": "Docker Engine, Compose and Buildx packages, to rebuild this server.",
+   "folder": "docker-ubuntu"
+  },
+  {
+   "id": "docker-images",
+   "name": "This server's Docker images",
+   "category": "9-rebuild-this-server",
+   "method": "docker_save",
+   "every_days": 7,
+   "extra_images": ["ghcr.io/openzim/zimit:3.1.3", "ghcr.io/openzim/youtube:latest"],
+   "about": "Every image the server's containers run (Kiwix, nginx, Pat, the forms program and others). Load one back with docker load -i FILE.tar."
+  },
+  {
+   "id": "server-install",
+   "name": "Install a new server",
+   "category": "9-rebuild-this-server",
+   "method": "installkit",
+   "every_days": 1,
+   "about": "Start here to build another server like this one: START-HERE.txt, the install guide with pictures (Windows, Mac and Linux steps), get-server.sh, and this server's program files (handed out with a code from the Manager's 'Share with a new server' card). Made on this station from its own signed files whenever its version changes; it holds no passwords or evacuee data.",
+   "where": "Made by this station after each update (only from files that match its signed release)."
+  },
+  {
+   "id": "boot-stick-image",
+   "name": "Boot stick image (this server's own version)",
+   "category": "9-rebuild-this-server",
+   "method": "bootstick",
+   "about": "The signed image the Manager's Make a boot stick card writes onto a USB stick, for this server's own version, fetched through the project hub while there is internet and kept in boot-sticks/<version>/ so boot sticks can be made offline. Signature and fingerprints are checked before it is kept. It keeps 10 GB (or 10% of the drive) free.",
+   "every_days": 1,
+   "retry_hours": 3
+  },
+  {
+   "id": "utm-mac",
+   "name": "UTM (Mac, newest)",
+   "category": "9-rebuild-this-server",
+   "method": "github",
+   "repo": "utmapp/UTM",
+   "assets": [
+    "^UTM\\.dmg$"
+   ],
+   "about": "Runs this project's boot stick system as a virtual machine on a Mac with an Apple chip (M1 and later), which cannot start from a USB stick. This version needs a recent macOS (12 or later at 5.0)."
+  },
+  {
+   "id": "utm-mac-older",
+   "name": "UTM 4.7.4 (Mac, for macOS 11)",
+   "category": "9-rebuild-this-server",
+   "method": "fixed",
+   "version": "4.7.4",
+   "urls": [
+    "https://github.com/utmapp/UTM/releases/download/v4.7.4/UTM.dmg"
+   ],
+   "save_as": [
+    "UTM-4.7.4.dmg"
+   ],
+   "about": "The last UTM for Macs still on macOS 11 Big Sur."
+  },
+  {
+   "id": "t2-mac-kernel",
+   "name": "T2 Mac kernel (for building boot sticks)",
+   "folder": "t2-mac-kernel",
+   "category": "9-rebuild-this-server",
+   "method": "github",
+   "repo": "t2linux/T2-Ubuntu-Kernel",
+   "assets": [
+    "^linux-image-.*-t2-resolute(-xanmod\\d+)?_.*_amd64\\.deb$",
+    "^linux-headers-.*-t2-resolute(-xanmod\\d+)?_.*_amd64\\.deb$"
+   ],
+   "sums": "^sha256-resolute$",
+   "about": "The community kernel that gives 2018-2020 Intel Macs with the T2 chip their built-in keyboard, trackpad and drive. The boot stick build puts it on the stick (menu choice 6), so a station can build a Mac-ready stick with no internet."
+  }
+ ],
+ "radio_chart": {
+  "intro": "Type your model in the search box, or find the make, then the model. Each model says which program to open, which cable and driver it needs, and links to the files below. Before writing anything to a radio, read the radio first and save that file: it is your way back.",
+  "makes": [
+   {
+    "make": "Kenwood",
+    "chirp": "Kenwood",
+    "rows": [
+     {
+      "models": "TM-D710A, TM-V71A",
+      "use": [
+       "kenwood-mcp",
+       "chirp",
+       "usb-serial-drivers"
+      ],
+      "program": "MCP-2A (Kenwood), or CHIRP",
+      "cable": "PG-5G type cable; USB programming-cable drivers"
+     },
+     {
+      "models": "TM-D710G / TM-D710GA",
+      "use": [
+       "kenwood-mcp",
+       "chirp",
+       "usb-serial-drivers"
+      ],
+      "program": "MCP-6A (Kenwood), or CHIRP (TM-D710G)",
+      "cable": "PG-5G type cable; USB programming-cable drivers"
+     },
+     {
+      "models": "TH-D74, TH-D75",
+      "use": [
+       "kenwood-mcp",
+       "chirp"
+      ],
+      "program": "MCP-D74 (Kenwood; MCP-D75 for the D75), or CHIRP",
+      "cable": "USB cable; Kenwood USB driver"
+     },
+     {
+      "models": "TH-F6A, TH-F7, TH-D7, TH-D72, TM-271/281/471, TM-D700, TM-V7",
+      "use": [
+       "chirp",
+       "usb-serial-drivers"
+      ],
+      "program": "CHIRP",
+      "cable": "The model's programming cable; USB programming-cable drivers"
+     },
+     {
+      "models": "TK and NX commercial radios",
+      "use": [
+       "chirp",
+       "usb-serial-drivers"
+      ],
+      "program": "CHIRP for the many TK models and the NX-800 in its list (below); others need Kenwood KPG software (dealer-licensed, on the station's own laptops only)",
+      "cable": "Kenwood KPG-22 type cable; USB programming-cable drivers"
+     },
+     {
+      "models": "HF radios (TS-2000, TS-480, TS-590, TS-890 and others)",
+      "use": [
+       "chirp",
+       "hamlib",
+       "usb-serial-drivers"
+      ],
+      "program": "CHIRP for the TS-2000 and TS-790E (TS-480/590 in older CHIRP builds); Hamlib (rigctl) for memories over CAT on the others",
+      "cable": "USB or serial CAT cable; Silicon Labs driver for most newer Kenwoods"
+     }
+    ],
+    "other": "Not listed: search CHIRP's Kenwood models below."
+   },
+   {
+    "make": "Yaesu",
+    "chirp": "Yaesu",
+    "rows": [
+     {
+      "models": "FT-891, FT-991A, FT-710, FTdx10, FTdx101",
+      "use": [
+       "hamlib",
+       "usb-serial-drivers"
+      ],
+      "program": "RT Systems on the radio laptops; Hamlib (rigctl) as a free fallback for memories",
+      "cable": "USB cable; Silicon Labs CP210x driver"
+     },
+     {
+      "models": "FTM-6000, FTM-200, FTM-400",
+      "use": [],
+      "program": "RT Systems on the radio laptops, or Yaesu's ADMS software where Yaesu offers it (the model's Files page on yaesu.com)",
+      "cable": "The model's cable"
+     },
+     {
+      "models": "FT3D, FT5D, FT2D, FT-1D, FTM-300DR, FTM-350, FT-60, FT-65, FT-70D, FT-4X, FT-2900, FT-7800/7900, FT-8800/8900, FT-817/818/857/897, VX series",
+      "use": [
+       "chirp",
+       "usb-serial-drivers"
+      ],
+      "program": "CHIRP",
+      "cable": "The model's programming or USB cable; USB programming-cable drivers"
+     }
+    ],
+    "other": "Not listed: search CHIRP's Yaesu models below, then RT Systems."
+   },
+   {
+    "make": "Icom",
+    "chirp": "Icom",
+    "rows": [
+     {
+      "models": "IC-705",
+      "use": [
+       "icom-cs705",
+       "hamlib"
+      ],
+      "program": "CS-705 (Icom); Hamlib for memories over CAT",
+      "cable": "USB cable; Icom USB driver (saved with CS-705)"
+     },
+     {
+      "models": "IC-7300, IC-9700, IC-7100, ID-5100, ID-51, ID-4100, IC-2730 and the other models in CHIRP's list",
+      "use": [
+       "chirp",
+       "hamlib"
+      ],
+      "program": "CHIRP, or Icom's free CS- program for that model",
+      "cable": "USB cable or CI-V cable; Icom USB driver"
+     },
+     {
+      "models": "Other Icom radios (IC-F commercial series and newer models)",
+      "use": [
+       "hamlib",
+       "usb-serial-drivers"
+      ],
+      "program": "Icom's CS- program for that model (free for ham radios at icomamerica.com support; commercial CS-F software is licensed); Hamlib for HF radios",
+      "cable": "The model's cable"
+     }
+    ],
+    "other": "Icom makes a CS- program for most models: save the ones for radios you own."
+   },
+   {
+    "make": "Alinco",
+    "chirp": "Alinco",
+    "rows": [
+     {
+      "models": "DR-235T, DR-135T, DR-435T, DR-735T, DR-03T, DR-06T, DJ-G7, DJ-175, DJ-596",
+      "use": [
+       "chirp",
+       "usb-serial-drivers"
+      ],
+      "program": "CHIRP (Alinco's own software is on the radio laptops)",
+      "cable": "Programming cable; USB programming-cable drivers"
+     }
+    ],
+    "other": ""
+   },
+   {
+    "make": "Baofeng, BTECH, Radioddity, Retevis, Radtel, TIDRADIO, Wouxun, QYT, Quansheng, TYT and other analog radios",
+    "chirp": "",
+    "rows": [
+     {
+      "models": "UV-5R and its many relatives, BF-F8HP, UV-82, GMRS-50X1, UV-K5, KG-935G, TH-9800, KT8900D and hundreds more",
+      "use": [
+       "chirp",
+       "usb-serial-drivers"
+      ],
+      "program": "CHIRP: search your model below. Many sold under other names say \"use ...\": pick that model in CHIRP.",
+      "cable": "K-plug or the model's cable (an FTDI cable works best); USB programming-cable drivers"
+     }
+    ],
+    "other": "Almost every analog radio of these makes is in CHIRP.",
+    "short": "Baofeng and other analog"
+   },
+   {
+    "make": "DMR radios (AnyTone, TYT, Radioddity, Retevis, BTECH, Baofeng DMR)",
+    "chirp": "",
+    "rows": [
+     {
+      "models": "AnyTone AT-D878UV/D868UVE/D578UV/D168UV, BTECH DMR-6x2, Radioddity GD-77/GD-73, Baofeng RD-5R/DM-32UV",
+      "use": [
+       "qdmr",
+       "dmrconfig"
+      ],
+      "program": "qdmr on Linux or Mac, or dmrconfig; on Windows the maker's own CPS",
+      "cable": "The maker's USB cable"
+     },
+     {
+      "models": "TYT MD-380/390, MD-UV380/390, MD-2017, Retevis RT3/RT3S/RT82",
+      "use": [
+       "editcp",
+       "qdmr",
+       "dmrconfig"
+      ],
+      "program": "editcp (Windows or Linux), qdmr or dmrconfig",
+      "cable": "The maker's USB cable"
+     }
+    ],
+    "other": "Windows users without a listed program: use the maker's free CPS from its website.",
+    "short": "DMR"
+   },
+   {
+    "make": "Commercial and public-safety radios (Motorola, Harris, BK/RELM, Hytera, Vertex Standard, Kenwood NX, Icom IC-F)",
+    "chirp": "",
+    "rows": [
+     {
+      "models": "All models",
+      "use": [
+       "chirp"
+      ],
+      "program": "The maker's licensed CPS on the agency's or station's own laptops; nothing free fits. CHIRP covers a few older ones (Kenwood TK and NX-800, Icom IC-F621-2).",
+      "cable": "The maker's programming cable"
+     }
+    ],
+    "other": "Ask the radio's owner agency: most public-safety radios must be programmed by them.",
+    "short": "Motorola and commercial"
+   },
+   {
+    "make": "Midland and other GMRS radios",
+    "chirp": "Midland",
+    "rows": [
+     {
+      "models": "Midland DBR2500, CT-210; BTECH GMRS-50X1, GMRS-V2; Wouxun KG-935G, KG-1000G; Radioddity DB20-G, DB25-G; TIDRADIO TD-H3/H8-GMRS",
+      "use": [
+       "chirp",
+       "usb-serial-drivers"
+      ],
+      "program": "CHIRP",
+      "cable": "The model's cable"
+     },
+     {
+      "models": "Other Midland GMRS radios (MXT series, handhelds)",
+      "use": [],
+      "program": "Programmed from the radio itself; check the manual",
+      "cable": "None"
+     }
+    ],
+    "other": "",
+    "short": "GMRS"
+   },
+   {
+    "make": "Other HF radios (Elecraft, Xiegu, FlexRadio, Ten-Tec and others)",
+    "chirp": "",
+    "rows": [
+     {
+      "models": "All models",
+      "use": [
+       "hamlib",
+       "usb-serial-drivers"
+      ],
+      "program": "Hamlib (rigctl) for memories over CAT; the maker's free utility where offered (Elecraft Utility, FlexRadio SmartSDR)",
+      "cable": "USB or serial CAT cable"
+     }
+    ],
+    "other": "",
+    "short": "Other HF"
+   },
+   {
+    "make": "Uniden scanners",
+    "chirp": "",
+    "rows": [
+     {
+      "models": "BCD996P2, BCD996XT, BCT15X, BCD396XT, BC346XT, UBC3500XLT",
+      "use": [
+       "freescan",
+       "usb-serial-drivers"
+      ],
+      "program": "FreeSCAN",
+      "cable": "USB cable; USB programming-cable drivers"
+     },
+     {
+      "models": "BCD436HP, BCD536HP, SDS100, SDS150, SDS200, HomePatrol",
+      "use": [
+       "uniden-sentinel"
+      ],
+      "program": "Uniden Sentinel (database updates need internet)",
+      "cable": "USB cable"
+     }
+    ],
+    "other": "",
+    "short": "Uniden"
+   },
+   {
+    "make": "Whistler and RadioShack scanners",
+    "chirp": "",
+    "rows": [
+     {
+      "models": "Whistler TRX, WS series; RadioShack PRO models made by Whistler/GRE",
+      "use": [],
+      "program": "Whistler's free EZ Scan software (whistlergroup.com) for the models it lists",
+      "cable": "USB cable"
+     }
+    ],
+    "other": "",
+    "short": "Whistler"
+   },
+   {
+    "make": "Meshtastic radios",
+    "chirp": "",
+    "rows": [
+     {
+      "models": "Meshtastic boards (Heltec, LilyGO, RAK and others)",
+      "use": [
+       "meshtastic-firmware",
+       "meshtastic-android"
+      ],
+      "program": "Meshtastic firmware (flash) and the Meshtastic phone app (settings)",
+      "cable": "USB cable"
+     }
+    ],
+    "other": "",
+    "short": "Meshtastic"
+   }
+  ],
+  "chirp_source": "CHIRP's Supported Radios list (chirpmyradio.com/projects/chirp/wiki/Supported_Radios), copied 30 Nov 2026. A star (*) means older CHIRP builds only. \"use X\" means pick model X in CHIRP.",
+  "chirp": {
+   "AOR": [
+    "AR8200"
+   ],
+   "Abbree": [
+    "AR-518",
+    "AR-63",
+    "AR-730",
+    "AR-869",
+    "AR-F3 (use Baofeng UV-82III)",
+    "AR-F5",
+    "AR-F8 (use Wouxun KG-UV8D)"
+   ],
+   "Alinco": [
+    "DJ-G7EG",
+    "DJ-G7T",
+    "DJ175",
+    "DJ596",
+    "DR03T",
+    "DR06T",
+    "DR135T",
+    "DR235T",
+    "DR435T",
+    "DR735T"
+   ],
+   "Ansoko": [
+    "A-5R",
+    "A-8S"
+   ],
+   "AnyTone": [
+    "5888UV",
+    "5888UVIII",
+    "778UV",
+    "778UV VOX",
+    "779UV",
+    "OBLTR-8R",
+    "TERMN-8R"
+   ],
+   "Anysecu": [
+    "AC-580",
+    "UV-A37",
+    "UV-K5 (use Quansheng UV-K5)",
+    "WP-9900"
+   ],
+   "Arcshell": [
+    "AR-5",
+    "AR-6",
+    "AR-7 (use Radtel T18)",
+    "AR-8"
+   ],
+   "BTECH": [
+    "BF-F8HP-PRO (use Baofeng BF-F8HP-PRO)",
+    "FRS-A1",
+    "FRS-B1",
+    "GMRS-20V2",
+    "GMRS-50V2",
+    "GMRS-50X1",
+    "GMRS-V1",
+    "GMRS-V2",
+    "MURS-V1",
+    "MURS-V2",
+    "UV-2501",
+    "UV-2501+220",
+    "UV-25X2",
+    "UV-25X2_G2",
+    "UV-25X4",
+    "UV-25X4_G2",
+    "UV-5001",
+    "UV-50X2",
+    "UV-50X2_G2",
+    "UV-50X3",
+    "UV-5X3",
+    "UV-PRO"
+   ],
+   "Baiston": [
+    "BST-2100 (use Baofeng BF-888)"
+   ],
+   "Bajeton": [
+    "BJ7800"
+   ],
+   "Baofeng": [
+    "5RM",
+    "5RX",
+    "BF-1901",
+    "BF-1904",
+    "BF-1909",
+    "BF-888",
+    "BF-A58",
+    "BF-A58S",
+    "BF-F8HP",
+    "BF-F8HP-PRO",
+    "BF-M4",
+    "BF-T1",
+    "BF-T20",
+    "BF-T20D",
+    "BF-T20FRS",
+    "BF-T8",
+    "BF-U9",
+    "BF-V12D",
+    "BF-V8A",
+    "DM-32UV",
+    "F-11",
+    "GM-15Pro",
+    "GM-21",
+    "GM-5RH",
+    "GT-3WP",
+    "GT-5R",
+    "K5-Plus",
+    "K6",
+    "MP31",
+    "UV-13Pro",
+    "UV-17",
+    "UV-17Pro",
+    "UV-17ProGPS",
+    "UV-17R-Plus",
+    "UV-21ProGPS",
+    "UV-21ProV2",
+    "UV-25",
+    "UV-28Plus",
+    "UV-32",
+    "UV-3R",
+    "UV-5G Mini",
+    "UV-5G Pro",
+    "UV-5R",
+    "UV-5R Mini",
+    "UV-5RH",
+    "UV-5RM Plus",
+    "UV-5X",
+    "UV-5XP",
+    "UV-6",
+    "UV-6R",
+    "UV-82",
+    "UV-82HP",
+    "UV-82III",
+    "UV-82WP",
+    "UV-9G",
+    "UV-9R",
+    "UV-9R Pro",
+    "UV-B5",
+    "UV-S9X3",
+    "W31D",
+    "W31E"
+   ],
+   "Baofeng/Pofung (pick the model in brackets)": [
+    "997-S (use UV-5R)",
+    "AR-152 (use UV-5R)",
+    "B-580T (use UV-5R)",
+    "BF-18H (use UV-25)",
+    "BF-18L (use UV-25)",
+    "BF-5RH (use Baofeng UV-5RH)",
+    "BF-88E (use BF-888)",
+    "BF-C2/C5 (use BF-888)",
+    "BF-E500S (use UV-5R)",
+    "BF-F11 (use BF-A58S)",
+    "BF-F8+III (use Radioddity UV-5RX3)",
+    "BF-F8",
+    "F8+ (use UV-5R)",
+    "BF-F8X3 (use BF-A58S)",
+    "BF-F9 (use UV-5R)",
+    "BF-F9V2+ (use BF-F8HP)",
+    "BF-H6 (use TIDRADIO TD-H6)",
+    "BF-R3 (use Radioddity UV-5RX3)",
+    "BF-R5 Mini (use BF-888)",
+    "BF-S5 Plus (use UV-82III)",
+    "BF-UV10R (use BF-F8HP)",
+    "BF-UV9R+HP (use UV-82WP)",
+    "BF-UVB2+ (use UV-5R)",
+    "BF-UVF10 (use BF-A58S)",
+    "BF-V85 (use UV-B5)",
+    "BF-V9 (use BF-888)",
+    "BF-X3 Plus (use BF-A58S)",
+    "BF-X9 (use Radioddity UV-5RX3)",
+    "AR-5RM (use 5RM)",
+    "BF-1902 (use BF-1901)",
+    "BF-1903 (use BF-1901)",
+    "BF-777S (use BF-888)",
+    "FF-12P (use UV-5R)",
+    "G11S (use Retevis RB27)",
+    "GT-1 (use BF-888)",
+    "GT-3",
+    "GT-3 MK II (use UV-5R)",
+    "GT-3TP (use BF-F8HP)",
+    "GT-5 (use UV-82)",
+    "GT-5TP (use UV-82HP)",
+    "K61 (use K6)",
+    "K63 (use K6)",
+    "K6A (use K6)",
+    "M-5R (use 5RX)",
+    "P10UV (use Radioddity GA-510)",
+    "P11UV (use Retevis RB27)",
+    "P15UV (use UV-13Pro)",
+    "P8UV (use Radioddity UV-5G)",
+    "TH-888S (use BF-888)",
+    "UV-10R (use BF-F8HP)",
+    "UV-17M (use UV-17R-Plus)",
+    "UV-17R (use UV-17Pro)",
+    "UV-59T (use Radioddity UV-5RX3)",
+    "UV-5G (use Radioddity UV-5G)",
+    "UV-5G Plus (use Radioddity UV-5G Plus)",
+    "UV-5R HTQ (use BF-F8HP)",
+    "UV-5R MK4",
+    "MK5 (use BF-F8HP)",
+    "UV-5R V2+",
+    "UV-5R2 (use UV-5R)",
+    "UV-5R+ (use BF-F8HP)",
+    "UV-5R++ (use UV-5R)",
+    "UV-5R7W",
+    "UV-5R8W (use BF-F8HP)",
+    "UV-5RA",
+    "UV-5RA+",
+    "UV-5RAX",
+    "UV-5RAX+ (use UV-5R)",
+    "UV-5RA3 (use Radioddity UV-5RX3)",
+    "UV-5RB (use UV-5R)",
+    "UV-5RC",
+    "UV-5RCX+ (use UV-5R)",
+    "UV-5RD (use UV-5R)",
+    "UV-5RE",
+    "UV-5RE+ (use UV-5R)",
+    "UV-5RG",
+    "RK",
+    "RQ",
+    "RS",
+    "RT",
+    "RU (use UV-5R)",
+    "UV-5RH Pro Max (use Baofeng 5RM)",
+    "UV-5RHP (use BF-F8HP)",
+    "UV-5RIII (use Radioddity UV-5RX3)",
+    "UV-5RM HP (use BF-F8HP)",
+    "UV-5RTP (use BF-F8HP)",
+    "UV-5RWP (use UV-82WP)",
+    "UV-5RX3 (use Radioddity UV-5RX3)",
+    "UV-5S (use UV-5R)",
+    "UV-5X GMRS version (use Radioddity UV-5G)",
+    "UV-5X original 2014 model (use UV-5R)",
+    "UV-82III 2 x PTT (use Radioddity UV-82X3)",
+    "UV-82T (use Radioddity UV-82X3)",
+    "UV-82X3 (use Radioddity UV-82X3)",
+    "UV-860 (use UV-5R)",
+    "UV-8R (use UV-82HP)",
+    "UV-920 (use UV-5R)",
+    "UV-9S (use Radioddity UV-5RX3)",
+    "UV-9X+ (use UV-82HP)",
+    "UV-B2 (use UV-82)",
+    "UV-B2+",
+    "B3+ (use UV-5R)",
+    "UV-S9 tri-power (use BF-F8HP)",
+    "UV-S9/S9T tri-band (use UV-S9X3)",
+    "UV-X9 (use UV-82HP)"
+   ],
+   "Baojie": [
+    "BJ-218",
+    "BJ-318",
+    "BJ-9900*",
+    "BJ-UV55*"
+   ],
+   "Boblov": [
+    "X3Plus*"
+   ],
+   "Boristone": [
+    "8RS",
+    "BR-3"
+   ],
+   "BridgeCom": [
+    "BCM-220"
+   ],
+   "CRT": [
+    "CRT 279 UV (use QYT KT8900D)",
+    "Micron UV",
+    "Micron UV V2"
+   ],
+   "Cignus": [
+    "UV-85 (use Baofeng UV-5R)",
+    "UV-87 (use TYT TH-UV88)",
+    "XTR-5"
+   ],
+   "Explorer": [
+    "QRZ-1"
+   ],
+   "Feidaxin": [
+    "FD-150A*",
+    "FD-160A*",
+    "FD-268A*",
+    "FD-268B*",
+    "FD-288A*",
+    "FD-288B*",
+    "FD-450A*",
+    "FD-460A*",
+    "FD-460UH*"
+   ],
+   "Greaval": [
+    "GV-8S",
+    "GV-9S"
+   ],
+   "HamGeek": [
+    "HG-590"
+   ],
+   "Hesenate": [
+    "BJ-218",
+    "HT-5RX3 (use Radioddity UV-5RX3)",
+    "HT-U222 (use Retevis RT22)"
+   ],
+   "Hiroyasu": [
+    "HI-8811",
+    "UV-5118 (use Abbree AR-518)"
+   ],
+   "HobbyPCB": [
+    "RS-UV3"
+   ],
+   "Icom": [
+    "IC-208H",
+    "IC-2100H",
+    "IC-2200H",
+    "IC-2300H",
+    "IC-2720H",
+    "IC-2730A",
+    "IC-2730E",
+    "IC-2820H",
+    "IC-7000",
+    "IC-7100",
+    "IC-7200",
+    "IC-7300",
+    "IC-7400",
+    "IC-7410",
+    "IC-746",
+    "IC-7610",
+    "IC-91/92AD",
+    "IC-910",
+    "IC-9700",
+    "IC-E90",
+    "IC-F621-2",
+    "IC-M710",
+    "IC-P7",
+    "IC-Q7A",
+    "IC-T10",
+    "IC-T70",
+    "IC-T7H",
+    "IC-T8A",
+    "IC-T90",
+    "IC-U82",
+    "IC-V80",
+    "IC-V82",
+    "IC-V86",
+    "IC-W32A",
+    "IC-W32E",
+    "ID-31A",
+    "ID-4100",
+    "ID-51",
+    "ID-51 Plus",
+    "ID-51 Plus2",
+    "ID-5100",
+    "ID-800H",
+    "ID-80H",
+    "ID-880H"
+   ],
+   "Intek": [
+    "HR-2040",
+    "KT-980HP"
+   ],
+   "Iradio": [
+    "UV-5118 (use Abbree AR-518)"
+   ],
+   "JJCC": [
+    "JC-8629"
+   ],
+   "Jetstream": [
+    "JT220M",
+    "JT2705M",
+    "JT270M",
+    "JT270MH"
+   ],
+   "Jianpai": [
+    "8800_Plus",
+    "FT-UV78 (use Abbree AR-518)",
+    "G63 (use Abbree AR-63)"
+   ],
+   "Juentai": [
+    "JT-6188 Mini",
+    "JT-6188 Plus"
+   ],
+   "KSUN": [
+    "M6*",
+    "UV60D (use Quansheng UV-K5)"
+   ],
+   "KYD": [
+    "IP-620*",
+    "NC-630A*"
+   ],
+   "Kenwood": [
+    "NX-800",
+    "TH-D7",
+    "TH-D72 (clone mode)",
+    "TH-D72 (live mode)",
+    "TH-D74 (clone mode)",
+    "TH-D74 (live mode)",
+    "TH-D75",
+    "TH-D7G",
+    "TH-F6",
+    "TH-F7",
+    "TH-G71",
+    "TH-K2",
+    "TH-K20",
+    "TK-2140K",
+    "TK-2180",
+    "TK-260",
+    "TK-260G",
+    "TK-270",
+    "TK-270G",
+    "TK-272",
+    "TK-272G",
+    "TK-278",
+    "TK-278G",
+    "TK-280",
+    "TK-3140K",
+    "TK-3140K2",
+    "TK-3140K3",
+    "TK-3180E",
+    "TK-3180K",
+    "TK-3180K2",
+    "TK-360",
+    "TK-360G",
+    "TK-370",
+    "TK-370G",
+    "TK-372",
+    "TK-372G",
+    "TK-378",
+    "TK-378G",
+    "TK-380",
+    "TK-388G",
+    "TK-481",
+    "TK-690",
+    "TK-7102",
+    "TK-7108",
+    "TK-7160K",
+    "TK-7160M",
+    "TK-7162",
+    "TK-7180",
+    "TK-7180E",
+    "TK-760",
+    "TK-760G",
+    "TK-762",
+    "TK-762G",
+    "TK-768",
+    "TK-768G",
+    "TK-780",
+    "TK-790",
+    "TK-8102",
+    "TK-8108",
+    "TK-8160K",
+    "TK-8160M",
+    "TK-8180",
+    "TK-8180E",
+    "TK-860",
+    "TK-860G",
+    "TK-862",
+    "TK-862G",
+    "TK-868",
+    "TK-868G",
+    "TK-880",
+    "TK-890",
+    "TK-981",
+    "TM-271",
+    "TM-281",
+    "TM-471",
+    "TM-D700",
+    "TM-D710",
+    "TM-D710G",
+    "TM-D710G_CloneMode",
+    "TM-D710_CloneMode",
+    "TM-D750",
+    "TM-G707",
+    "TM-V7",
+    "TM-V71",
+    "TS-2000",
+    "TS-480_CloneMode*",
+    "TS-480_LiveMode*",
+    "TS-590S/SG_LiveMode*",
+    "TS-590SG_CloneMode*",
+    "TS-590S_CloneMode*",
+    "TS-790E",
+    "TS-850*"
+   ],
+   "LUITON": [
+    "LT-316",
+    "LT-580_UHF",
+    "LT-580_VHF",
+    "LT-588UV",
+    "LT-725UV"
+   ],
+   "Lanchonlh": [
+    "HG-UV98"
+   ],
+   "Leixen": [
+    "VV-898",
+    "VV-898E",
+    "VV-898S"
+   ],
+   "MMLradio": [
+    "JC-8629"
+   ],
+   "MTC": [
+    "UV-5R-3"
+   ],
+   "Marui": [
+    "MR-UV1 (use TYT TH-UV88)"
+   ],
+   "Maverick": [
+    "RA-100",
+    "RA-425"
+   ],
+   "MaxTalker": [
+    "MT-5RM",
+    "MT-8S",
+    "P15",
+    "TK-6"
+   ],
+   "Microlab": [
+    "ML9323S (use Baofeng BF-888)"
+   ],
+   "Midland": [
+    "CT-210 (use Puxing PX-777)",
+    "DBR2500"
+   ],
+   "My Emergency Radio": [
+    "MYEMR1 (use TYT TH-UV88)"
+   ],
+   "NKTech": [
+    "UV-7RX (use Retevis RT6)"
+   ],
+   "OTGSTUFF": [
+    "OTG Radio v1"
+   ],
+   "Philco": [
+    "MD-108 (use Baofeng BF-888)",
+    "MD-216 (use Baofeng BF-888)",
+    "MD33R (use Baofeng UV-5R)"
+   ],
+   "Plant-Tours": [
+    "MT-700*"
+   ],
+   "Polmar": [
+    "DB-50M"
+   ],
+   "Powerful": [
+    "UV-S5 (use Quansheng UV-K5)"
+   ],
+   "Powerwerx": [
+    "DB-750X"
+   ],
+   "Puxing": [
+    "PX-2R*",
+    "PX-777",
+    "PX-888K"
+   ],
+   "Pxton": [
+    "999S (use Baofeng MP31)"
+   ],
+   "Q-MAC": [
+    "HF-90"
+   ],
+   "QYT": [
+    "KT-5000",
+    "KT-8R",
+    "KT-9900 (use KT-WP12)",
+    "KT-UV980",
+    "KT-WP12",
+    "KT5800",
+    "KT7900D",
+    "KT8900",
+    "KT8900D",
+    "KT8900R",
+    "KT980PLUS"
+   ],
+   "Quansheng": [
+    "TG-UV2 (use TG-UV2+)",
+    "TG-UV2+",
+    "TK11",
+    "UV-5R Plus (use UV-K5)",
+    "UV-K1",
+    "UV-K5",
+    "UV-K5(8) (use UV-K5)",
+    "UV-K5(99) (use UV-K5)",
+    "UV-K6 (use UV-K5)"
+   ],
+   "R&L Electronics": [
+    "UV-5R 3 band (use Radioddity UV-5RX3)"
+   ],
+   "Radioddity": [
+    "DB20-G",
+    "DB25-G",
+    "DB40-G",
+    "DB50 (use AnyTone 5888UV)",
+    "GA-2S",
+    "GA-510",
+    "GA-5S",
+    "GM-30",
+    "GM-30 Plus",
+    "GM-30 Pro",
+    "GS-10B",
+    "GS-5B",
+    "MU-5",
+    "QB25",
+    "R2",
+    "UV-5G",
+    "UV-5G Plus",
+    "UV-5R EX",
+    "UV-5RX3",
+    "UV-5X (use Radioddity UV-5G)",
+    "UV-82X3"
+   ],
+   "Radtel": [
+    "RT-10 (use Retevis RT22)",
+    "RT-420 (use Abbree AR-730)",
+    "RT-470",
+    "RT-470L",
+    "RT-470X",
+    "RT-470X_BT",
+    "RT-490",
+    "RT-495",
+    "RT-590 (use Quansheng UV-K5)",
+    "RT-600 (use Quansheng UV-K5)",
+    "RT-610 (use Abbree AR-F5)",
+    "RT-620",
+    "RT-630",
+    "RT-730",
+    "RT-850 (use Abbree AR-518)",
+    "RT-880G",
+    "RT-890 (use Ruyage UV58Plus)",
+    "RT-900",
+    "RT-900_BT",
+    "RT-910",
+    "RT-910_BT",
+    "RT-920",
+    "T18"
+   ],
+   "Retevis": [
+    "C2",
+    "H777",
+    "H777 FRS (use Retevis H777 Plus)",
+    "H777 Plus",
+    "H777H_FRS",
+    "H777H_PMR",
+    "H777S",
+    "HA1G",
+    "HA1UV",
+    "HA2",
+    "MA1",
+    "P2",
+    "P62",
+    "RA25",
+    "RA685",
+    "RA79",
+    "RA85",
+    "RA86",
+    "RA87",
+    "RA89",
+    "RB15",
+    "RB17",
+    "RB17A",
+    "RB17P",
+    "RB17V",
+    "RB18",
+    "RB19",
+    "RB19P",
+    "RB23",
+    "RB26",
+    "RB27",
+    "RB27B",
+    "RB27B full band (use Retevis RB27)",
+    "RB27V",
+    "RB27V full band (use Retevis RB27)",
+    "RB28",
+    "RB28B",
+    "RB29",
+    "RB48",
+    "RB615",
+    "RB617",
+    "RB618",
+    "RB619",
+    "RB626",
+    "RB627B",
+    "RB627B full band (use Retevis RB27)",
+    "RB628",
+    "RB628B",
+    "RB629",
+    "RB648",
+    "RB75",
+    "RB85",
+    "RB87",
+    "RB89",
+    "RT-B6 (use Baofeng UV-B5)",
+    "RT1",
+    "RT15",
+    "RT16",
+    "RT18",
+    "RT19",
+    "RT20",
+    "RT21",
+    "RT21H",
+    "RT21V",
+    "RT22",
+    "RT22FRS",
+    "RT22S",
+    "RT23",
+    "RT24",
+    "RT24V",
+    "RT26",
+    "RT29_UHF",
+    "RT29_VHF",
+    "RT40B",
+    "RT47",
+    "RT47V",
+    "RT5",
+    "RT5 with 2 power levels (use Baofeng UV-5R)",
+    "RT5 tri-power",
+    "RT5R",
+    "RT5RV",
+    "RT6",
+    "RT619",
+    "RT622",
+    "RT647",
+    "RT668",
+    "RT68",
+    "RT76",
+    "RT76P",
+    "RT85",
+    "RT86",
+    "RT86A",
+    "RT86S",
+    "RT87",
+    "RT9000D_136-174",
+    "RT9000D_220-260",
+    "RT9000D_400-490",
+    "RT9000D_66-88",
+    "RT95",
+    "RT95 VOX",
+    "RT97S",
+    "RT98"
+   ],
+   "Rugged": [
+    "RH5R",
+    "RH5R-V2",
+    "RH5X"
+   ],
+   "Ruyage": [
+    "UV58 (use Abbree AR-518)",
+    "UV58Plus"
+   ],
+   "Sainsonic": [
+    "AP510*",
+    "GT-3TP (use Baofeng BF-F8HP)",
+    "GT-890"
+   ],
+   "SenhaiX": [
+    "8800"
+   ],
+   "Socotran": [
+    "FB-8629",
+    "JC-8629",
+    "UV-5118 (use Abbree AR-518)"
+   ],
+   "Surecom": [
+    "S-KT8900D"
+   ],
+   "TDXone": [
+    "TD-Q8A"
+   ],
+   "TID": [
+    "TD-M8",
+    "TD-UV68"
+   ],
+   "TIDRADIO": [
+    "BF-F8TD (use TIDRADIO TD-UV5R TriPower)",
+    "TD-H3",
+    "TD-H3-GMRS",
+    "TD-H3-HAM",
+    "TD-H6",
+    "TD-H8",
+    "TD-H8-GMRS",
+    "TD-H8-HAM",
+    "TD-M11",
+    "TD-UV5R TriPower",
+    "TD-V2 (use Baofeng BF-888)",
+    "UV-82 (use Baofeng UV-82HP)"
+   ],
+   "TXQ": [
+    "G63 (use Abbree AR-63)"
+   ],
+   "TYT": [
+    "QRZ-1 (use Explorer QRZ-1)",
+    "TH-350",
+    "TH-7800",
+    "TH-7800 File*",
+    "TH-7900 (use TH-7800)",
+    "TH-9800",
+    "TH-9800 File*",
+    "TH-UV3R-25*",
+    "TH-UV3R*",
+    "TH-UV8000",
+    "TH-UV88",
+    "TH-UV98",
+    "TH-UVF1",
+    "TH-UVF8D",
+    "TH9000_144",
+    "TH9000_220",
+    "TH9000_440",
+    "UVL-15W"
+   ],
+   "Tacklife": [
+    "MTR01 (use Radioddity R2)"
+   ],
+   "Talinfone": [
+    "G63 (use Abbree AR-63)"
+   ],
+   "Talkpod": [
+    "A36plus",
+    "A36plus_8w"
+   ],
+   "TechSide": [
+    "TI-F8+",
+    "TS-T1 (use Retevis RB26)",
+    "TS-T9+"
+   ],
+   "Tenway": [
+    "TW-325",
+    "UV-5R Pro",
+    "UV-82 Pro"
+   ],
+   "Tonfa": [
+    "UV-985 (use Baofeng UV-5R)"
+   ],
+   "Vero": [
+    "UV-E5",
+    "UV-E5 MK II (use Baofeng UV-5R)"
+   ],
+   "WACCOM": [
+    "MINI-8900"
+   ],
+   "WLN": [
+    "KD-C1",
+    "KD-C56 (use Retevis RT15)"
+   ],
+   "Weierwei": [
+    "VEV-V6",
+    "VEV-V8 Plus"
+   ],
+   "Wouxun": [
+    "KG-1000G",
+    "KG-1000G Plus",
+    "KG-805G",
+    "KG-816",
+    "KG-818",
+    "KG-935G",
+    "KG-935G Plus",
+    "KG-935H",
+    "KG-945G (use Wouxun KG-935G Plus)",
+    "KG-UV2D (use KG-UVD1P)",
+    "KG-UV3D (use KG-UVD1P)",
+    "KG-UV5D (use KG-UVD1P)",
+    "KG-UV6",
+    "KG-UV7D (use KG-UV6)",
+    "KG-UV8D",
+    "KG-UV8D Plus",
+    "KG-UV8E",
+    "KG-UV8H",
+    "KG-UV920P-A",
+    "KG-UV980P",
+    "KG-UV9D Mate (use Wouxun KG-UV9D Plus)",
+    "KG-UV9D Plus",
+    "KG-UV9DX (use Wouxun KG-UV9PX)",
+    "KG-UV9G Pro",
+    "KG-UV9GX",
+    "KG-UV9GX Plus (use Wouxun KG-UV9GX)",
+    "KG-UV9K",
+    "KG-UV9P (use Wouxun KG-UV9D Plus)",
+    "KG-UV9PX",
+    "KG-UV9PX Plus (use Wouxun KG-UV9PX)",
+    "KG-UVD1P",
+    "KG-WV50",
+    "KG-XS20G",
+    "KG-XS20G Plus",
+    "KG-XS20H"
+   ],
+   "Wurui": [
+    "G63 (use Abbree AR-63)"
+   ],
+   "Yaesu": [
+    "FT-1500M",
+    "FT-1802M*",
+    "FT-1D",
+    "FT-25R",
+    "FT-270 (use VX-170)",
+    "FT-2800M",
+    "FT-2900R/1900R",
+    "FT-2900R/1900R(TXMod)",
+    "FT-450",
+    "FT-450D",
+    "FT-4VR",
+    "FT-4XE",
+    "FT-4XR",
+    "FT-50",
+    "FT-60",
+    "FT-65E",
+    "FT-65R",
+    "FT-70D",
+    "FT-7100M*",
+    "FT-7800/7900",
+    "FT-8000R",
+    "FT-8100",
+    "FT-817",
+    "FT-817ND",
+    "FT-817ND (US)",
+    "FT-818",
+    "FT-818ND (US)",
+    "FT-857/897",
+    "FT-857/897 (US)",
+    "FT-8800",
+    "FT-8900",
+    "FT-90",
+    "FT2D",
+    "FT3D",
+    "FT5D",
+    "FTM-150E",
+    "FTM-300DR",
+    "FTM-3100 (use FTM-3200DR)",
+    "FTM-3200D*",
+    "FTM-350",
+    "FTM-7250D*",
+    "FTX-1",
+    "VX-1",
+    "VX-150",
+    "VX-170",
+    "VX-177",
+    "VX-2",
+    "VX-3",
+    "VX-5",
+    "VX-6",
+    "VX-7",
+    "VX-8DR",
+    "VX-8GE",
+    "VX-8R"
+   ],
+   "Yedro": [
+    "YC-M04VUS"
+   ],
+   "Zartek": [
+    "ZA-758"
+   ],
+   "Zastone": [
+    "BJ-218",
+    "MP-300",
+    "MP-380 (use QYT KT8900D)",
+    "MP-800 (use TYT TH-9800)",
+    "V8A (use Baofeng UV-5R)",
+    "V8A+ (use Baofeng UV-5R)",
+    "ZT-D9000",
+    "ZT-V8 (use Baofeng UV-5R)",
+    "ZT-X6"
+   ],
+   "youRUSH": [
+    "UV-5RUSH (use Baofeng UV-5R)",
+    "UV-82RUSH (use Baofeng UV-82)",
+    "UV-9RUSH PLUS (use Baofeng BF-A58)",
+    "UV-9RUSH PRO (use Radioddity GA-510)"
+   ]
+  }
+ }
+}

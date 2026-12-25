@@ -1,0 +1,6 @@
+name: Ecowitt or Fine Offset gateway (GW1000, GW1100, GW2000, HP2500 and similar, on the network)
+port: no
+driver: the Ecowitt gateway driver (gjr80's, formerly the GW1000 driver)
+steps: Install WeeWX, then the Ecowitt gateway driver extension; give it the gateway's address.
+steps: Give the gateway a fixed address (on a kit: the devices network, 192.168.223.x).
+check: the driver's test command lists the sensors; the Weather page shows today's readings.

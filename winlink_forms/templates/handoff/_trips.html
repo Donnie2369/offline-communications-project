@@ -1,0 +1,70 @@
+{# Trips to the radio operator, on Sent Messages (2026-10-29; moved from the USB sticks card).
+   One summary row per trip with its buttons; the boxes for Mark sent / Mark confirmed open only when asked.
+   u = usb_sticks.card_data(). #}
+<div class="card mb-4" id="tripsCard">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-usb-drive"></i> Trips by USB stick</strong>
+    <span class="small text-muted">{{ u.trips|length }} trip{{ '' if u.trips|length == 1 else 's' }}</span>
+  </div>
+  <div class="card-body">
+    <p class="text-muted small mb-2">Each time messages are written to a stick for a radio operator. When the stick or its signed slip
+      comes back, press <strong>Mark sent</strong>; when delivery is reported, <strong>Mark confirmed</strong>.</p>
+    {% for t in u.trips %}
+    <div class="border rounded p-2 mb-2 small trip-row">
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span><strong>{{ t.label }}</strong> &middot; {% set nm = t.facts.count if t.facts else t.count %}{{ nm }} message{{ '' if nm == 1 else 's' }}{% if t.facts.ranges %} ({{ t.facts.ranges }}){% endif %}{% if t.facts and t.facts.batches %} in {{ t.facts.batches }} batch file{{ '' if t.facts.batches == 1 else 's' }}{% endif %}
+          &middot; <span class="text-muted">{{ t.started|ktime }}{% if not t.ended %}, still plugged in{% endif %}</span></span>
+        {% if t.marks.call %}<span class="badge bg-success">Sent by {{ t.marks.call }}</span>{% else %}<span class="badge bg-secondary">Not marked sent</span>{% endif %}
+        {% if t.marks.confirmed %}<span class="badge bg-info text-dark">{{ t.marks.confirmed|length }} confirmed</span>{% endif %}
+        <span class="ms-auto d-flex flex-wrap gap-1 align-items-center">
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('handoff.trip_slip', tid=t.id) }}" target="_blank" rel="noopener" title="The hand-off slip for this trip (new tab)">Hand-off slip</a>
+          {% set np = ((t.count + 29) // 30) or 1 %}{# rows = files on the trip (a batch file is one 309 line) #}
+          {% for n in range(1, np + 1) %}
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('handoff.trip_309_form', tid=t.id, n=n) if u.form309 else url_for('handoff.trip_309', tid=t.id) }}" target="_blank" rel="noopener" title="View the ICS-309 (the Winlink form){% if np > 1 %}, page {{ n }}{% endif %}">ICS-309{% if np > 1 %} p{{ n }}{% endif %}</a>
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('handoff.trip_309_file', tid=t.id, n=n) }}" title="Download the ICS-309 for Winlink Express (ICS 309 > Load Form 309 Data)" aria-label="Download the ICS-309"><i class="bi bi-download"></i></a>
+          {% endfor %}
+          {% if not t.marks.call %}
+          <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#tripMark{{ loop.index }}" aria-expanded="false" title="The stick or its slip came back: say who sent the messages">Mark sent</button>
+          {% else %}
+          <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#tripMark{{ loop.index }}" aria-expanded="false" title="Delivery was reported">Mark confirmed</button>
+          {% endif %}
+        </span>
+      </div>
+      {% for o in t.oplogs %}
+      <div class="mt-2 ps-2 border-start border-3 {% if o.matched %}border-success{% else %}border-secondary{% endif %}">
+        <i class="bi bi-journal-check"></i> <strong>Radio operator's ICS-309</strong> ({{ o.name }}{% if o.format %}, {{ o.format }}{% endif %}):
+        {% if o.matched %}{{ o.matched|length }} of {{ o.matched|length + o.unmatched|length }} message{{ '' if (o.matched|length + o.unmatched|length) == 1 else 's' }} shown as sent by radio
+          {%- set calls = o.matched|map(attribute='call')|unique|list %} by {{ calls|join(', ') }}.
+          {% if o.matched|selectattr('probably')|list %}<span class="text-muted">{{ o.matched|selectattr('probably')|list|length }} matched "probably" (same subject as another message).</span>{% endif %}
+        {% else %}no lines matched this trip's messages.{% endif %}
+        {% if o.note %}<span class="text-warning-emphasis">{{ o.note }}.</span>{% endif %}
+        <details class="d-inline"><summary class="d-inline text-primary" style="cursor:pointer">details</summary>
+          <ul class="mb-1">
+            {% for m in o.matched %}<li>{{ m.number or m.form or m.source }}: sent {{ m.sent|ktime }} by {{ m.call }} to {{ m.to }}{% if m.probably %} (probably){% endif %}</li>{% endfor %}
+            {% for m in o.unmatched %}<li class="text-muted">{{ m.number or m.form or m.source }}: not in the operator's log</li>{% endfor %}
+          </ul>
+          <span class="text-muted">The operator's file is kept as it was (fingerprint {{ (o.sha256 or '')[:12] }}); only the lines for these messages are used.</span>
+        </details>
+      </div>
+      {% endfor %}
+      <div class="collapse" id="tripMark{{ loop.index }}">
+      {% if not t.marks.call %}
+      <form method="POST" action="{{ url_for('handoff.mark_sent', tid=t.id) }}" class="d-flex flex-wrap gap-2 align-items-center mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <label>Call sign <input name="call" class="form-control form-control-sm d-inline-block" style="width:8em" maxlength="12" required></label>
+        <label>Name <input name="name" class="form-control form-control-sm d-inline-block" style="width:10em" maxlength="40"></label>
+        <label>Sent (UTC, blank = now) <input name="sent" class="form-control form-control-sm d-inline-block" style="width:10em" placeholder="1905 or 2026-10-27 19:05"></label>
+        <button class="btn btn-sm btn-primary" type="submit" title="Save who sent these messages, and when">Save</button>
+      </form>
+      {% else %}
+      <form method="POST" action="{{ url_for('handoff.mark_confirmed', tid=t.id) }}" class="d-flex flex-wrap gap-2 align-items-center mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <label>Numbers (blank = all) <input name="numbers" class="form-control form-control-sm d-inline-block" style="width:9em" placeholder="41-45, 50"></label>
+        <label>When (UTC, blank = now) <input name="confirmed" class="form-control form-control-sm d-inline-block" style="width:9em"></label>
+        <label>Note <input name="note" class="form-control form-control-sm d-inline-block" style="width:12em" maxlength="120"></label>
+        <button class="btn btn-sm btn-primary" type="submit" title="Save which messages were delivered">Save</button>
+      </form>
+      {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>

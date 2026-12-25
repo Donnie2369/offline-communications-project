@@ -1,0 +1,7 @@
+{# Kit clock line in the Manager banner (2026-10-18, time_view.time_banner): only when red or yellow. #}
+<div class="alert {{ 'alert-danger' if t.level == 'red' else 'alert-warning' }} py-2 mb-3 d-print-none" role="alert" id="timeBanner">
+  <i class="bi bi-clock-history"></i>
+  <strong>Kit clock:</strong> {{ t.alarms[0].text if t.alarms else 'needs a look' }}
+  {% if t.alarms|length > 1 %}<span class="small">(+{{ t.alarms|length - 1 }} more)</span>{% endif %}
+  <a class="alert-link" href="{{ url_for('manager', tab='system') }}#timeCard">Go to the Kit clock card</a>
+</div>

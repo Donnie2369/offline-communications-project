@@ -1,0 +1,15 @@
+[Unit]
+Description=KJ6TTN upkeep: helpers on Ubuntu kept up to date, and the install files for a new server
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+Environment=KJ6TTN_DATA=@DATA@
+Environment=KJ6TTN_APP=@APP@
+Environment=KJ6TTN_USER=@USER@
+ExecStart=/usr/bin/python3 /usr/local/lib/kj6ttn/kj6ttn-upkeep
+# Background work: the program sets take hours on a Pi.  Low priority so the station stays quick.
+TimeoutStartSec=16h
+Nice=15
+IOSchedulingClass=idle
+PrivateTmp=yes

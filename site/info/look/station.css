@@ -1,0 +1,171 @@
+/* station.css: the one look for every public page on a station (6 Nov 2026).
+   Taken from the home station's website as it looks today (calm teal, grey menu, Roboto Slab headings,
+   Open Sans text, civil defense badge). Every page links this one file, so a station looks the same
+   whichever parts were installed. Fonts are local: nothing is fetched from the internet.
+   Fonts: Open Sans and Roboto Slab, SIL Open Font License 1.1 (see THIRD-PARTY-NOTICES.md). */
+
+@font-face { font-family: "Open Sans"; font-style: normal; font-weight: 400; font-display: swap;
+             src: url("fonts/open-sans-v44-latin-regular.woff2") format("woff2"); }
+@font-face { font-family: "Open Sans"; font-style: italic; font-weight: 400; font-display: swap;
+             src: url("fonts/open-sans-v44-latin-italic.woff2") format("woff2"); }
+@font-face { font-family: "Open Sans"; font-style: normal; font-weight: 600; font-display: swap;
+             src: url("fonts/open-sans-v44-latin-600.woff2") format("woff2"); }
+@font-face { font-family: "Roboto Slab"; font-style: normal; font-weight: 400; font-display: swap;
+             src: url("fonts/roboto-slab-v25-latin-regular.woff2") format("woff2"); }
+@font-face { font-family: "Roboto Slab"; font-style: normal; font-weight: 700; font-display: swap;
+             src: url("fonts/roboto-slab-v25-latin-700.woff2") format("woff2"); }
+
+/* Colours: the home station's calm colours (25 Oct "calmer colours": teal, never alarm red). */
+:root {
+  --st-bg: #ffffff; --st-side: #f5f6f7; --st-ink: #2f383e; --st-head: #3d4449; --st-muted: #69757c;
+  --st-teal: #1d5c66; --st-teal-dark: #14454d; --st-teal-soft: #e3eef0; --st-line: #dde1e3; --st-card: #ffffff;
+  --st-warn-bg: #fff4dc; --st-warn-line: #c98a00; --st-warn-ink: #4a3500;      /* amber "please check" boxes */
+  --st-ok: #2e6b3a;
+  --st-slab: "Roboto Slab", Rockwell, Georgia, serif;
+  --st-sans: "Open Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --st-bg: #151c22; --st-side: #1b242b; --st-ink: #e3e9ec; --st-head: #eef2f4; --st-muted: #a3b2b9;
+    --st-teal: #7cc4cc; --st-teal-dark: #a6dbe0; --st-teal-soft: #203840; --st-line: #2e3b45; --st-card: #1d2730;
+    --st-warn-bg: #3a2d10; --st-warn-line: #e0a93a; --st-warn-ink: #f6e2b5; --st-ok: #8fd19e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --st-bg: #151c22; --st-side: #1b242b; --st-ink: #e3e9ec; --st-head: #eef2f4; --st-muted: #a3b2b9;
+  --st-teal: #7cc4cc; --st-teal-dark: #a6dbe0; --st-teal-soft: #203840; --st-line: #2e3b45; --st-card: #1d2730;
+  --st-warn-bg: #3a2d10; --st-warn-line: #e0a93a; --st-warn-ink: #f6e2b5; --st-ok: #8fd19e; color-scheme: dark;
+}
+
+/* Older pages keep their own layout but take the station's colours: their colour names are pointed at the
+   station's here.  The #st-bridge part only makes this win over the pages' own dark-mode lines. */
+:root:not(#st-bridge) {
+  --bg: var(--st-bg); --panel: var(--st-card); --ink: var(--st-ink); --soft: var(--st-muted); --line: var(--st-line);
+  --border: var(--st-line); --teal: var(--st-teal); --teal-soft: var(--st-teal-soft); --fg: var(--st-ink); --muted: var(--st-muted);
+}
+
+/* Page frame: grey menu on the left, content on the right; menu on top on a phone. */
+body.st-page { margin: 0 !important; padding: 0 !important; max-width: none !important; background: var(--st-bg); color: var(--st-ink);
+                font: 17px/1.65 var(--st-sans); }
+/* an older page's own outer box sits inside the frame now: no second page margin or background */
+.st-main .wrap, .st-main > .st-inner > .box { background: transparent; }
+.st-page *, .st-page *::before, .st-page *::after { box-sizing: border-box; }
+.st-wrap { display: flex; min-height: 100vh; }
+.st-menu { background: var(--st-side); width: 23em; max-width: 100%; flex: 0 0 auto; padding: 2.2rem 2rem; font-size: .9em; }
+.st-menu h2 { font: 700 1.55rem/1.2 var(--st-slab); color: var(--st-head); margin: 0 0 2.4rem;
+              display: inline-block; padding-bottom: .55rem; border-bottom: 3px solid var(--st-teal); }
+.st-menu a { display: block; color: var(--st-ink); text-decoration: none; text-transform: uppercase;
+             letter-spacing: .075em; font: 400 1.05rem/1.3 var(--st-slab); padding: 1.05rem .5rem; border-top: 1px solid var(--st-line); }
+.st-menu a:first-of-type { border-top: 0; }
+.st-menu a:hover, .st-menu a:focus-visible, .st-menu a[aria-current="page"] { color: var(--st-teal); }
+.st-main { flex: 1; min-width: 0; padding: 2.4rem clamp(1rem, 5vw, 5.5rem) 3rem; }
+.st-inner { max-width: 72rem; }
+
+/* Header: badge + "Communication Center" on the left, the site title on the right, teal rule under. */
+.st-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem 2rem;
+             border-bottom: 5px solid var(--st-teal); padding: 4.2rem 0 1rem; margin-bottom: 3.2rem; }
+.st-main a.st-brand, .st-brand { display: flex; align-items: center; gap: .5rem; font: 800 1.1rem/1.2 Montserrat, "Segoe UI", Arial, sans-serif;
+            color: var(--st-ink); text-decoration: none; border: 0; }
+.st-brand svg { width: 2.3rem; height: 2.3rem; flex: 0 0 auto; }
+.st-site { font: 700 clamp(1.5rem, 3.4vw, 2.5rem)/1.15 var(--st-slab); color: var(--st-head); margin: 0; text-wrap: balance; }
+/* 24 Nov 2026: the station's logo in the badge's place, with the group's name beside it (Manager > General >
+   Website logo); the website title stays on the right.  On a small plate in dark mode, so a logo drawn for a white
+   page still shows; a mostly-white logo always gets a dark plate. */
+.st-brand-logo { gap: .9rem; }
+.st-logo { height: clamp(56px, 7vw, 96px); width: auto; max-width: 45vw; object-fit: contain; flex: none; border-radius: 10px; }
+.st-brand-logo span { max-width: 14rem; }
+.st-plate-light { background: transparent; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .st-plate-light { background: #fff; padding: 4px; } }
+:root[data-theme="dark"] .st-plate-light { background: #fff; padding: 4px; }
+.st-plate-dark { background: #2f383e; padding: 4px; }
+.st-plate-none { padding: 0; }
+
+/* Text */
+.st-main h1 { font: 700 clamp(2rem, 5.4vw, 4rem)/1.12 var(--st-slab); color: var(--st-head); margin: 0 0 1.4rem; text-wrap: balance; }
+.st-main h2 { font: 700 clamp(1.4rem, 3vw, 1.9rem)/1.2 var(--st-slab); color: var(--st-head); margin: 2.6rem 0 1rem; }
+.st-main h3 { font: 700 1.2rem/1.3 var(--st-slab); color: var(--st-head); margin: 1.6rem 0 .6rem; }
+.st-main p { margin: 0 0 1.2rem; max-width: 68ch; }
+.st-main a { color: var(--st-teal); }
+.st-main a:hover, .st-main a:focus-visible { color: var(--st-teal-dark); }
+.st-lead { color: var(--st-ink); font-size: 1.05rem; }
+.st-muted { color: var(--st-muted); }
+
+/* Big choice cards (the front page's main links) */
+a.st-big, .st-card { display: block; text-decoration: none; background: var(--st-card); color: var(--st-ink);
+         border: 1px solid var(--st-line); border-left: 6px solid var(--st-teal); border-radius: 6px;
+         padding: 1.2rem 1.4rem; margin: 0 0 1.1rem; max-width: 46rem; }
+a.st-big:hover, a.st-big:focus-visible { border-left-color: var(--st-teal-dark); outline: 2px solid var(--st-teal); outline-offset: 2px; }
+a.st-big strong, .st-card strong { display: block; font: 700 1.3rem/1.3 var(--st-slab); color: var(--st-teal); }
+a.st-big span, .st-card span { color: var(--st-muted); font-size: 1rem; }
+
+/* Shelter Feed posts */
+.st-post { border-bottom: 1px solid var(--st-line); padding: 1rem 0; max-width: 68ch; }
+.st-post time { font-weight: 600; color: var(--st-head); margin-right: .4rem; }
+.st-post .st-age { color: var(--st-muted); font-size: .9rem; }
+
+/* Buttons and boxes */
+.st-button { display: inline-block; font: 600 .95rem/1 var(--st-sans); letter-spacing: .06em; text-transform: uppercase;
+             color: var(--st-teal); background: transparent; border: 2px solid var(--st-teal); border-radius: 6px;
+             padding: .85rem 1.4rem; text-decoration: none; cursor: pointer; }
+.st-button.primary { background: var(--st-teal); color: var(--st-bg); }
+.st-button:hover, .st-button:focus-visible { background: var(--st-teal-soft); }
+.st-button.primary:hover, .st-button.primary:focus-visible { background: var(--st-teal-dark); }
+.st-note { background: var(--st-warn-bg); border-left: 5px solid var(--st-warn-line); color: var(--st-warn-ink);
+           padding: .9rem 1.1rem; border-radius: 4px; max-width: 68ch; }
+
+.st-foot { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--st-line); font-size: .9rem; color: var(--st-muted); }
+.st-foot a { color: var(--st-muted); }
+
+.st-toggle { display: none; }
+.st-js .st-toggle { display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem;
+  background: none; border: 0; color: var(--st-teal); cursor: pointer; padding: 0; margin: -.6rem 0 0 -.6rem; }
+.st-toggle svg { width: 1.7rem; height: 1.7rem; }
+.st-js.st-menu-closed .st-menu { display: none; }
+
+@media (max-width: 980px) {
+  .st-menu { width: 18rem; padding: 1.6rem 1.2rem; }
+  .st-header { padding-top: 1.4rem; }
+  /* phones and small tablets: the menu opens over the page from ☰ */
+  .st-js .st-menu { position: fixed; z-index: 20; top: 0; left: 0; bottom: 0; width: min(20rem, 85vw); overflow-y: auto;
+                    padding-top: calc(4.4rem + env(safe-area-inset-top, 0px)); box-shadow: 0 0 4em rgba(0,0,0,.25); }
+  .st-js .st-toggle { position: relative; z-index: 21; }
+}
+@media (max-width: 760px) {
+  .st-main { padding: 1.2rem max(1rem, env(safe-area-inset-right, 0px)) 2.4rem max(1rem, env(safe-area-inset-left, 0px)); }
+  .st-header { padding-top: .6rem; margin-bottom: 2rem; }
+  /* no script: the menu links run across the top instead */
+  html:not(.st-js) .st-wrap { flex-direction: column; }
+  html:not(.st-js) .st-menu { width: auto; padding: .9rem 1rem .5rem; }
+  html:not(.st-js) .st-menu h2 { display: none; }
+  html:not(.st-js) .st-menu a { display: inline-block; border: 0; padding: .35rem .9rem .35rem 0; font-size: .82rem; }
+}
+
+/* The message forms and sign-in pages (Bootstrap inside the frame): station colours and type. */
+.st-form { max-width: 52rem; }
+.st-page .btn-primary { --st-b: var(--st-teal); color: #fff; background-color: var(--st-b); border-color: var(--st-b); }
+.st-page .btn-primary:hover, .st-page .btn-primary:focus { background-color: var(--st-teal-dark); border-color: var(--st-teal-dark); color: #fff; }
+.st-page .btn-outline-primary { color: var(--st-teal); border-color: var(--st-teal); }
+.st-page .btn-outline-primary:hover { background-color: var(--st-teal); color: #fff; }
+.st-page .text-primary { color: var(--st-teal) !important; }
+.st-page .bg-primary { background-color: var(--st-teal) !important; }
+.st-page .border-primary { border-color: var(--st-teal) !important; }
+.st-page .form-control:focus, .st-page .form-select:focus, .st-page .form-check-input:focus {
+  border-color: var(--st-teal); box-shadow: 0 0 0 .2rem var(--st-teal-soft); }
+.st-page .form-check-input:checked { background-color: var(--st-teal); border-color: var(--st-teal); }
+.st-page .card { background: var(--st-card); border-color: var(--st-line); color: var(--st-ink); }
+.st-page .card-header { background: var(--st-side); border-color: var(--st-line); }
+.st-page .card-header h1, .st-page .card-header h2, .st-page .card-header .h4, .st-page .card-header .h5 {
+  font-family: var(--st-slab); color: var(--st-head); margin: 0; }
+.st-page .text-muted { color: var(--st-muted) !important; }
+.st-page .form-control, .st-page .form-select { background-color: var(--st-card); color: var(--st-ink); border-color: var(--st-line); }
+.st-page .alert-warning { background: var(--st-warn-bg); border-color: var(--st-warn-line); color: var(--st-warn-ink); }
+.st-page .st-form a:not(.btn) { color: var(--st-teal); }
+.st-page .bg-light { background-color: var(--st-side) !important; color: var(--st-ink); }
+
+/* 22 Nov 2026: the home page's welcome says where the menu is: on the left, or behind ☰ on a phone. */
+.st-narrow-only { display: none; }
+@media (max-width: 980px) {
+  .st-js .st-wide-only { display: none; }
+  .st-js .st-narrow-only { display: block; }
+}

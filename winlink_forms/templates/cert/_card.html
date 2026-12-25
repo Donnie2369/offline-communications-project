@@ -1,0 +1,40 @@
+{# Website certificate (2026-10-18, cert_view.py and cert_helper.py). #}
+<div class="card mb-4" id="certCard" data-fold="cert">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-shield-lock"></i> Website certificate</strong>
+    {% if c.days is none %}<span class="badge bg-secondary" title="The monitor has not checked it yet">Not checked yet</span>
+    {% elif c.level == 'red' %}<span class="badge bg-danger">{{ '%.0f'|format(c.days) }} days left</span>
+    {% elif c.level == 'yellow' %}<span class="badge bg-warning text-dark">{{ '%.0f'|format(c.days) }} days left</span>
+    {% else %}<span class="badge bg-success">{{ '%.0f'|format(c.days) }} days left</span>{% endif %}
+  </div>
+  <div class="card-body fold-body small">
+    <p class="mb-2">
+      {% if c.expires %}Good until <strong>{{ c.expires }}</strong> ({{ '%.0f'|format(c.days) }} days).{% endif %}
+      It renews by itself: each night at 03:00 the server asks Let's Encrypt for a new one once fewer than 30 days are left
+      (needs internet). Phones and laptops only warn after it runs out.
+    </p>
+    {% if is_admin %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <form method="POST" action="{{ url_for('cert.renew') }}" class="m-0"
+            onsubmit="return confirm('Renew the certificate now?\n\nUse this while there is internet, to start a fresh 90 days before an outage. Let\'s Encrypt allows 5 a week for these names, so this button works once a day.')">{{ csrf_field() if csrf_field is defined else '' }}
+        <button type="submit" class="btn btn-sm btn-outline-primary"
+                title="Get a new certificate now (needs internet), so the full 90 days start today; once a day at most"
+                {% if c.pending or c.wait_until or not c.helper_ok %}disabled{% endif %}>
+          <i class="bi bi-arrow-clockwise"></i> {% if c.pending %}Renewing…{% else %}Renew now{% endif %}</button>
+      </form>
+      {% if c.wait_until %}<span class="text-muted">Renewed from here recently; available again after {{ c.wait_until|ktime }}.</span>
+      {% elif not c.helper_ok %}<span class="text-warning">The certificate helper is not running{% if c.docker is sameas false %} (it cannot reach Docker){% endif %}.</span>
+      {% elif c.internet is sameas false %}<span class="text-warning">No internet now: renewing needs it.</span>{% endif %}
+    </div>
+    {% endif %}
+    {% set s = c.status %}
+    {% if s.state == 'running' %}
+    <div><span class="spinner-border spinner-border-sm text-primary"></span> {{ s.text }} (asked by {{ s.by or 'an admin' }}). Reload in a minute.</div>
+    {% elif s.state == 'done' %}
+    <div class="{{ 'text-success' if s.ok else 'text-danger' }}"><i class="bi {{ 'bi-check-circle' if s.ok else 'bi-x-circle' }}"></i>
+      Last renew now: {{ s.finished_at|ktime }}{% if s.by %} by {{ s.by }}{% endif %}. {{ s.text }}
+      {% if s.ok %}<span class="text-muted">The days left above update at the monitor's next check.</span>{% endif %}</div>
+    {% if s.log %}<details class="mt-1"><summary class="text-muted">certbot output</summary><pre class="small bg-light p-2 mb-0" style="white-space: pre-wrap">{{ s.log }}</pre></details>{% endif %}
+    {% endif %}
+  </div>
+</div>

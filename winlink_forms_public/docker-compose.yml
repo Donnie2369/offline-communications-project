@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: winlink-forms
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - FLASK_ENV=production
+      - FLASK_APP=app.py
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
+      - STANDARD_FORMS_PATH=/app/Standard_Forms
+    ports:
+      - "5001:5000"
+    volumes:
+      - ./forms:/app/forms
+      - ./submissions:/app/submissions
+      - ../Standard_Forms:/app/Standard_Forms:ro
+    entrypoint: ["/app/entrypoint.sh"]
+    command: ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--threads", "4", "--timeout", "120", "app:app"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # Uncomment and configure if you want to add a database in the future
+  # db:
+  #   image: postgres:13-alpine
+  #   container_name: winlink-forms-db
+  #   restart: unless-stopped
+  #   env_file: .env
+  #   environment:
+  #     - POSTGRES_USER=${DB_USER}
+  #     - POSTGRES_PASSWORD=${DB_PASSWORD}
+  #     - POSTGRES_DB=${DB_NAME}
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data/
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 5
+
+# Uncomment if using the database service
+# volumes:
+#   postgres_data:

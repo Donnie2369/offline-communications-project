@@ -1,0 +1,85 @@
+{# Backup drives (2026-10-17): the numbered drives of the data backup, and drives plugged in that are not in it. #}
+    <div class="mb-3" id="backupDrives">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+        <h6 class="mb-0"{% if data.set and data.set.id %} title="Backup set {{ data.set.id }}"{% endif %}>Backup drives</h6>
+        <div class="d-flex gap-2">
+          <form method="POST" action="{{ url_for('backup.check_drives') }}">{{ csrf_field() if csrf_field is defined else '' }}<button title="Look again for plugged-in backup drives" class="btn btn-link btn-sm p-0">Check again</button></form>
+          {% if data.drives %}<a title="Print a label to tape on each backup drive" class="btn btn-link btn-sm p-0" href="{{ url_for('backup.drive_labels') }}" target="_blank" rel="noopener">Print drive labels</a>{% endif %}
+        </div>
+      </div>
+      {% if data.message %}<div class="alert alert-info py-1 px-2 small mb-2">{{ data.message }}</div>{% endif %}
+      {% if data.eject %}<div class="alert {% if data.eject.ok %}alert-success{% else %}alert-danger{% endif %} py-1 px-2 small mb-2">
+        {% if data.eject.ok %}<i class="bi bi-check-circle"></i> {{ data.eject.name }} is safe to unplug now.
+        {% else %}{{ data.eject.name }} could not be closed: {{ data.eject.detail }}{% endif %}</div>{% endif %}
+      {% if data.eject_pending %}<div class="small mb-2"><span class="spinner-border spinner-border-sm"></span> Closing the drive… reload in a few seconds.</div>{% endif %}
+      {% if data.drives %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle small mb-2">
+          <thead><tr><th>Drive</th><th>Size</th><th>Holds</th><th>State</th><th></th></tr></thead>
+          <tbody>
+          {% for d in data.drives %}
+          <tr>
+            <td class="text-nowrap"><strong>{{ d.number }}</strong> of {{ data.drives|length }}{% if d.label %} <span class="text-muted">{{ d.label }}</span>{% endif %}</td>
+            <td class="text-nowrap">{{ d.size }}</td>
+            <td class="text-nowrap">{{ d.planned }} <span class="text-muted">({{ d.units }} part{% if d.units != 1 %}s{% endif %})</span></td>
+            <td>
+              {% if d.connected %}<i class="bi bi-hdd-fill text-success"></i> Plugged in, {{ d.free }} free.{% else %}<i class="bi bi-hdd text-muted"></i> Not plugged in{% if d.seen %} (last seen {{ d.seen|ktime }}){% endif %}.{% endif %}
+              {% if d.waiting %}<span class="text-warning">Changes waiting: {{ d.waiting }} part{% if d.waiting != 1 %}s{% endif %}, {{ d.waiting_bytes }}.</span>
+              {% elif d.units %}<span class="text-success">Up to date.</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              {% if d.connected and not data.working %}
+              <form method="POST" action="{{ url_for('backup.eject_drive') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+                <input type="hidden" name="target" value="{{ d.where }}">
+                <button title="Finish with this drive so it can be unplugged safely" class="btn btn-outline-secondary btn-sm py-0">Safely remove</button></form>
+              {% endif %}
+              {% if not data.working %}
+              <form method="POST" action="{{ url_for('backup.forget_drive') }}" class="d-inline"
+                    onsubmit="return confirm('Take drive {{ d.number }} out of the backup? Use this only if it is lost or broken. What it held goes on the other drives at the next backup. Nothing on the drive itself is deleted.')">{{ csrf_field() if csrf_field is defined else '' }}
+                <input type="hidden" name="number" value="{{ d.number }}">
+                <button title="Take a lost or broken drive out of the backup set" class="btn btn-link btn-sm text-danger p-0 ms-2">Take out</button></form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if data.unplaced %}
+      {# 31 Oct 2026 : "8 parts not on any drive yet" was confusing; say what is missing and what to do. #}
+      <details class="small mb-2"><summary class="text-danger">{% if not data.drives %}No backup drive yet: the library and Recovery Kit ({{ data.short_by }}) are only on this server. Plug in a USB drive to keep a copy.{% else %}{{ data.short_by }} of the library and Recovery Kit is not on a backup drive yet: plug in another drive (the list of what is missing is here).{% endif %}</summary>
+        <ul class="mb-0 ps-3">{% for u in data.unplaced %}<li>{{ u }}</li>{% endfor %}</ul>
+        {% if data.too_big %}<div class="mt-1">Too big for every drive in the set even on its own; a bigger drive is needed for: {{ data.too_big|join(', ') }}.</div>{% endif %}
+      </details>
+      {% endif %}
+      {% for f in data.found %}
+      <div class="border rounded p-2 mb-2 small {% if f.other_set %}bg-light{% endif %}">
+        <i class="bi bi-usb-drive"></i> <strong>USB drive plugged in, not part of the backup:</strong> {{ f.size }} ({{ f.free }} free){% if f.id != 'backup-drive' %}, ID {{ f.id }}{% endif %}.
+        {% if f.other_set %}<div class="text-muted">It belongs to another backup set, so it is left alone.</div>
+        {% else %}
+        <form method="POST" action="{{ url_for('backup.add_drive') }}" class="d-flex flex-wrap gap-2 align-items-center mt-1"
+              onsubmit="return confirm('Use this drive for the data backup? Its other files stay; the backup goes in a KJ6TTN-backup folder.')">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="drive" value="{{ f.id }}">
+          <input class="form-control form-control-sm" style="max-width:14rem" name="label" maxlength="40" placeholder="Name on the drive (optional)">
+          <button title="Add this drive to the backup set" class="btn btn-outline-primary btn-sm">Add to the backup as drive {{ data.next_number }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% if not data.drives and not data.found %}
+      <p class="small text-muted mb-2">Plug in a USB drive (exFAT is best: Windows and Mac can read it). It shows here within a minute; press "Check again" if it does not.</p>
+      {% endif %}
+      <details class="small mb-0"><summary class="text-muted">A drive on a laptop instead, and how the drives work</summary>
+      <div class="border rounded p-2 my-2">
+        <strong><i class="bi bi-laptop"></i> Back up to a drive on a laptop instead.</strong>
+        Download <a href="{{ url_for('static', filename='backup/KJ6TTN-laptop-backup.zip') }}">the laptop backup helper</a>
+        onto a Windows laptop on the server network (a cable is fastest), unzip it, plug in the USB drive and
+        double-click <em>KJ6TTN Backup.cmd</em>. It logs in as kj6ttn and copies from the server's read-only shares,
+        same folders, one or several drives. The small system backup downloads straight from the list below.
+      </div>
+      <p class="small text-muted mb-0">One drive at a time is fine: the backup copies to whichever drives are plugged in and shows which others
+        still have changes waiting. Every drive carries <code>CONTENTS.txt</code>, the list of what is on which drive.
+        Press "Safely remove" before unplugging a drive.</p>
+      </details>
+    </div>

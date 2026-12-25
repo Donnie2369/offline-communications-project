@@ -1,0 +1,61 @@
+#!/bin/sh
+# The card file for a Raspberry Pi joining the project hub (online path), 6 Nov 2026.
+#
+# Download it from https://hub.hamradiocomms.org/card and copy it, named exactly  vendor-data  (no .txt), onto the
+# card's "system-boot" drive right after Raspberry Pi Imager has written it.  Ubuntu runs it once, by itself, on
+# the Pi's first start (cloud-init's vendor-data: it works alongside Imager's own settings and changes none of them).
+#
+# What it does, once:
+#   1. installs Ubuntu's small "avahi-daemon", so a laptop on the same network finds the Pi as <its name>.local
+#      straight away (no looking up its number);
+#   2. shows the Pi's name and number on its own screen above "login:";
+#   3. at the first sign-in, offers "Join the project hub now? Press Enter": that runs the join line, so the only
+#      things typed are the join code and the station name.
+# It holds no password, code or key.  Nothing here runs again after the first start.
+LOG=/var/log/hamradiocomms-card.log
+exec >>"$LOG" 2>&1
+echo "== card file, first start $(date)"
+
+# 2. The name and number on the Pi's own screen (agetty fills in \n and \4 each time the login prompt shows).
+mkdir -p /etc/issue.d
+cat > /etc/issue.d/hamradiocomms.issue <<'ISSUE'
+  This station:  \n.local   (number: \4)
+  From a laptop on the same network:  ssh yourusername@\n.local
+
+ISSUE
+
+# 3. The first sign-in offers to join the hub (only until the station software is in place).
+cat > /etc/profile.d/zz-hamradiocomms-join.sh <<'HOOK'
+# hamradiocomms: offer to join the project hub at sign-in, until this Pi has the station software (card file, 6 Nov 2026)
+if [ -t 0 ] && [ -z "${TMUX:-}" ] && [ ! -f "$HOME/docker/auxcomm/setup/setup.sh" ] && [ ! -e "$HOME/.hamradiocomms-join-later" ] \
+   && [ ! -f "$HOME/.kj6ttn-setup-resume" ] && [ "$(id -u)" != 0 ]; then
+    echo ""
+    echo "  This Pi is ready to install the station software."
+    echo "  You need the join code from the project team, and a name for this station."
+    printf "  Join the project hub now? Press Enter (or type n, then Enter, to do it later) "
+    read -r _a
+    case "$_a" in
+        [Nn]*) touch "$HOME/.hamradiocomms-join-later"
+               echo "  Later, type:  curl -fsSL https://hub.hamradiocomms.org/join | bash";;
+        *)     if curl -fsS -m 15 https://hub.hamradiocomms.org/api/v1/ping >/dev/null 2>&1; then
+                   curl -fsSL https://hub.hamradiocomms.org/join | bash
+               else
+                   echo "  No internet yet (the hub didn't answer). Check the network cable, then sign out (exit) and in again."
+               fi;;
+    esac
+    unset _a
+fi
+HOOK
+chmod 644 /etc/profile.d/zz-hamradiocomms-join.sh
+
+# 1. Find-by-name (needs the internet; waits for Ubuntu's own first-start updates to let go of the package lock).
+for n in 1 2 3; do
+    if DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 update -q &&
+       DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 install -y -q avahi-daemon; then
+        systemctl enable --now avahi-daemon && echo "find-by-name on: $(hostname).local"
+        break
+    fi
+    echo "avahi install try $n failed; waiting a minute"; sleep 60
+done
+echo "== card file done $(date)"
+exit 0

@@ -1,0 +1,533 @@
+[
+ {
+  "key": "c30",
+  "name": "Primitive Technology",
+  "url": "https://www.youtube.com/@primitivetechnology9550",
+  "folder": "self-reliance",
+  "size": "small",
+  "title": "Video: Primitive Technology",
+  "id": "yt102630"
+ },
+ {
+  "key": "c34",
+  "name": "Dry Stone Walling Association",
+  "url": "https://www.youtube.com/@DryStoneWallingAssociationofGr",
+  "folder": "self-reliance",
+  "size": "small",
+  "title": "Video: Dry Stone Walling Association",
+  "id": "yt102634"
+ },
+ {
+  "key": "c02",
+  "name": "KM4ACK",
+  "url": "https://www.youtube.com/@KM4ACK",
+  "folder": "tech",
+  "size": "medium",
+  "title": "Video: KM4ACK",
+  "id": "yt102602"
+ },
+ {
+  "key": "c04",
+  "name": "Dave Casler (KE0OG)",
+  "url": "https://www.youtube.com/@davecasler",
+  "folder": "tech",
+  "size": "medium",
+  "title": "Video: Dave Casler (KE0OG)",
+  "id": "yt102604"
+ },
+ {
+  "key": "c05",
+  "name": "OH8STN",
+  "url": "https://www.youtube.com/@OH8STN",
+  "folder": "tech",
+  "size": "medium",
+  "title": "Video: OH8STN",
+  "id": "yt102605"
+ },
+ {
+  "key": "c06",
+  "name": "W2AEW",
+  "url": "https://www.youtube.com/@w2aew",
+  "folder": "tech",
+  "size": "medium",
+  "title": "Video: W2AEW",
+  "id": "yt102606"
+ },
+ {
+  "key": "c08",
+  "name": "Pasta Grannies",
+  "url": "https://www.youtube.com/@pastagrannies",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Pasta Grannies",
+  "id": "yt102608"
+ },
+ {
+  "key": "c09",
+  "name": "Living Traditions Homestead",
+  "url": "https://www.youtube.com/@LivingTraditionsHomestead",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Living Traditions Homestead",
+  "id": "yt102609"
+ },
+ {
+  "key": "c11",
+  "name": "RoseRed Homestead",
+  "url": "https://www.youtube.com/@RoseRedHomestead",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: RoseRed Homestead",
+  "id": "yt102611"
+ },
+ {
+  "key": "c15",
+  "name": "Essential Craftsman",
+  "url": "https://www.youtube.com/@essentialcraftsman",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Essential Craftsman",
+  "id": "yt102615"
+ },
+ {
+  "key": "c18",
+  "name": "PrepMedic",
+  "url": "https://www.youtube.com/@PrepMedic",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: PrepMedic",
+  "id": "yt102618"
+ },
+ {
+  "key": "c19",
+  "name": "Will Prowse",
+  "url": "https://www.youtube.com/@WillProwse",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Will Prowse",
+  "id": "yt102619"
+ },
+ {
+  "key": "c25",
+  "name": "Humble Mechanic",
+  "url": "https://www.youtube.com/@HumbleMechanic",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Humble Mechanic",
+  "id": "yt102625"
+ },
+ {
+  "key": "c26",
+  "name": "Rex Krueger",
+  "url": "https://www.youtube.com/@RexKrueger",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Rex Krueger",
+  "id": "yt102626"
+ },
+ {
+  "key": "c27",
+  "name": "Wood By Wright",
+  "url": "https://www.youtube.com/@WoodByWrightHowTo",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Wood By Wright",
+  "id": "yt102627"
+ },
+ {
+  "key": "c29",
+  "name": "My Self Reliance (Shawn James)",
+  "url": "https://www.youtube.com/@ShawnJamesMSR",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: My Self Reliance (Shawn James)",
+  "id": "yt102629"
+ },
+ {
+  "key": "c31",
+  "name": "Tillers International",
+  "url": "https://www.youtube.com/tillersinternational",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Tillers International",
+  "id": "yt102631"
+ },
+ {
+  "key": "c41",
+  "name": "Guédelon Castle",
+  "url": "https://www.youtube.com/@guedelonnousbatissonsuncha6917",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Guédelon Castle",
+  "id": "yt102641"
+ },
+ {
+  "key": "c43",
+  "name": "SPAB",
+  "url": "https://www.youtube.com/@spab1877",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: SPAB",
+  "id": "yt102643"
+ },
+ {
+  "key": "c44",
+  "name": "Timber Framers Guild",
+  "url": "https://www.youtube.com/@timberframersguild6212",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Timber Framers Guild",
+  "id": "yt102644"
+ },
+ {
+  "key": "c45",
+  "name": "The Samurai Carpenter",
+  "url": "https://www.youtube.com/@TheSamuraiCarpenter",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: The Samurai Carpenter",
+  "id": "yt102645"
+ },
+ {
+  "key": "c46",
+  "name": "Practical Engineering",
+  "url": "https://www.youtube.com/@PracticalEngineeringChannel",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Practical Engineering",
+  "id": "yt102646"
+ },
+ {
+  "key": "c48",
+  "name": "Andrew Millison",
+  "url": "https://www.youtube.com/@amillison",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Andrew Millison",
+  "id": "yt102648"
+ },
+ {
+  "key": "c49",
+  "name": "Geoff Lawton (Discover Permaculture)",
+  "url": "https://www.youtube.com/@DiscoverPermaculture",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Geoff Lawton (Discover Permaculture)",
+  "id": "yt102649"
+ },
+ {
+  "key": "c50",
+  "name": "How To Make Everything",
+  "url": "https://www.youtube.com/makeeverythingtv",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: How To Make Everything",
+  "id": "yt102650"
+ },
+ {
+  "key": "c52",
+  "name": "NileRed",
+  "url": "https://www.youtube.com/@NileRed",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: NileRed",
+  "id": "yt102652"
+ },
+ {
+  "key": "c53",
+  "name": "Applied Science",
+  "url": "https://www.youtube.com/@AppliedScience",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Applied Science",
+  "id": "yt102653"
+ },
+ {
+  "key": "c54",
+  "name": "NightHawkInLight",
+  "url": "https://www.youtube.com/@Nighthawkinlight",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: NightHawkInLight",
+  "id": "yt102654"
+ },
+ {
+  "key": "c55",
+  "name": "Tech Ingredients",
+  "url": "https://www.youtube.com/@TechIngredients",
+  "folder": "self-reliance",
+  "size": "medium",
+  "title": "Video: Tech Ingredients",
+  "id": "yt102655"
+ },
+ {
+  "key": "c59",
+  "name": "toldinstone",
+  "url": "https://www.youtube.com/@toldinstone",
+  "folder": "reference",
+  "size": "medium",
+  "title": "Video: toldinstone",
+  "id": "yt102659"
+ },
+ {
+  "key": "c01",
+  "name": "Ham Radio Crash Course",
+  "url": "https://www.youtube.com/@HamRadioCrashCourse",
+  "folder": "tech",
+  "size": "large",
+  "title": "Video: Ham Radio Crash Course",
+  "id": "yt102601"
+ },
+ {
+  "key": "c03",
+  "name": "Ham Radio 2.0",
+  "url": "https://www.youtube.com/@HamRadio2",
+  "folder": "tech",
+  "size": "large",
+  "title": "Video: Ham Radio 2.0",
+  "id": "yt102603"
+ },
+ {
+  "key": "c07",
+  "name": "Townsends",
+  "url": "https://www.youtube.com/@townsends",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Townsends",
+  "id": "yt102607"
+ },
+ {
+  "key": "c10",
+  "name": "Roots and Refuge Farm",
+  "url": "https://www.youtube.com/@RootsandRefugeFarm",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Roots and Refuge Farm",
+  "id": "yt102610"
+ },
+ {
+  "key": "c12",
+  "name": "Frederick Dunn",
+  "url": "https://www.youtube.com/@FrederickDunn",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Frederick Dunn",
+  "id": "yt102612"
+ },
+ {
+  "key": "c13",
+  "name": "Paul Sellers",
+  "url": "https://www.youtube.com/@Paul.Sellers",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Paul Sellers",
+  "id": "yt102613"
+ },
+ {
+  "key": "c16",
+  "name": "Dave Canterbury (Pathfinder School)",
+  "url": "https://www.youtube.com/@DavidCanterbury",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Dave Canterbury (Pathfinder School)",
+  "id": "yt102616"
+ },
+ {
+  "key": "c17",
+  "name": "City Prepping",
+  "url": "https://www.youtube.com/@CityPrepping",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: City Prepping",
+  "id": "yt102617"
+ },
+ {
+  "key": "c20",
+  "name": "ChrisFix",
+  "url": "https://www.youtube.com/@chrisfix",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: ChrisFix",
+  "id": "yt102620"
+ },
+ {
+  "key": "c24",
+  "name": "South Main Auto",
+  "url": "https://www.youtube.com/@SouthMainAuto",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: South Main Auto",
+  "id": "yt102624"
+ },
+ {
+  "key": "c28",
+  "name": "Steve Ramsey",
+  "url": "https://www.youtube.com/@SteveRamsey",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Steve Ramsey",
+  "id": "yt102628"
+ },
+ {
+  "key": "c32",
+  "name": "Pure Living for Life",
+  "url": "https://www.youtube.com/@purelivingforlife",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Pure Living for Life",
+  "id": "yt102632"
+ },
+ {
+  "key": "c33",
+  "name": "Mike Haduck (masonry)",
+  "url": "https://www.youtube.com/@MikeHaduck",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Mike Haduck (masonry)",
+  "id": "yt102633"
+ },
+ {
+  "key": "c35",
+  "name": "Roger Wakefield",
+  "url": "https://www.youtube.com/@RogerWakefield",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Roger Wakefield",
+  "id": "yt102635"
+ },
+ {
+  "key": "c36",
+  "name": "Electrician U",
+  "url": "https://www.youtube.com/@electricianu",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Electrician U",
+  "id": "yt102636"
+ },
+ {
+  "key": "c37",
+  "name": "Welding Tips and Tricks",
+  "url": "https://www.youtube.com/channel/UCqq70AnPkj4-UApS_m_6mPw",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Welding Tips and Tricks",
+  "id": "yt102637"
+ },
+ {
+  "key": "c38",
+  "name": "Black Bear Forge",
+  "url": "https://www.youtube.com/@BlackBearForge",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Black Bear Forge",
+  "id": "yt102638"
+ },
+ {
+  "key": "c40",
+  "name": "Buckin' Billy Ray Smith",
+  "url": "https://www.youtube.com/@BuckinBillyRaySmith",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Buckin' Billy Ray Smith",
+  "id": "yt102640"
+ },
+ {
+  "key": "c42",
+  "name": "Historic England",
+  "url": "https://www.youtube.com/@HistoricEngland",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Historic England",
+  "id": "yt102642"
+ },
+ {
+  "key": "c51",
+  "name": "Cody'sLab",
+  "url": "https://www.youtube.com/@theCodyReeder",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Cody'sLab",
+  "id": "yt102651"
+ },
+ {
+  "key": "c56",
+  "name": "Project Farm",
+  "url": "https://www.youtube.com/@ProjectFarm",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: Project Farm",
+  "id": "yt102656"
+ },
+ {
+  "key": "c57",
+  "name": "RJ The Bike Guy",
+  "url": "https://www.youtube.com/@RJTheBikeGuy",
+  "folder": "self-reliance",
+  "size": "large",
+  "title": "Video: RJ The Bike Guy",
+  "id": "yt102657"
+ },
+ {
+  "key": "c58",
+  "name": "Fall of Civilizations",
+  "url": "https://www.youtube.com/@FallofCivilizations",
+  "folder": "reference",
+  "size": "large",
+  "title": "Video: Fall of Civilizations",
+  "id": "yt102658"
+ },
+ {
+  "key": "c14",
+  "name": "This Old House",
+  "url": "https://www.youtube.com/@thisoldhouse",
+  "folder": "self-reliance",
+  "size": "very-large",
+  "title": "Video: This Old House",
+  "id": "yt102614"
+ },
+ {
+  "key": "c21",
+  "name": "1A Auto",
+  "url": "https://www.youtube.com/@1AAuto",
+  "folder": "self-reliance",
+  "size": "very-large",
+  "title": "Video: 1A Auto",
+  "id": "yt102621"
+ },
+ {
+  "key": "c22",
+  "name": "EricTheCarGuy",
+  "url": "https://www.youtube.com/@ericthecarguy",
+  "folder": "self-reliance",
+  "size": "very-large",
+  "title": "Video: EricTheCarGuy",
+  "id": "yt102622"
+ },
+ {
+  "key": "c23",
+  "name": "Scotty Kilmer",
+  "url": "https://www.youtube.com/@scottykilmer",
+  "folder": "self-reliance",
+  "size": "very-large",
+  "title": "Video: Scotty Kilmer",
+  "id": "yt102623"
+ },
+ {
+  "key": "c39",
+  "name": "Donyboy73",
+  "url": "https://www.youtube.com/@donyboy73",
+  "folder": "self-reliance",
+  "size": "very-large",
+  "title": "Video: Donyboy73",
+  "id": "yt102639"
+ },
+ {
+  "key": "c47",
+  "name": "Gresham College",
+  "url": "https://www.youtube.com/GreshamCollege",
+  "folder": "self-reliance",
+  "size": "very-large",
+  "title": "Video: Gresham College",
+  "id": "yt102647"
+ }
+]

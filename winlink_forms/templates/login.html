@@ -1,0 +1,84 @@
+{# 6 Nov 2026: the staff sign-in is reached from the public menu, so it wears the station look. #}
+{% extends "public/base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0">
+                        <i class="bi bi-lock"></i> Admin Login
+                    </h4>
+                </div>
+                <div class="card-body">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ 'danger' if category == 'error' else 'success' if category == 'success' else 'info' }} alert-dismissible fade show" role="alert">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <form method="POST" onsubmit="var b=this.querySelector('button[type=submit]'); if (b) { if (b.disabled) return false; b.disabled=true; b.innerHTML='<span class=&quot;spinner-border spinner-border-sm&quot; aria-hidden=&quot;true&quot;></span> Signing in...'; } return true;">{{ csrf_field() if csrf_field is defined else '' }}
+                        <div class="mb-3">
+                            <label for="username" class="form-label">Username</label>
+                            <div class="input-group">
+                                <span class="input-group-text">
+                                    <i class="bi bi-person"></i>
+                                </span>
+                                <input type="text" class="form-control" id="username" name="username" required autofocus>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <div class="input-group">
+                                <span class="input-group-text">
+                                    <i class="bi bi-key"></i>
+                                </span>
+                                <input type="password" class="form-control" id="password" name="password" required>
+                            </div>
+                        </div>
+                        
+                        {# 7 Nov 2026: asked once per computer (signin_limits.py); remembered after that. #}
+                        {% if public_network %}
+                        <p class="small text-muted mb-3">This is a public network, so this computer signs out after a
+                            few minutes with no one using it.</p>
+                        {% elif not computer_kind %}
+                        <fieldset class="mb-3">
+                            <legend class="form-label fs-6">{{ computer_question }}</legend>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="shared" id="sharedYes" value="yes" required>
+                                <label class="form-check-label" for="sharedYes">Yes: sign out when no one is using it</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="shared" id="sharedNo" value="no">
+                                <label class="form-check-label" for="sharedNo">No, only the station uses it: stay signed in while watching for messages</label>
+                            </div>
+                        </fieldset>
+                        {% endif %}
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-box-arrow-in-right"></i> Login
+                            </button>
+                        </div>
+                        <p class="form-text text-center mt-2 mb-0">Signing in can take a few seconds on some laptops. Press Login once and wait.</p>
+                        <p class="text-center mt-2 mb-0 small"><a href="{{ url_for('users.forgot') }}">Forgot password?</a></p>
+                    </form>
+                </div>
+            </div>
+            
+            <div class="text-center mt-3">
+                <a href="{{ url_for('index') }}" class="text-muted">
+                    <i class="bi bi-arrow-left"></i> Back to Forms
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

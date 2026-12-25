@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body text-center py-5">
+
+        <h2 class="mb-3">Your message is in the queue</h2>
+
+        <p class="lead mb-4">
+          Message number <strong>{{ record.seq }}</strong>, for
+          <strong>{{ record.addressee.name }}</strong> in
+          {{ record.addressee.city }}{% if record.route.state %}, {{ record.route.state }}{% endif %}.
+        </p>
+
+        {% if needs_review %}
+        <div class="alert alert-warning text-start">
+          <strong>An operator will check the address.</strong>
+          {{ record.route.reason }}
+          Your message is held until someone sorts out where it should go &mdash;
+          it has not been lost.
+        </div>
+        {% else %}
+        <p class="text-muted">
+          It will go out on the next radio session.
+          {% if record.route.zip_assumed %}
+          We did not have a postal code, so it is routed to the {{ record.route.state }}
+          state capital and an operator there will finish the delivery.
+          {% endif %}
+        </p>
+        {% endif %}
+
+        <div class="alert alert-secondary text-start small mt-4">
+          Please keep the message number above. If you need to ask about this
+          message later, that number and the date are how an operator will find it.
+          Remember there is no guarantee of delivery and no reply path &mdash; this
+          is a one-way message.
+        </div>
+
+        <div class="mt-4">
+          <a href="{{ url_for('rri_batch.send_message') }}" class="btn btn-primary">Send another message</a>
+          <a href="/" class="btn btn-outline-secondary">Done</a>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

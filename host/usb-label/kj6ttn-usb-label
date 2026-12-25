@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""KJ6TTN: give an approved USB stick its name, e.g. KJ6TTN-C1 (root; 2026-10-27, usbsticks-20261027).
+
+When an admin approves a stick on the Manager as a CARRY or KEEP stick, the USB helper writes
+manager/usb/label.json:
+
+    {"items": [{"uuid": "CE3B-6277", "label": "KJ6TTN-C1"}, ...]}
+
+kj6ttn-usb-label.path starts this.  For each stick: wait until nothing is writing, close it,
+set the name with the file system's own tool (fatlabel, exfatlabel or ntfslabel), and open it
+again the usual way (kj6ttn-usb-mount).  The stick's id (UUID) does not change, so everything
+the server knows about the stick stays.  The result goes to manager/usb/label-result.json.
+
+A stick that is busy is left open and untouched; the result says so and the Manager can try
+again.  A missing tool only means the stick keeps its old name on other computers: the Manager
+still shows the new name.  Same care as kj6ttn-usb-eject: never writes through a link.
+"""
+import json
+import os
+import re
+import subprocess
+import time
+
+D = os.environ.get('KJ6TTN_USB_DIR', '/home/kj6ttn/docker/auxcomm/data/forms/submissions/manager/usb')
+REQ, RES = os.path.join(D, 'label.json'), os.path.join(D, 'label-result.json')
+TOP = os.environ.get('KJ6TTN_USB_TOP', '/media/kj6ttn-usb')
+MOUNT = os.environ.get('KJ6TTN_USB_MOUNT', '/usr/local/sbin/kj6ttn-usb-mount')
+NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
+OWNER = int(os.environ.get('KJ6TTN_UID', '1000'))
+UUID = re.compile(r'^[A-Za-z0-9-]{1,64}$')
+LABEL = re.compile(r'^[A-Z0-9][A-Z0-9-]{0,10}$')          # never starts with '-' (would read as an option)
+BACKUP_TAG = os.path.join('KJ6TTN-backup', '.auxcomm-backup-drive')
+TRIES = 10                                                  # 2 s apart: the helper holds a stick open while writing
+TOOLS = {'vfat': ['fatlabel'], 'exfat': ['exfatlabel'], 'ntfs3': ['ntfslabel', '--force'], 'ntfs': ['ntfslabel', '--force']}
+
+
+def linked_folder(path):
+    p = os.path.abspath(path)
+    while p not in ('/', '/home'):
+        if os.path.islink(p):
+            return True
+        p = os.path.dirname(p)
+    return False
+
+
+def open_dir(path):
+    """The control folder, opened one part at a time from / without following any link (review 2026-10-27:
+    the folder is shared with containers, which could swap a part for a link while this runs)."""
+    fd = os.open('/', os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in [x for x in os.path.abspath(path).split('/') if x]:
+            nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = nxt
+        return fd
+    except OSError:
+        os.close(fd)
+        raise
+
+
+def read_request(dfd):
+    try:
+        fd = os.open('label.json', os.O_RDONLY | NOFOLLOW | getattr(os, 'O_NONBLOCK', 0), dir_fd=dfd)
+        with os.fdopen(fd, encoding='utf-8') as f:
+            req = json.loads(f.read(65536) or '{}')
+    except (OSError, ValueError):
+        req = {}
+    try:
+        os.unlink('label.json', dir_fd=dfd)
+    except OSError:
+        pass
+    items = req.get('items') if isinstance(req, dict) else None
+    return [i for i in items or [] if isinstance(i, dict)][:20]
+
+
+def write_result(dfd, out):
+    tmp = 'label-result.json.tmp'
+    try:
+        os.unlink(tmp, dir_fd=dfd)
+    except OSError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW, 0o644, dir_fd=dfd)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        json.dump(out, f)
+        os.fchown(f.fileno(), OWNER, OWNER)
+    os.replace(tmp, 'label-result.json', src_dir_fd=dfd, dst_dir_fd=dfd)
+
+
+def run(cmd, timeout=120):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, (p.stderr or p.stdout).strip()[:300]
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, str(e)[:300]
+
+
+def source_of(where):
+    code, out = run(['findmnt', '-n', '-o', 'SOURCE,FSTYPE', '--mountpoint', where], 30)
+    parts = out.split() if code == 0 else []
+    return (parts[0], parts[1]) if len(parts) >= 2 else ('', '')
+
+
+def which(tool):
+    for d in ('/usr/sbin', '/sbin', '/usr/bin', '/bin'):
+        if os.access(os.path.join(d, tool), os.X_OK):
+            return os.path.join(d, tool)
+    return ''
+
+
+def label_one(uuid, label):
+    where = os.path.join(TOP, uuid)
+    if not os.path.ismount(where):
+        return False, 'the stick is not plugged in'
+    dev, fs = source_of(where)
+    if not re.match(r'^/dev/sd[a-z]{1,2}[0-9]*$', dev):
+        return False, 'not a USB stick this server opened'
+    if os.path.exists(os.path.join(where, BACKUP_TAG)):
+        return False, 'that is a backup drive: it is not renamed'
+    # 19 Nov 2026: never rename a boot stick: laptops find it by its name KJ6TTNBOOT, so a new name stops it starting
+    code, cur = run(['blkid', '-s', 'LABEL', '-o', 'value', dev], 30)
+    if (cur.strip().upper() == 'KJ6TTNBOOT' or os.path.isfile(os.path.join(where, 'casper', 'filesystem.squashfs'))
+            or os.path.isfile(os.path.join(where, 'KJ6TTN-boot-stick', 'stick-record.json'))):
+        return False, 'that is a boot stick: it keeps the name KJ6TTNBOOT so it still starts a laptop'
+    tool = TOOLS.get(fs)
+    if not tool:
+        return False, 'this kind of stick (%s) cannot be renamed here' % fs
+    path = which(tool[0])
+    if not path:
+        return False, 'the renaming tool (%s) is not on this server; the stick keeps its old name' % tool[0]
+    run(['sync'], 600)
+    closed = False
+    for _ in range(TRIES):                # the helper may be writing (it holds the stick open): wait and try again
+        code, detail = run(['systemd-umount', where], 120)
+        if not os.path.ismount(where):
+            closed = True
+            break
+        time.sleep(2)
+    if not closed:
+        return False, 'the stick is in use; try again in a minute'
+    # Still the same stick, and nothing open on it (it could have been pulled and another put in meanwhile).
+    code, found = run(['blkid', '-s', 'UUID', '-o', 'value', dev], 30)
+    code2, still = run(['findmnt', '-n', '--source', dev], 30)
+    if found.strip() != uuid or still.strip():
+        return False, 'the stick changed while it was being named; pull it out and put it back'
+    code, detail = run([path] + tool[1:] + [dev, label], 120)
+    ok = code == 0
+    # Open it again the usual way (also notes its port again).
+    run([MOUNT, dev, uuid, 'ntfs3' if fs == 'ntfs' else fs], 60)
+    opened = False
+    for _ in range(60):
+        if os.path.ismount(where):
+            opened = True
+            break
+        time.sleep(0.5)
+    if not ok:
+        return False, 'renaming failed (%s); %s' % (detail, 'the stick is open again with its old name' if opened
+                                                   else 'pull the stick out and put it back')
+    if not opened:
+        return False, 'named %s, but it did not open again: pull it out and put it back' % label
+    return True, 'named %s' % label
+
+
+def main():
+    if linked_folder(D):
+        return
+    try:
+        dfd = open_dir(D)
+    except OSError:
+        return
+    try:
+        _main(dfd)
+    finally:
+        os.close(dfd)
+
+
+def _main(dfd):
+    results = []
+    for item in read_request(dfd):
+        uuid, label = str(item.get('uuid', '')), str(item.get('label', '')).upper()
+        if not UUID.match(uuid) or not LABEL.match(label):
+            continue
+        ok, detail = label_one(uuid, label)
+        results.append({'uuid': uuid, 'label': label, 'ok': ok, 'detail': detail,
+                        'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
+    if results:
+        write_result(dfd, {'results': results})
+
+
+if __name__ == '__main__':
+    main()

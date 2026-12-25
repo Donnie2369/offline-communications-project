@@ -1,0 +1,12 @@
+[Unit]
+Description=Boot stick: writes every message to the USB sticks (started by the start screen)
+After=kj6ttn-forms.service
+[Service]
+User=kj6ttn
+Group=kj6ttn
+WorkingDirectory=/opt/kj6ttn/usb_handoff
+# 19 Nov 2026: a laptop never reaches the hub, so it does not collect stick logs (a station does)
+Environment=HANDOFF_STATE_DIR=/app/submissions/manager/handoff HANDOFF_USB_ROOT=/media/kj6ttn-usb HANDOFF_USB_CTRL=/app/submissions/manager/usb PYTHONUNBUFFERED=1 HANDOFF_COLLECT_LOGS=0
+ExecStart=/usr/bin/python3 /opt/kj6ttn/usb_handoff/handoff_helper.py
+Restart=always
+RestartSec=2

@@ -1,0 +1,59 @@
+{# Data backup box (2026-10-16; several numbered drives 2026-10-17). Data from backup_view.data_summary(). #}
+          {% if data.working or data.pending %}
+          <form method="POST" action="{{ url_for('backup.stop_data') }}" class="mb-1">{{ csrf_field() if csrf_field is defined else '' }}
+            <button title="Stop the data backup that is running" class="btn btn-outline-danger btn-sm w-100" {% if data.stopping %}disabled{% endif %}>
+              <i class="bi bi-stop-circle"></i> {% if data.stopping %}Stopping…{% else %}Stop the data backup{% endif %}</button>
+          </form>
+          {% else %}
+          <form method="POST" action="{{ url_for('backup.make_data') }}" class="mb-1">{{ csrf_field() if csrf_field is defined else '' }}
+            <button class="btn btn-primary btn-sm w-100" {% if not data.any_connected %}disabled title="Plug in a backup drive first"{% endif %}>
+              <i class="bi bi-hdd"></i> Data backup{% if data.set and data.set.count > 1 %} (to the drives plugged in){% endif %}</button>
+          </form>
+          <form method="POST" action="{{ url_for('backup.make_full') }}" class="mb-1">{{ csrf_field() if csrf_field is defined else '' }}
+            <button class="btn btn-outline-primary btn-sm w-100" {% if not data.any_connected %}disabled title="Plug in a backup drive first"{% else %}title="A new system backup goes into SYSTEM/ on the drive (with the restore steps), then the data backup copies what is new: everything needed to rebuild this server, on one drive"{% endif %}>
+              <i class="bi bi-hdd-stack"></i> Full backup (system + data)</button>
+          </form>
+          {% endif %}
+          {% if bk is defined %}{% set f = bk.full or {} %}
+          {% if f.state == 'working' %}<div class="small text-primary"><i class="bi bi-hourglass-split"></i> Full backup: making the system backup…</div>
+          {% elif f.state == 'data' %}<div class="small text-primary"><i class="bi bi-hourglass-split"></i> Full backup: system backup on drive{% if (f.drives or [])|length != 1 %}s{% endif %} {{ (f.drives or [])|join(', ') }}; now the data.</div>
+          {% elif f.error %}<div class="small text-danger"><i class="bi bi-exclamation-triangle"></i> Full backup: {{ f.error }}</div>{% endif %}
+          {% if bk.full_last and bk.full_last.at %}<div class="small text-muted"><i class="bi bi-check-circle text-success"></i> Last full backup {{ bk.full_last.when|ktime }}{% if bk.full_last.by %} by {{ bk.full_last.by }}{% endif %} (drive{% if (bk.full_last.drives or [])|length != 1 %}s{% endif %} {{ (bk.full_last.drives or [])|join(', ') }}).</div>{% endif %}
+          {% endif %}
+          <div class="small text-muted" title="The ZIM library, File Browser's files and the Recovery Kit, copied to USB drives plugged into the server. One drive or several: each drive gets whole shelves and sections. The first one takes hours; later ones only copy what is new.">Large (about {{ data.need or '1.5 TB' }}): library, File Browser, Recovery Kit, to USB drives. Later runs copy only what is new.</div>
+          <div class="small mt-1">
+            {% if not data.known %}<i class="bi bi-hdd text-muted"></i> Waiting for the backup helper.
+            {% elif not data.set or not data.set.count %}<i class="bi bi-hdd text-warning"></i> No backup drive yet: plug one in, then add it below.
+            {% elif data.set.fits %}<i class="bi bi-check-circle text-success"></i> The {{ data.set.count }} drive{% if data.set.count != 1 %}s{% endif %}
+              hold{% if data.set.count == 1 %}s{% endif %} everything: {{ data.need }} to back up, room for {{ data.capacity }}.
+            {% else %}<i class="bi bi-exclamation-triangle-fill text-danger"></i> <strong>Not enough room:</strong>
+              {{ data.need }} to back up, room for {{ data.capacity }}. Add a drive of at least {{ data.short_by }}.{% endif %}
+          </div>
+          {% if data.working or data.pending %}
+          <div class="mt-2 small" aria-live="polite">
+            {% if data.progress %}
+            {# 24 Nov 2026: the shared progress line #}
+            {% from '_progress_line.html' import progress_line %}{{ progress_line(data.progress, id='dataBackupProgress') }}
+            <div>{{ data.files }} files</div>
+            {% if data.current %}<div class="text-muted text-truncate" title="{{ data.current }}">{{ data.current }}</div>{% endif %}
+            {% elif data.working %}{{ data.phase }}{% if data.current %}<div class="text-muted text-truncate" title="{{ data.current }}">{{ data.current }}</div>{% endif %}
+            {% else %}Waiting for the helper to start.{% endif %}
+            <div class="text-muted">Reload the page to update. You can leave this page; the copy carries on.</div>
+          </div>
+          {% else %}
+          {% if data.error %}<div class="alert alert-danger py-1 px-2 small mt-2 mb-0">Last try: {{ data.error }}</div>
+          {% elif data.stopped %}<div class="small text-warning mt-2">Stopped {{ data.stopped|ktime }}. Press Data backup to carry on.</div>{% endif %}
+          {% if data.last %}<div class="small mt-2"><i class="bi bi-check-circle text-success"></i>
+            Last finished {{ data.last.when|ktime }}{% if data.last.by %} by {{ data.last.by }}{% endif %}{% if data.last.drives %}
+            (drive{% if data.last.drives|length != 1 %}s{% endif %} {{ data.last.drives|join(', ') }}){% endif %}:
+            {{ data.last.copied }} files copied ({{ data.last.size }}) in {{ data.last.took }}{% if data.last.removed %}, {{ data.last.removed }} old removed{% endif %}.</div>{% endif %}
+          {% for n in data.notes %}<div class="small text-danger mt-1"><i class="bi bi-exclamation-triangle"></i> {{ n }}</div>{% endfor %}
+          {% if data.skipped or data.failed or data.guarded %}
+          <details class="small mt-1"><summary>{% if data.failed %}{{ data.failed|length }} not copied{% endif %}{% if data.failed and data.skipped %}, {% endif %}{% if data.skipped %}{{ data.skipped|length }} skipped{% endif %}{% if data.guarded %}{% if data.failed or data.skipped %}, {% endif %}{{ data.guarded|length }} safety note{% if data.guarded|length != 1 %}s{% endif %}{% endif %}</summary>
+            <ul class="mb-0 ps-3">
+              {% for g in data.guarded %}<li class="text-warning">{{ g }}</li>{% endfor %}
+              {% for f in data.failed %}<li class="text-danger">{{ f }}</li>{% endfor %}
+              {% for k in data.skipped %}<li class="text-muted">{{ k }}</li>{% endfor %}
+            </ul></details>
+          {% endif %}
+          {% endif %}

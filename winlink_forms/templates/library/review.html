@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-lg-9">
+
+      <h2 class="mb-3"><i class="bi bi-download"></i> Before this download starts</h2>
+
+      {% if problems %}
+      <div class="alert alert-danger">
+        <ul class="mb-0">{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% if not online %}
+      <div class="alert alert-danger">
+        The download helper is not running, so nothing will happen until it is started.
+      </div>
+      {% endif %}
+
+      <div class="card mb-3">
+        <div class="card-header"><strong>What will be downloaded</strong></div>
+        <div class="card-body p-0">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light"><tr><th>Title</th><th>Shelf</th><th>Replaces</th><th class="text-end">Size</th></tr></thead>
+            <tbody>
+              {% for c in chosen %}
+              <tr>
+                <td>{{ c.title }}<br><small class="text-muted font-monospace">{{ c.filename }}</small></td>
+                <td>{{ c.shelf }}</td>
+                <td><small class="text-muted">{{ c.replaces or 'new title' }}</small></td>
+                <td class="text-end text-nowrap">{{ c.size_text }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr class="table-light">
+                <th colspan="3">{{ chosen|length }} file(s)</th>
+                <th class="text-end text-nowrap">{{ total }}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header"><strong>How long it is likely to take</strong></div>
+        <div class="card-body">
+          <table class="table table-sm mb-2">
+            <tbody>
+              {% for row in estimates %}
+              <tr {% if row.measured %}class="table-primary"{% endif %}>
+                <td class="text-nowrap" style="width: 8rem"><strong>{{ row.speed }}</strong></td>
+                <td>{{ row.label }}</td>
+                <td class="text-end text-nowrap"><strong>{{ row.time }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p class="text-muted small mb-0">
+            That is running without a break. It carries on in the background until it is finished,
+            paused or stopped, and picks up where it left off if the connection drops or the server restarts.
+          </p>
+        </div>
+      </div>
+
+      <div class="card mb-3 {% if short_of_room %}border-danger{% endif %}">
+        <div class="card-header"><strong>Room on the disk</strong></div>
+        <div class="card-body">
+          <p class="mb-0">
+            {% if free %}There is <strong>{{ free }}</strong> free.{% else %}Free space is not known.{% endif %}
+            The largest single file is <strong>{{ largest }}</strong>.
+            Each file is downloaded in full before the one it replaces is removed, so there has to be
+            room for the largest one on top of what is there now.
+          </p>
+          {% if short_of_room %}
+          <p class="text-danger mt-2 mb-0"><i class="bi bi-exclamation-triangle"></i>
+            There is not enough room for the largest file. The helper will stop when it reaches it.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <form method="POST" action="{{ url_for('library.start') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        {% for c in chosen %}<input type="hidden" name="item" value="{{ c.pick }}">{% endfor %}
+
+        <div class="card mb-3 border-warning">
+          <div class="card-header"><strong>Confirm</strong></div>
+          <div class="card-body">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="unmetered" value="1" id="unmetered"
+                     {% if form.unmetered %}checked{% endif %} required>
+              <label class="form-check-label" for="unmetered">
+                <strong>This server is not on a metered connection.</strong>
+                It is not on a phone hotspot, a satellite plan or anything else that is charged or capped by the amount of data.
+              </label>
+            </div>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" name="understand" value="1" id="understand"
+                     {% if form.understand %}checked{% endif %} required>
+              <label class="form-check-label" for="understand">
+                I have read the size and the time above, and this download of <strong>{{ total }}</strong> can go ahead.
+              </label>
+            </div>
+            <div class="row g-2 align-items-center">
+              <div class="col-auto"><label for="cap" class="col-form-label">Stop after</label></div>
+              <div class="col-auto">
+                <input type="number" min="0" step="any" class="form-control" id="cap" name="cap_gb"
+                       style="width: 8rem" value="{{ form.cap_gb or '' }}" placeholder="no limit">
+              </div>
+              <div class="col-auto"><span class="col-form-label">GB for this run</span></div>
+              <div class="col-12">
+                <span class="form-text">Optional. The download pauses when it has used this much, and waits for you to press Resume.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mb-5">
+          <a title="Go back without downloading" href="{{ url_for('library.index') }}" class="btn btn-outline-secondary">Cancel</a>
+          <button title="Start downloading the chosen books" type="submit" class="btn btn-primary btn-lg">Start download</button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+</div>
+{% endblock %}

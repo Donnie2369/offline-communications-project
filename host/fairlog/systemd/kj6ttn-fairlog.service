@@ -1,0 +1,16 @@
+[Unit]
+Description=KJ6TTN event day recorder: one sample (does nothing unless recording is on)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kj6ttn-fairlog tick
+Nice=10
+# Security read 2026-11-08 (H4): root, but boxed in like the time watch.  Only its own folders can be written
+# (so nothing in the shared Docker folders can steer it onto system files), no new privileges, private /tmp.
+# setup.sh host fills in @DATA@ (the data folder's real place).
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=-@DATA@/fairlog -@DATA@/info/.fairlog -@DATA@/forms/submissions/manager/eventlog
+NoNewPrivileges=yes
+PrivateTmp=yes

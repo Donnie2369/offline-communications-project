@@ -1,0 +1,5 @@
+[Unit]
+Description=Boot stick: write this start's log onto the boot stick (only when the stick's logging is on)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/kj6ttn/kj6ttn-sticklog

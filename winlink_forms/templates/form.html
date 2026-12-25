@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <nav aria-label="breadcrumb" class="mb-4">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Home</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">{{ form_name }}</li>
+                </ol>
+            </nav>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h2>{{ form_data.title or form_name }}</h2>
+                    {% if form_data.description %}
+                        <p class="mb-0">{{ form_data.description }}</p>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('submit_form', form_name=form_name) }}">{{ csrf_field() if csrf_field is defined else '' }}
+                        {% for field in form_data.fields %}
+                            <div class="mb-3">
+                                <label for="{{ field.name }}" class="form-label">
+                                    {{ field.label or field.name }}
+                                    {% if field.required %}<span class="text-secondary">*</span>{% endif %}
+                                </label>
+                                
+                                {% if field.type == 'text' or field.type == 'email' or field.type == 'number' or field.type == 'date' %}
+                                    <input type="{{ field.type }}" 
+                                           class="form-control" 
+                                           id="{{ field.name }}" 
+                                           name="{{ field.name }}" 
+                                           {% if field.placeholder %}placeholder="{{ field.placeholder }}"{% endif %}
+                                           {% if field.required %}required{% endif %}>
+                                
+                                {% elif field.type == 'textarea' %}
+                                    <textarea class="form-control" 
+                                              id="{{ field.name }}" 
+                                              name="{{ field.name }}" 
+                                              rows="3"
+                                              {% if field.placeholder %}placeholder="{{ field.placeholder }}"{% endif %}
+                                              {% if field.required %}required{% endif %}></textarea>
+                                
+                                {% elif field.type == 'select' %}
+                                    <select class="form-select" 
+                                            id="{{ field.name }}" 
+                                            name="{{ field.name }}"
+                                            {% if field.required %}required{% endif %}>
+                                        {% if field.placeholder %}
+                                            <option value="" disabled selected>{{ field.placeholder }}</option>
+                                        {% endif %}
+                                        {% for option in field.options %}
+                                            <option value="{{ option.value }}">{{ option.label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    
+                                {% elif field.type == 'checkbox' %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" 
+                                               type="checkbox" 
+                                               id="{{ field.name }}" 
+                                               name="{{ field.name }}"
+                                               {% if field.required %}required{% endif %}>
+                                        <label class="form-check-label" for="{{ field.name }}">
+                                            {{ field.label or field.name }}
+                                        </label>
+                                    </div>
+                                    
+                                {% elif field.type == 'radio' %}
+                                    {% for option in field.options %}
+                                        <div class="form-check">
+                                            <input class="form-check-input" 
+                                                   type="radio" 
+                                                   name="{{ field.name }}" 
+                                                   id="{{ field.name }}_{{ loop.index }}" 
+                                                   value="{{ option.value }}"
+                                                   {% if loop.first and field.required %}required{% endif %}>
+                                            <label class="form-check-label" for="{{ field.name }}_{{ loop.index }}">
+                                                {{ option.label }}
+                                            </label>
+                                        </div>
+                                    {% endfor %}
+                                {% endif %}
+                                
+                                {% if field.help_text %}
+                                    <div class="form-text">{{ field.help_text }}</div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary me-md-2">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Submit Form</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory</title><link rel="stylesheet" href="../games.css">
+<style>
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 8px; gap: 8px; max-width: 420px; margin: 0 auto; }
+  .card { aspect-ratio: 1; border-radius: 12px; border: 0; font-size: 34px; font-size: clamp(28px, 9vw, 44px); cursor: pointer;
+    background: var(--teal); color: transparent; transition: transform .2s; }
+  .card.up, .card.done { background: var(--panel); color: inherit; box-shadow: inset 0 0 0 1px var(--line); }
+  .card.done { opacity: .55; }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="/info/entertainment/#games">&#8592; Games</a>
+  <h1>Memory</h1>
+  <p class="how">Turn over two cards at a time. Find all the matching pairs in as few turns as you can.</p>
+  <div class="bar"><button class="ghost" id="size">Cards: 16</button><button class="ghost" id="new">New game</button>
+    <span class="stat"><small>Turns</small><span id="turns">0</span></span></div>
+  <div class="board" id="board"></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+</div>
+<script>
+'use strict';
+var PICS = ['🍎','🐶','🌻','🚒','⭐','🐢','🎈','🐟','🍉','🦋','🚲','🌙','🐱','🍪','⚽','🎵','🦆','🌈'];
+var pairs = 8, cards, open, turns, found, lock, boardEl = document.getElementById('board');
+function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function start() {
+  var pick = shuffle(PICS.slice()).slice(0, pairs);
+  cards = shuffle(pick.concat(pick)).map(function (p) { return {p: p, up: false, done: false}; });
+  open = []; turns = 0; found = 0; lock = false;
+  boardEl.style.gridTemplateColumns = 'repeat(' + (pairs > 8 ? 6 : 4) + ', 1fr)';
+  draw('');
+}
+function draw(msg) {
+  boardEl.textContent = '';
+  cards.forEach(function (c, i) {
+    var b = document.createElement('button');
+    b.className = 'card' + (c.up ? ' up' : '') + (c.done ? ' done' : '');
+    b.textContent = c.p; b.setAttribute('aria-label', c.up || c.done ? c.p : 'Hidden card');
+    b.onclick = function () { flip(i); };
+    boardEl.appendChild(b);
+  });
+  document.getElementById('turns').textContent = turns;
+  document.getElementById('msg').textContent = msg;
+}
+function flip(i) {
+  var c = cards[i];
+  if (lock || c.up || c.done) return;
+  c.up = true; open.push(i);
+  if (open.length === 2) {
+    turns++;
+    var a = cards[open[0]], b = cards[open[1]];
+    if (a.p === b.p) {
+      a.done = b.done = true; a.up = b.up = false; open = []; found++;
+      draw(found === pairs ? 'All pairs found in ' + turns + ' turns!' : 'A pair!');
+      return;
+    }
+    lock = true; draw('');
+    setTimeout(function () { a.up = b.up = false; open = []; lock = false; draw(''); }, 900);
+    return;
+  }
+  draw('');
+}
+document.getElementById('new').onclick = start;
+document.getElementById('size').onclick = function () { pairs = pairs === 8 ? 12 : pairs === 12 ? 6 : 8; this.textContent = 'Cards: ' + pairs * 2; start(); };
+start();
+</script><script src="../aspect.js"></script><script>kjAspect([['.card', 1]]);</script>
+</body></html>

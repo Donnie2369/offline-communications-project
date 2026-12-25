@@ -1,0 +1,6 @@
+name: Davis WeatherLink Live (on the network, no USB)
+port: no
+driver: a WeatherLink Live driver extension (from the WeeWX wiki's list of drivers)
+steps: Install WeeWX, then the WeatherLink Live driver extension; give it the WeatherLink Live's address.
+steps: Give the WeatherLink Live a fixed address (on a kit: the devices network, 192.168.223.x).
+check: the WeeWX log shows a new record every archive interval; the Weather page shows today's readings.

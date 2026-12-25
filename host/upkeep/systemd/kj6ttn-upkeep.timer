@@ -1,0 +1,11 @@
+[Unit]
+Description=KJ6TTN upkeep: about every hour, refresh the helpers after an update and make the install files
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=1h
+RandomizedDelaySec=5min
+Unit=kj6ttn-upkeep.service
+
+[Install]
+WantedBy=timers.target

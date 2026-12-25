@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{# Where every message number is (2026-10-17, message_numbers.py). #}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-123"></i> Message numbers {{ c.start }}&ndash;{{ c.end }}</strong>
+    <a title="Back to Waiting to Send" class="btn btn-sm btn-outline-secondary" href="{{ url_for('manager', tab='waiting') }}">&larr; Waiting to Send</a>
+  </div>
+  <div class="card-body">
+    <p class="mb-2">Every number given out{% if c.count_from %} since number {{ c.count_from }}{% else %} in the message log{% endif %},
+      and where that message is now. The next message will be number <strong>{{ c.next or '?' }}</strong>.
+      {% if c.clipped %}<span class="text-muted small">(only the latest {{ c.rows|length }} numbers)</span>{% endif %}</p>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      {% for key in ['missing', 'attention', 'waiting', 'dropped', 'gone', 'cleared'] %}{% if c.counts[key] or key == 'missing' %}
+      <span class="badge {% if key == 'missing' %}{{ 'bg-danger' if c.counts[key] else 'bg-success' }}{% elif key == 'attention' %}bg-warning text-dark{% elif key == 'waiting' %}bg-primary{% else %}bg-secondary{% endif %} fs-6 fw-normal">
+        {{ c.counts[key] }} {{ labels[key]|lower }}</span>
+      {% endif %}{% endfor %}
+    </div>
+    <form method="POST" action="{{ url_for('message_numbers.set_count_from') }}" class="row g-2 align-items-end mb-3">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="col-auto">
+        <label class="form-label small mb-0" for="countFrom">Count from number (the first of this event)</label>
+        <input id="countFrom" name="from" class="form-control form-control-sm" style="width:9rem" inputmode="numeric"
+               value="{{ c.count_from or '' }}" placeholder="{{ c.start }}">
+      </div>
+      <div class="col-auto"><button title="Count message numbers from this number on" class="btn btn-sm btn-outline-primary" type="submit">Save</button></div>
+      <div class="col-auto"><button title="Start a new event: numbers before this one are no longer checked" class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="new_event"
+        onclick="return confirm('Start a new event? Numbers before {{ c.next }} will no longer be checked.')">New event: start counting at {{ c.next }}</button></div>
+    </form>
+    <ul class="nav nav-pills small mb-2">
+      <li class="nav-item"><a class="nav-link py-1{% if show != 'all' %} active{% endif %}" href="{{ url_for('message_numbers.numbers_page') }}">Not gone out yet</a></li>
+      <li class="nav-item"><a class="nav-link py-1{% if show == 'all' %} active{% endif %}" href="{{ url_for('message_numbers.numbers_page', show='all') }}">Every number</a></li>
+    </ul>
+    {% if rows %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead class="table-light"><tr><th>No.</th><th>Filed (<span class="ktzh">UTC</span>)</th><th>From &rarr; For</th><th>Where it is now</th><th></th></tr></thead>
+        <tbody>
+          {% for r in rows %}
+          <tr class="{% if r.level == 'missing' %}table-danger fw-semibold{% elif r.level == 'attention' %}table-warning{% endif %}">
+            <td>{{ r.seq }}</td>
+            <td class="small text-nowrap">{{ r.filed|ktime }}</td>
+            <td>{{ r['from'] }}{% if r.to %} &rarr; {{ r.to }}{% endif %} {% if r.place %}<span class="text-muted small">({{ r.place }})</span>{% endif %}</td>
+            <td>{% if r.level == 'missing' %}<i class="bi bi-exclamation-octagon-fill text-danger"></i> {% endif %}{{ r.where }}
+              {% if r.level == 'missing' %}
+              <form method="POST" action="{{ url_for('message_numbers.note_number') }}" class="d-flex gap-1 mt-1 fw-normal">{{ csrf_field() if csrf_field is defined else '' }}
+                <input type="hidden" name="seq" value="{{ r.seq }}">
+                <input name="note" class="form-control form-control-sm" maxlength="200"
+                       placeholder="What became of it? e.g. sender filed it again as 31" aria-label="What became of message {{ r.seq }}">
+                <button title="Record what became of this number, so it is no longer shown as missing" class="btn btn-sm btn-outline-dark text-nowrap" type="submit">Accounted for</button>
+              </form>
+              {% endif %}</td>
+            <td class="text-end">{% if r.file %}<a title="Open this message in its form" class="btn btn-link btn-sm p-0" href="{{ url_for('form_view.view_public', filename=r.file, back=url_for('message_numbers.numbers_page')) }}" target="_blank" rel="noopener">View</a>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">Nothing to show: every message in this range has gone out.</p>
+    {% endif %}
+    <p class="small text-muted mb-0">A number in red was given out but nothing accounts for it: the message may not have been
+      saved. Ask whoever was at the public desk around that time, and check the shelter's paper log.</p>
+  </div>
+</div>
+{% endblock %}

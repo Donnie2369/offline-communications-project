@@ -1,0 +1,32 @@
+{# Every edit an operator made, public and served agency (2026-10-17, agency_edit.py).
+   edits_back is the tab to come back to. #}
+{% set ed_ = edits_list() %}
+{% if ed_ %}
+<div class="card mb-4" id="{{ 'editsSentCard' if edits_back == 'sent' else 'editsCard' }}">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong><i class="bi bi-pencil-square"></i> Edits ({{ ed_|length }})</strong>
+    <span class="small text-muted">who changed what before it left, newest first; originals are kept. <span class="ktz">Times UTC.</span></span>
+  </div>
+  <div class="card-body p-0">
+    <div class="out-scroll" style="max-height: 22rem">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr><th>When</th><th>Who</th><th>Message</th><th>What changed (old &rarr; new)</th><th></th></tr></thead>
+      <tbody>
+        {% for e in ed_ %}
+        <tr{% if e.failed %} class="table-danger"{% endif %}>
+          <td class="small text-nowrap">{{ e.at|ktime }}</td>
+          <td><strong>{{ e.by or 'operator' }}</strong></td>
+          <td>{{ e.kind }}: {{ e.what }}</td>
+          <td class="small">
+            {% if e.failed %}<strong>Not made:</strong> {{ e.detail }}{% endif %}
+            {% for c in e.changes %}<div><strong>{{ c.box }}</strong>: &ldquo;{{ c.old|truncate(80) }}&rdquo; &rarr; &ldquo;{{ c.new|truncate(80) }}&rdquo;</div>{% endfor %}
+          </td>
+          <td class="text-end">{% if e.view %}<a title="Open the message as it is now" class="btn btn-link btn-sm p-0" href="{{ e.view }}{{ '&' if '?' in e.view else '?' }}back={{ url_for('manager', tab=edits_back or 'waiting')|urlencode }}" target="_blank" rel="noopener">View</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+{% endif %}

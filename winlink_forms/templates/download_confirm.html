@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{# 24 Nov 2026 (security read M5): downloading a waiting form takes it out of the outbox, so it is a button on the
+   page, never a plain link.  An old bookmark or a link from elsewhere lands here and asks first. #}
+{% block title %}Download{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 640px">
+  <h1 class="h4">Download {{ filename or 'all waiting forms' }}?</h1>
+  <p>This downloads {{ what }}. Press the button to go ahead, or go back if you didn't mean to.</p>
+  <form method="POST" action="{{ action }}" class="d-flex gap-2">{{ csrf_field() if csrf_field is defined else '' }}
+    <button class="btn btn-primary" type="submit" title="Download it now (it leaves the Winlink outbox)"><i class="bi bi-download"></i> Download</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('manager', tab='waiting') }}" title="Leave it waiting and go back">Back to Waiting to Send</a>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{# One progress line for every download and copy (24 Nov 2026): progress_line.py measures, this draws, and
+   static/js/progress_line.js keeps "last activity" ticking and turns the line yellow when nothing moves.
+   Use:  {% from '_progress_line.html' import progress_line %}  {{ progress_line(p, id='speechVoices') }}
+   p = progress_line.measure(...).  A card that refreshes itself calls plUpdate(element, json) with progress_line.public(p). #}
+{% macro progress_line(p, id='', paused=false) -%}
+{% if p %}
+<div class="pl-line small" {% if id %}id="{{ id }}"{% endif %} data-pl-changed="{{ p.changed_at|int }}"
+     data-pl-stall="{{ p.stall_after }}" data-pl-paused="{{ 'yes' if paused else '' }}">
+  <div class="progress my-1" style="height: .9rem" role="progressbar" aria-label="Progress"
+       {% if p.known_total %}aria-valuenow="{{ p.percent }}" aria-valuemin="0" aria-valuemax="100"{% endif %}>
+    <div class="progress-bar pl-bar{% if paused %} bg-warning{% elif not p.known_total or p.stalled %} progress-bar-striped{% endif %}{% if not paused and not p.stalled %} progress-bar-animated{% endif %}{% if p.stalled %} bg-warning{% endif %}"
+         style="width: {{ p.percent if p.known_total else 100 }}%">{% if p.known_total and p.percent >= 8 %}{{ p.percent }}%{% endif %}</div>
+  </div>
+  <div class="pl-text text-muted">
+    {%- if p.step %}<span class="pl-step">{{ p.step }}</span> &middot; {% endif -%}
+    {%- if p.known_total %}<span class="pl-percent">{{ p.percent }}%</span> &middot; {% endif -%}
+    {%- if p.numbers %}<span class="pl-numbers">{{ p.numbers }}</span> &middot; {% endif -%}
+    <span class="pl-idle">{% if paused %}paused{% else %}last activity {{ p.idle_text }}{% endif %}</span>
+  </div>
+  <div class="pl-stall rounded px-2 py-1 mt-1{% if not p.stalled or paused %} d-none{% endif %}"
+       style="background:#fff3cd;color:#664d03;border:1px solid #ffe69c">
+    <i class="bi bi-hourglass-split"></i> <span class="pl-stall-text">{{ p.stall_text }}</span>.
+    It may be waiting on a slow or lost internet connection. It carries on by itself when the connection comes back;
+    if it stays like this, stop it and start it again.
+  </div>
+</div>
+{% endif %}
+{%- endmacro %}

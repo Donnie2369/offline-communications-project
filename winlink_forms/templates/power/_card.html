@@ -1,0 +1,206 @@
+{# Restart / Shut down (30 Oct 2026; built 31 Oct). Admins only; see power_view.py. #}
+<div class="card mb-4" id="powerCard">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong><i class="bi bi-power"></i> {% if p.boot_stick %}Turn off this laptop{% else %}Restart or shut down the server{% endif %}</strong>
+    {% if p.restart_needed %}<span class="badge bg-warning text-dark">Restart needed</span>{% endif %}
+  </div>
+  <div class="card-body">
+    {# 22 Nov 2026: after Restart / Shut down, say what is happening: waiting for the server's helper, not started
+       (the helper never took it: press again), or the server has gone away (it is turning off). #}
+    <div id="powerProgress" class="alert alert-warning small py-2 mb-2{% if not p.pending %} d-none{% endif %}"
+         data-pending="{{ 1 if p.pending else 0 }}" data-what="{{ p.pending_action }}" data-stuck="{{ p.stuck_seconds }}"
+         data-boot="{{ 1 if p.boot_stick else 0 }}" data-url="{{ url_for('power.power_status') }}" role="status" aria-live="polite">
+      <i class="bi bi-hourglass-split"></i> <span>{% if p.boot_stick %}Turning off...{% else %}{{ 'Restart' if p.pending_action == 'restart' else 'Shut down' }} asked {{ p.pending_age }} seconds ago. Waiting for the server to start it...{% endif %}</span>
+    </div>
+    {# 25 Nov 2026: a full-screen notice so no one misses that the server is going away. 12 Dec 2026: it carries its
+       own styling (inline, no outside files), because the server is off while it shows; a timer says how long so far. #}
+    <style>
+      #powerOverlay{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:1rem;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+      #powerOverlay.kjp-hide{display:none}
+      #powerOverlay .kjp-box{background:#fff;color:#1d2433;max-width:34rem;width:100%;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:1.6rem;text-align:center;line-height:1.45}
+      #powerOverlay h4{font-size:1.35rem;margin:.2rem 0 .6rem;font-weight:600}
+      #powerOverlay .kjp-spin{width:2.6rem;height:2.6rem;margin:0 auto .8rem;border:.3rem solid #cfe0f5;border-top-color:#0d6efd;border-radius:50%;animation:kjpspin 1s linear infinite}
+      @keyframes kjpspin{to{transform:rotate(360deg)}}
+      @media (prefers-reduced-motion: reduce){ #powerOverlay .kjp-spin{animation:none}}
+      #powerOverlay .kjp-time{font-size:1.6rem;font-variant-numeric:tabular-nums;font-weight:600;margin:.2rem 0 .3rem}
+      #powerOverlay .kjp-hint{color:#5b6577;font-size:.92rem;margin:.3rem 0 .9rem}
+      #powerOverlay button{font:inherit;font-size:.92rem;padding:.35rem .9rem;margin:0 .25rem;border-radius:6px;border:1px solid #0d6efd;background:#fff;color:#0d6efd;cursor:pointer}
+      #powerOverlay code{background:#f3f5f8;padding:.05em .3em;border-radius:4px}
+      @media (prefers-color-scheme: dark){ #powerOverlay .kjp-box{background:#1b1f26;color:#e6e9ef}#powerOverlay .kjp-hint{color:#a3abb9}#powerOverlay button{background:#1b1f26}#powerOverlay code{background:#262b33}}
+    </style>
+    <div id="powerOverlay" class="kjp-hide" role="alertdialog" aria-live="assertive" aria-labelledby="powerOverlayTitle"
+         data-pending="{{ 1 if p.pending else 0 }}" data-what="{{ p.pending_action }}" data-stuck="{{ p.stuck_seconds }}"
+         data-boot="{{ 1 if p.boot_stick else 0 }}" data-pi="{{ 1 if p.pi else 0 }}" data-url="{{ url_for('power.power_status') }}"
+         data-shared="{{ 1 if p.shared else 0 }}" data-login="{{ url_for('logout') }}" data-net="{{ 1 if p.makes_network else 0 }}">
+      <div class="kjp-box">
+        <div id="powerOverlaySpin" class="kjp-spin" aria-hidden="true"></div>
+        <h4 id="powerOverlayTitle">Working...</h4>
+        <div id="powerOverlayTime" class="kjp-time"></div>
+        <p id="powerOverlayMsg" style="margin:.2rem 0 .4rem"></p>
+        <p id="powerOverlayHint" class="kjp-hint"></p>
+        <div id="powerOverlayActions"></div>
+      </div>
+    </div>
+    {# 8 Nov 2026: Ubuntu's own updates (kernel, systemd...) are installed but wait for a restart to finish. #}
+    {% if p.restart_needed %}<div class="alert alert-warning small py-2 mb-2" id="restartNeeded"><i class="bi bi-arrow-repeat"></i>
+      <b>A restart is needed</b> to finish Ubuntu's system updates (installed {{ p.restart_needed.since|ktime }}).
+      {% if p.updating %}Wait until the update that is installing now finishes, then restart.
+      {% else %}Restart when no one is in the middle of a message{% if p.helper %}: tick the box below, then Restart{% endif %}.{% endif %}
+      {% if p.restart_needed.packages %}<details class="mt-1"><summary>What was updated</summary>{{ p.restart_needed.packages|join(', ') }}</details>{% endif %}
+    </div>{% endif %}
+    {% if p.boot_stick %}{# 12 Nov 2026: a laptop started from the boot stick keeps messages in memory #}
+    {% if p.memory_only %}<div class="alert alert-danger small py-2 mb-2" id="memoryOnly"><i class="bi bi-exclamation-triangle"></i>
+      <b>{{ p.memory_only }} message{{ '' if p.memory_only == 1 else 's' }} only in this laptop's memory.</b>
+      Turning off now loses {{ 'it' if p.memory_only == 1 else 'them' }}. Plug in the Message Transfer USB or the backup stick
+      and wait a few seconds first.</div>
+    {% else %}<p class="small text-success mb-2" id="memorySafe"><i class="bi bi-check-circle"></i> Every message is on a stick.</p>{% endif %}
+    <p class="small text-muted mb-2">The laptop forgets everything when it is off; messages are kept only on the sticks.
+      When the screen goes dark, take out the sticks. To use it again, start it from the boot stick.</p>
+    <form method="POST" class="d-flex flex-wrap align-items-center gap-2" id="powerForm">{{ csrf_field() if csrf_field is defined else '' }}
+      <input type="hidden" name="checked" value="1">
+      {% if p.memory_only %}<div class="form-check me-2">
+        <input class="form-check-input" type="checkbox" name="anyway" value="1" id="powerAnyway">
+        <label class="form-check-label small" for="powerAnyway">Turn off anyway (those messages are lost)</label>
+      </div>{% endif %}
+      <button type="submit" class="btn btn-outline-danger btn-sm" formaction="{{ url_for('power.power_action', action='shutdown') }}"
+              data-confirm="Turn this laptop off now?" title="Turn the laptop off safely"><i class="bi bi-power"></i> Turn off</button>
+    </form>
+    {% elif not p.helper %}
+    <p class="small text-muted mb-0">This server's helper for restarting isn't installed yet. An admin at the server can
+      run <code>bash setup/setup.sh host</code>; until then use the server's own power button, or type
+      <code>sudo reboot</code> / <code>sudo poweroff</code> at the server.</p>
+    {% else %}
+    {% if p.updating %}<div class="alert alert-info small py-2 mb-2" id="powerUpdating"><i class="bi bi-hourglass-split"></i>
+      <b>An update is installing.</b> Restart and Shut down come back when it finishes (Updates card). Restarting in the
+      middle of an update could leave the server half updated.</div>{% endif %}
+    <p class="small text-muted mb-2">Use Shut down before unplugging the server, so no message or backup is cut off half
+      written. Restart fixes most "stuck" problems; every program starts again by itself (about 2 to 4 minutes).
+      {% if p.makes_network %}<br><b>This station makes the network:</b> phones on its Wi-Fi drop off while it restarts and may
+      need to rejoin.{% endif %}
+      {% if p.pi %}<br>On the Raspberry Pi: after Shut down the green light stops and the red one stays on; that is
+      normal (it means "power, but off"). Unplug, then plug back in to start it again.{% endif %}</p>
+    <form method="POST" class="d-flex flex-wrap align-items-center gap-2" id="powerForm">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="form-check me-2">
+        <input class="form-check-input" type="checkbox" name="checked" value="1" id="powerChecked" required{% if p.updating %} disabled{% endif %}>
+        <label class="form-check-label small" for="powerChecked">No one is in the middle of a message or a backup</label>
+      </div>
+      <button type="submit" class="btn btn-outline-primary btn-sm" formaction="{{ url_for('power.power_action', action='restart') }}"
+              data-confirm="Restart the server now? Everyone on the website loses the page for 2 to 4 minutes."
+              title="Restart the computer; everything starts again by itself"{% if p.updating %} disabled{% endif %}><i class="bi bi-arrow-repeat"></i> Restart</button>
+      <button type="submit" class="btn btn-outline-danger btn-sm" formaction="{{ url_for('power.power_action', action='shutdown') }}"
+              data-confirm="Shut the server down now? It stays off until someone at the server starts it again."
+              title="Turn the computer off safely; then it can be unplugged"{% if p.updating %} disabled{% endif %}><i class="bi bi-power"></i> Shut down</button>
+    </form>
+    {% if p.last %}<p class="small text-muted mt-2 mb-0">Last: {{ {'restart': 'restart', 'shutdown': 'shut down', 'nothing': 'nothing done'}.get(p.last.done, p.last.done) }}
+      {% if p.last.by %}by {{ p.last.by }}{% endif %} at {{ p.last.at_server }} (UTC){% if p.last.why %}: {{ p.last.why }}{% endif %}.</p>{% endif %}
+    {% endif %}
+  </div>
+</div>
+<script>(function(){
+  // 12 Dec 2026 restart screen: the request is sent from here (the page never reloads while the server goes away),
+  // a timer counts up, the server is asked every few seconds, and when it answers again the page comes back by
+  // itself: to the sign-in page on a shared computer, to this same place on a station computer.
+  var box=document.getElementById('powerProgress');
+  var ov=document.getElementById('powerOverlay');
+  if(!ov){return;}
+  var title=document.getElementById('powerOverlayTitle'), msg=document.getElementById('powerOverlayMsg'),
+      hint=document.getElementById('powerOverlayHint'), clock=document.getElementById('powerOverlayTime'),
+      spin=document.getElementById('powerOverlaySpin'), acts=document.getElementById('powerOverlayActions'),
+      url=ov.getAttribute('data-url'), stuck=+ov.getAttribute('data-stuck')||30,
+      boot=ov.getAttribute('data-boot')==='1', pi=ov.getAttribute('data-pi')==='1',
+      shared=ov.getAttribute('data-shared')==='1', login=ov.getAttribute('data-login'), net=ov.getAttribute('data-net')==='1',
+      action=ov.getAttribute('data-what')||'', misses=0, timer=null, ticker=null, sawGone=false, goneAt=0, started=0, open=false;
+  var LONG=6*60;                                   // "taking longer than usual" after 6 minutes (the go box sets up its network)
+  window.kjPowerBusy=false;
+  function word(){return action==='restart'?'Restart':(boot?'Turn off':'Shut down');}
+  function heading(){return action==='restart'?'Restarting the server':(boot?'Turning off this laptop':'Shutting down the server');}
+  function mmss(s){var m=Math.floor(s/60), r=s%60; return m+':'+(r<10?'0':'')+r;}
+  function secs(){return started?Math.round((Date.now()-started)/1000):0;}
+  function openOverlay(){ if(!open){open=true; window.kjPowerBusy=true; ov.classList.remove('kjp-hide'); if(box){box.classList.add('d-none');}} }
+  function closeOverlay(){ open=false; window.kjPowerBusy=false; ov.classList.add('kjp-hide'); stopAll(); }
+  function stopAll(){ if(timer){clearInterval(timer); timer=null;} if(ticker){clearInterval(ticker); ticker=null;} }
+  function render(head, html, spinning, buttons, note){
+    openOverlay();
+    title.textContent=head; msg.innerHTML=html; spin.style.display=spinning?'':'none'; hint.innerHTML=note||''; acts.innerHTML='';
+    (buttons||[]).forEach(function(b){
+      var el=document.createElement('button'); el.type='button'; el.textContent=b.label; el.addEventListener('click', b.on); acts.appendChild(el);
+    });
+  }
+  function tick(){
+    var s=secs();
+    clock.textContent=(action==='restart'||!sawGone)?mmss(s)+' so far':'';
+    if(sawGone&&action==='restart'){
+      if(s>=LONG){ hint.innerHTML='Taking longer than usual. It keeps trying by itself. Look at the server: is its screen on, or its lights flickering?'+
+        (pi?' On the Pi, a steady red light alone means it is off.':''); if(!acts.querySelector('button')){ render(title.textContent, msg.innerHTML, true, [tryBtn()], hint.innerHTML); } }
+    }
+  }
+  function comeBack(){
+    stopAll();
+    render('The server is back', shared?'This is a shared computer, so you are signed out. Sign in again to carry on.':'Taking you back where you were...', true, []);
+    setTimeout(function(){ if(shared){ location.href=login; } else { location.reload(); } }, 800);
+  }
+  function tryBtn(){ return {label:'Try now', on:function(){ check(); }}; }
+  function closeBtn(){ return {label:'Close', on:closeOverlay}; }
+  function waiting(age){
+    render(heading(), word()+' asked'+(age?' '+age+' second'+(age===1?'':'s')+' ago':'')+'. Waiting for the server to start it...', true, []);
+  }
+  function stuckState(age){
+    render('Not started yet', word()+' was asked '+age+' seconds ago, but the server\'s helper hasn\'t picked it up yet. Close this and press <b>'+word()+'</b> again. '+
+      (boot?'If still nothing happens, hold the laptop\'s power button.':'If still nothing happens within a minute, use the server\'s own power button, or type '+(action==='restart'?'<code>sudo reboot</code>':'<code>sudo poweroff</code>')+' at the server.'),
+      false, [closeBtn()]);
+  }
+  function refusedState(why){ render('Not done', (why||'The server\'s helper refused.')+' Close this and press <b>'+word()+'</b> again if it is still needed.', false, [closeBtn()]); }
+  function gone(){
+    if(!sawGone){ sawGone=true; goneAt=Date.now(); }
+    if(action==='restart'){
+      render('Restarting the server','The server has stopped answering, as it should. This page comes back by itself when it is ready.', true, [],
+        'Usually 2 to 4 minutes.'+(net?' Phones on this station\'s Wi-Fi drop off meanwhile and may need to rejoin.':''));
+    } else if(boot){
+      render('Turning off this laptop','When the screen goes dark, take out the sticks. To use it again, start it from the boot stick.', false, [closeBtn()]);
+      stopAll();
+    } else {
+      render('Shutting down the server','The server has stopped answering, as it should. Wait about 20 seconds for it to finish turning off'+(pi?' (on the Pi the green light stops flickering)':'')+'.', true, []);
+      setTimeout(function(){ render('The server is off','You can unplug it now. To start it again, plug it back in'+(pi?'':' or press its power button')+'.', false, [closeBtn()]); stopAll(); }, 20000);
+    }
+    tick();
+  }
+  function check(){
+    fetch(url,{credentials:'same-origin',cache:'no-store'}).then(function(r){
+      if(r.status===401||r.status===403){ if(sawGone){ comeBack(); } throw 'skip'; }
+      if(!r.ok){throw new Error('http');} return r.json();
+    }).then(function(d){
+      misses=0;
+      if(sawGone&&action==='restart'){ comeBack(); return; }
+      if(d.pending){ action=d.action||action; if(d.stuck){ stuckState(d.age); } else { waiting(d.age); } }
+      else if(d.last_done==='nothing'){ refusedState(d.last_why); }
+      else { render(heading(), 'The server has started to '+(action==='restart'?'restart':'turn off')+'...', true, []); }
+    }).catch(function(e){ if(e==='skip'){return;} misses++; if(misses>=2){ gone(); } });
+  }
+  function begin(act){
+    action=act||action||'shutdown'; if(!started){ started=Date.now(); }
+    openOverlay(); waiting(0); tick();
+    if(!timer){ timer=setInterval(check,3000); } if(!ticker){ ticker=setInterval(tick,1000); }
+    check();
+  }
+  // The buttons send the request themselves, so the page stays put while the server goes away.
+  var form=document.getElementById('powerForm');
+  if(form){
+    form.querySelectorAll('button[formaction]').forEach(function(b){
+      b.addEventListener('click', function(e){
+        if(b.disabled){ return; }
+        var chk=document.getElementById('powerChecked');
+        if(chk&&!chk.checked){ return; }                 // let the browser say the box must be ticked
+        e.preventDefault();
+        var ask=b.getAttribute('data-confirm'); if(ask&&!confirm(ask)){ return; }
+        var act=/restart/.test(b.getAttribute('formaction'))?'restart':'shutdown';
+        var fd=new FormData(form);
+        fetch(b.getAttribute('formaction'),{method:'POST',body:fd,credentials:'same-origin',headers:{'X-KJ-Ajax':'1'}})
+          .then(function(r){ return r.json(); })
+          .then(function(d){ if(d&&d.ok){ begin(act); } else { action=act; refusedState((d&&d.why)||'Not done.'); } })
+          .catch(function(){ action=act; refusedState('The request did not reach the server.'); });
+      });
+    });
+  }
+  // Page came back while a request is still waiting (e.g. a manual refresh): show it.
+  if(ov.getAttribute('data-pending')==='1'){ begin(action); }
+})();</script>

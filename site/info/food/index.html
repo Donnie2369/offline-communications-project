@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Food &amp; Water Storage Calculator</title>
+<meta name="description" content="How much food and water to store for your household, for 3 days up to a year. Works with no internet.">
+<style>
+  /* Same palette as the other info pages.  2026-11-29 : food and water storage calculator. */
+  :root { --bg: #eef1ee; --panel: #ffffff; --ink: #1d2832; --soft: #56646d; --line: #d5dbd7;
+    --teal: #1d5c66; --teal-soft: #dbe9ea; --lamp: #e3a21a; --bad: #b3261e; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+      --teal: #7cc4cc; --teal-soft: #213840; --lamp: #f0b43a; --bad: #ff8a80; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; padding-bottom: 64px; }
+  a { color: var(--teal); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 16px; }
+  header.top { padding: 22px 0 4px; }
+  .home { font-size: 15px; text-decoration: none; display: inline-block; padding: 6px 0; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 4px; font-weight: 750; }
+  h2 { font-size: 21px; margin: 4px 0 10px; }
+  h3 { font-size: 18px; margin: 18px 0 6px; }
+  .lede, .note { color: var(--soft); }
+  .note { font-size: 14.5px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; margin: 0 0 16px; }
+  label { font-size: 14px; color: var(--soft); font-weight: 600; display: block; margin: 0 0 4px; }
+  select, input[type=number] { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 0 0 10px; }
+  .row > div { flex: 1 1 130px; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 15px; color: var(--ink); font-weight: 400; margin: 6px 0; }
+  .check input { width: 20px; height: 20px; }
+  .sum { background: var(--teal-soft); border-radius: 12px; padding: 10px 12px; margin: 8px 0 0; }
+  .sum b { font-size: 20px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 6px 0 10px; }
+  th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--soft); font-weight: 600; }
+  td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td input { width: 5.5em; padding: 4px 6px; }
+  tr.group td { font-weight: 700; color: var(--teal); padding-top: 14px; border-bottom: 2px solid var(--line); }
+  .ex { display: block; font-size: 13px; color: var(--soft); }
+  .done { color: var(--teal); font-weight: 700; }
+  .tip { border-left: 4px solid var(--lamp); padding: 4px 12px; margin: 10px 0; }
+  .warn { border-left: 4px solid var(--bad); padding: 4px 12px; margin: 10px 0; }
+  button.act { font: inherit; font-size: 15px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; }
+  @media print {
+    .st-menu, .st-toggle, .st-header, .noprint, .home { display: none !important; }
+    body { background: #fff; color: #000; padding: 0; }
+    .panel { border: 0; padding: 0; }
+  }
+</style>
+<link rel="icon" href="/info/look/favicon.png">
+<link rel="stylesheet" href="/info/look/station.css">
+<script src="/info/look/station.js"></script>
+</head>
+<body class="st-page">
+<!-- station-look -->
+<div class="st-wrap">
+  <nav class="st-menu" aria-label="Menu" data-st-auto>
+    <h2>Menu</h2>
+    <a href="/info/">Information resources</a>
+    <a href="/forms/login">Staff sign-in</a>
+  </nav>
+  <main class="st-main"><div class="st-inner">
+    <button class="st-toggle" type="button" aria-label="Menu" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <header class="st-header">
+      <a class="st-brand" href="/"><svg viewBox="0 0 132 132" role="img" aria-label="Civil defense badge"><circle cx="66" cy="66" r="65" fill="#003080"/><path d="M66,5 L118,95 L14,95 Z" fill="#ffffff"/><circle cx="66" cy="67" r="22" fill="none" stroke="#c8000c" stroke-width="9.5"/><clipPath id="stCD"><circle cx="66" cy="67" r="26.75"/></clipPath><rect x="61" y="39" width="4.6" height="56" fill="#ffffff"/><rect x="65.6" y="39" width="9" height="56" fill="#c8000c" clip-path="url(#stCD)"/></svg> Communication Center</a>
+      <p class="st-site" data-st-title>Shelter information</p>
+    </header>
+
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="/info/">&larr; Information</a>
+    <h1>Food &amp; Water Storage Calculator</h1>
+    <p class="lede">How much to keep at home so your household can eat and drink without a store, for 3 days up to a year.
+      Fill in who lives with you; the list below works itself out. Nothing you type leaves this phone.</p>
+  </header>
+
+  <section class="panel">
+    <h2>1. Who is in your household?</h2>
+    <div class="row">
+      <div><label for="a11">Ages 11 and up</label><input type="number" id="a11" min="0" max="99" value="2" inputmode="numeric"></div>
+      <div><label for="a7">Ages 7 to 10</label><input type="number" id="a7" min="0" max="99" value="0" inputmode="numeric"></div>
+      <div><label for="a4">Ages 4 to 6</label><input type="number" id="a4" min="0" max="99" value="0" inputmode="numeric"></div>
+      <div><label for="a1">Ages 1 to 3</label><input type="number" id="a1" min="0" max="99" value="0" inputmode="numeric"></div>
+    </div>
+    <div class="row">
+      <div><label for="baby">Babies under 1</label><input type="number" id="baby" min="0" max="99" value="0" inputmode="numeric"></div>
+      <div><label for="pets">Dogs and cats</label><input type="number" id="pets" min="0" max="99" value="0" inputmode="numeric"></div>
+      <div><label for="dur">For how long?</label>
+        <select id="dur">
+          <option value="3">3 days (the least)</option>
+          <option value="14" selected>2 weeks</option>
+          <option value="30">1 month</option>
+          <option value="91">3 months</option>
+          <option value="182">6 months</option>
+          <option value="365">1 year</option>
+        </select></div>
+    </div>
+    <label class="check"><input type="checkbox" id="hot"> Hot weather, or someone pregnant, nursing or sick (more water)</label>
+    <p class="note">Children eat less: ages 1&ndash;3 count as half a person, 4&ndash;6 as 0.7 and 7&ndash;10 as 0.9.
+      A child who is about to have a birthday, count them in the next age group.</p>
+    <div class="sum" id="summary" aria-live="polite"></div>
+    <div class="warn" id="babyWarn" hidden><b>Babies under 1 are not in the food list.</b> Breast milk or formula is their food:
+      keep ready-to-feed formula (it needs no water) or powder plus safe water, bottles, and a way to clean them. Ask a
+      doctor or the shelter nurse how much your baby needs.</div>
+  </section>
+
+  <section class="panel">
+    <h2>2. What to store</h2>
+    <p class="note">Amounts are pounds unless it says otherwise. Type what you already have in the <b>Have</b> column to see
+      what is still needed. Swap foods inside a group freely: rice for wheat, lentils for beans.</p>
+    <table id="list">
+      <thead><tr><th>Food</th><th>Store</th><th class="noprint">Have</th><th>Still need</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="noprint"><button class="act" type="button" id="printBtn">Print this list</button>
+      <button class="act" type="button" id="clearBtn">Clear the Have column</button></p>
+    <div class="sum" id="cal"></div>
+  </section>
+
+  <section class="panel">
+    <h2>3. What the list does not cover</h2>
+    <ul>
+      <li><b>Vitamins.</b> Grains, beans, milk, oil and sugar give enough energy, but not enough vitamin C (and some others).
+        For anything longer than a month, keep vitamin C tablets or vitamin C foods (the fruit lines above) &mdash; without
+        vitamin C, scurvy can start within a few months.</li>
+      <li><b>Special diets.</b> Food allergies, diabetes, kidney disease, soft-food diets, and medicines are not counted. Plan
+        those first, with a doctor.</li>
+      <li><b>Pets' food.</b> Only their water is counted. Keep at least two weeks of their usual food.</li>
+      <li><b>Cooking.</b> Dry beans and whole wheat need cooking fuel, a pot, and a grain mill for wheat. Keep a manual can
+        opener. If you cannot cook, store more canned and ready-to-eat food instead.</li>
+      <li><b>Water for more than two weeks.</b> Storing a year of water is rarely practical. Past two weeks, have a way to make
+        water safe (a filter, bleach, or boiling) and a source to draw from.</li>
+    </ul>
+    <h3>Good habits</h3>
+    <ul>
+      <li>Store what your household already eats, and eat from it. Put new food at the back and use the oldest first.</li>
+      <li>Start with 3 days, then 2 weeks, then a month. A little food you will eat beats a pallet of wheat nobody can cook.</li>
+      <li>Keep food cool, dry and dark, sealed from air, bugs and mice. Heat in a garage or attic shortens shelf life a lot.</li>
+      <li>Cooking oil, butter and nut butter go stale in about a year: rotate them often.</li>
+      <li>Store water in clean food-grade containers away from sunlight and chemicals.</li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>Where the numbers come from</h2>
+    <p class="note">Food: the long-used &ldquo;basic year supply&rdquo; for one adult (grains 400 lb, beans 60 lb, dry milk 16 lb,
+      oil 10 quarts, sugar or honey 60 lb, salt 8 lb) from The Church of Jesus Christ of Latter-day Saints' home storage
+      guidance, with the extra lines (peanut butter, fruit and vegetables, baking items, vitamin C) from Brigham Young
+      University's Nutrition, Dietetics and Food Science department, <i>An Approach to Longer-Term Food Storage</i> (2024).
+      Child portions: <i>Ensign</i>, March 1998. Water: Ready.gov and the CDC &mdash; 1 gallon per person per day, at least
+      3 days, 2 weeks if you can, more in heat or for nursing mothers, children and sick people; a gallon a day per pet.
+      The calorie check uses rounded values for dry foods. This is a planning guide, not medical or diet advice.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  // Each line: group, name, examples, amount for one adult for one year, unit, calories per unit (0 = not counted).
+  var FOODS = [
+    ['Water', 'Drinking water', 'plus some for cooking and washing', 0, 'gal', 0],
+    ['Grains', 'Grains', 'wheat, white rice, rolled oats, pasta, flour, cornmeal', 400, 'lb', 1600],
+    ['Protein', 'Dry beans and lentils', 'beans, split peas, lentils (or canned beans)', 60, 'lb', 1550],
+    ['Protein', 'Peanut or other nut butter', 'rotate yearly', 6, 'lb', 2650],
+    ['Protein', 'Canned meat or fish', 'tuna, chicken, salmon, chili', 24, 'cans', 300],
+    ['Dairy', 'Powdered milk', 'nonfat dry milk; more for children and nursing mothers', 16, 'lb', 1630],
+    ['Fats', 'Cooking oil', 'vegetable, olive, shortening; rotate yearly', 10, 'qt', 7700],
+    ['Sugars', 'Sugar or honey', 'white or brown sugar, honey, syrup, jam', 60, 'lb', 1750],
+    ['Fruit and vegetables', 'Dried, canned or freeze-dried fruit', 'apples, raisins, strawberries, canned fruit', 25, 'lb', 1300],
+    ['Fruit and vegetables', 'Dried, canned or freeze-dried vegetables', 'potato flakes, carrots, onions, canned vegetables', 30, 'lb', 1300],
+    ['Fruit and vegetables', 'Vitamin C tablets', 'one a day; or a daily fruit with vitamin C', 365, 'tablets', 0],
+    ['Basics', 'Salt (iodized)', '', 8, 'lb', 0],
+    ['Basics', 'Baking powder and baking soda', 'for bread and biscuits', 5, 'lb', 0],
+    ['Basics', 'Yeast', 'keep cold if you can', 4, 'lb', 0],
+    ['Basics', 'Spices and flavourings', 'bouillon, pepper, the spices you use', 0, 'your choice', 0]
+  ];
+  var IDS = ['a11', 'a7', 'a4', 'a1', 'baby', 'pets', 'dur', 'hot'];
+  var have = {};
+
+  function num(id) { var v = parseFloat($(id).value); return isNaN(v) || v < 0 ? 0 : v; }
+  function nice(x, unit) {
+    if (unit === 'cans' || unit === 'tablets') { return String(Math.ceil(x - 1e-9)); }
+    if (x === 0) { return '0'; }
+    if (x < 10) { return String(Math.ceil(x * 10 - 1e-9) / 10); }
+    return String(Math.ceil(x - 1e-9));
+  }
+
+  // The sums, kept apart from the page so they can be checked on their own.
+  function plan(h) {
+    var people = h.a11 + h.a7 + h.a4 + h.a1 + h.baby;
+    var eaters = h.a11 + 0.9 * h.a7 + 0.7 * h.a4 + 0.5 * h.a1;
+    var days = h.days, share = eaters * days / 365;
+    var perDay = h.hot ? 2 : 1;
+    var water = (people * perDay + h.pets) * days;
+    var rows = [], kcal = 0;
+    for (var i = 0; i < FOODS.length; i++) {
+      var f = FOODS[i], amt;
+      if (f[0] === 'Water') { amt = water; }
+      else { amt = f[3] * share; kcal += f[3] * f[5]; }
+      rows.push({ group: f[0], name: f[1], ex: f[2], unit: f[4], amount: amt, free: f[3] === 0 && f[0] !== 'Water' });
+    }
+    return { people: people, eaters: eaters, days: days, water: water, waterPerDay: people * perDay + h.pets,
+      rows: rows, kcalPerAdultDay: Math.round(kcal / 365) };
+  }
+  window.kjFoodPlan = function (h) {
+    var d = { a11: 0, a7: 0, a4: 0, a1: 0, baby: 0, pets: 0, days: 14, hot: false };
+    for (var k in h) { if (h.hasOwnProperty(k)) { d[k] = h[k]; } }
+    return plan(d);
+  };
+
+  function draw() {
+    var p = plan({ a11: num('a11'), a7: num('a7'), a4: num('a4'), a1: num('a1'), baby: num('baby'), pets: num('pets'),
+      days: parseInt($('dur').value, 10), hot: $('hot').checked });
+    var durText = $('dur').options[$('dur').selectedIndex].text.replace(/ \(.*\)/, '');
+    $('summary').innerHTML = '<b>' + p.people + (p.people === 1 ? ' person' : ' people') + ', ' + durText + '.</b><br>' +
+      'Food for ' + (Math.round(p.eaters * 10) / 10) + ' adult portions. Water: ' + p.waterPerDay + ' gallons a day, ' +
+      nice(p.water, 'gal') + ' gallons in all.' + (p.days > 14 ? ' <span class="note">(See &ldquo;Water for more than two weeks&rdquo; below.)</span>' : '');
+    $('babyWarn').hidden = !(num('baby') > 0);
+    var tb = $('list').tBodies[0], html = '', last = '';
+    for (var i = 0; i < p.rows.length; i++) {
+      var r = p.rows[i];
+      if (r.group !== last) { html += '<tr class="group"><td colspan="4">' + r.group + '</td></tr>'; last = r.group; }
+      var store = r.free ? 'a little' : nice(r.amount, r.unit) + ' ' + r.unit;
+      var got = have[r.name] || 0;
+      html += '<tr><td>' + r.name + (r.ex ? '<span class="ex">' + r.ex + '</span>' : '') + '</td><td class="n">' + store +
+        '</td><td class="noprint">' + (r.free ? '' : '<input type="number" min="0" step="any" data-have="' + i + '" value="' +
+        (got || '') + '" aria-label="Have: ' + r.name + '">') + '</td><td class="n" id="need' + i + '"></td></tr>';
+    }
+    tb.innerHTML = html;
+    // Typing in the Have column changes only that row, so the box being typed in is never redrawn.
+    function needCell(i) {
+      var r = p.rows[i];
+      if (r.free) { return; }
+      var left = r.amount - (have[r.name] || 0);
+      $('need' + i).innerHTML = left <= 0 ? '<span class="done">done</span>' : nice(left, r.unit) + ' ' + r.unit;
+    }
+    for (var k = 0; k < p.rows.length; k++) { needCell(k); }
+    var ins = tb.querySelectorAll('input[data-have]');
+    for (var j = 0; j < ins.length; j++) {
+      ins[j].oninput = function () {
+        var i = parseInt(this.getAttribute('data-have'), 10);
+        have[p.rows[i].name] = parseFloat(this.value) || 0; save(); needCell(i);
+      };
+    }
+    $('cal').innerHTML = 'Check: the food lines give about <b>' + p.kcalPerAdultDay.toLocaleString() + '</b> calories a day per ' +
+      'adult portion. Most adults need about 2,000&ndash;2,400; people doing hard work need more.';
+  }
+
+  function save() {
+    try {
+      var s = { have: have };
+      for (var i = 0; i < IDS.length; i++) { var e = $(IDS[i]); s[IDS[i]] = e.type === 'checkbox' ? e.checked : e.value; }
+      localStorage.setItem('kj-food-calc', JSON.stringify(s));
+    } catch (e) {}
+  }
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem('kj-food-calc') || 'null');
+      if (!s) { return; }
+      for (var i = 0; i < IDS.length; i++) {
+        var e = $(IDS[i]);
+        if (s[IDS[i]] === undefined) { continue; }
+        if (e.type === 'checkbox') { e.checked = !!s[IDS[i]]; } else { e.value = s[IDS[i]]; }
+      }
+      have = s.have || {};
+    } catch (e) {}
+  }
+
+  // Number boxes redraw as you type; the list and the tick box when they change.  Not both: a redraw when a box loses
+  // focus would throw away the tap on the next box.
+  for (var i = 0; i < IDS.length; i++) {
+    var e = $(IDS[i]);
+    if (e.type === 'number') { e.oninput = function () { save(); draw(); }; } else { e.onchange = function () { save(); draw(); }; }
+  }
+  $('printBtn').onclick = function () { window.print(); };
+  $('clearBtn').onclick = function () { have = {}; save(); draw(); };
+  load(); draw();
+})();
+</script>
+    <footer class="st-foot"><a href="/info/source/">Source code and licence</a></footer>
+  </div></main>
+</div>
+</body>
+</html>

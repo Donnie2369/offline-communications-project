@@ -1,0 +1,175 @@
+{# Add a document card (2026-10-15). Data from documents_view.render_card(). #}
+<div class="card mb-4" id="documentsCard" data-fold="documents">
+  <div class="card-header d-flex justify-content-between align-items-center gap-2">
+    <span><strong><i class="bi bi-file-earmark-arrow-up"></i> Add a document</strong>
+    <span class="text-muted small">to the Manuals &amp; Repair page</span></span>
+    {% if not available %}<span class="badge bg-danger ms-auto" title="The document folders are not connected to the Manager, so documents cannot be added here. Tell the project team.">Can't add documents right now</span>{% endif %}
+    <a href="#docRules" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" role="button"
+       aria-expanded="false" aria-controls="docRules" title="Which copy is kept"><i class="bi bi-info-circle"></i></a>
+  </div>
+  <div class="card-body fold-body">
+    <div class="collapse" id="docRules">
+      <div class="alert alert-info small">
+        <strong>When two copies are alike, which one is kept</strong>
+        <ol class="mb-1 ps-3">
+          <li><strong>An exact copy is always refused.</strong> The one already on the server stays, whatever its name. <em>(Checked now.)</em></li>
+          <li>A readable PDF (text you can search and copy) is better than a scanned, picture-only PDF.</li>
+          <li>The complete manual is better than a part or an excerpt.</li>
+          <li>The newer revision is better than an older one.</li>
+          <li>The clearer scan (higher resolution) is better than a blurry one.</li>
+          <li>If all else is equal, the smaller file.</li>
+        </ol>
+        Only rule 1 is checked by the server today; rules 2 to 6 are for the near-duplicate check planned
+        later (same manual, different scan), and even then nothing is ever deleted automatically: the card will only say
+        which copy it would keep. Until then, choose by hand in File Browser.
+      </div>
+    </div>
+    {% if not available %}
+    <p class="small text-danger mb-0"><i class="bi bi-exclamation-triangle"></i> Not connected to the document folders. Tell the project team.</p>
+    {% else %}
+    <p class="small text-muted">
+      Add a manual, map or picture for evacuees: PDF, text (.txt), .jpg or .png, up to {{ max_mb }} MB.
+      It appears on <a href="/info/manuals/" target="_blank">Manuals &amp; Repair</a> within 10 minutes, and can be renamed
+      or moved later in File Browser. A document that is already here (even under another name) is refused.
+    </p>
+    <form method="POST" action="{{ url_for('documents.add') }}" enctype="multipart/form-data" class="row g-2">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="col-md-6">
+        <label class="form-label small mb-1" for="docPlace">Where it goes</label>
+        <select class="form-select form-select-sm" name="place" id="docPlace" required>
+          <option value="">Choose a section or folder…</option>
+          <option value="{{ new_section }}">➕ New section…</option>
+          {% for p in places %}<option value="{{ p }}">{{ p|replace('Ham Radio', 'Radio (Ham Radio)') }}</option>{% endfor %}
+        </select>
+        <div class="form-text">Sections now: {% for s, label in sections %}{{ label }}{% if not loop.last %}, {% endif %}{% endfor %}.</div>
+      </div>
+      <div class="col-md-6" id="docSectionBox" hidden>
+        <label class="form-label small mb-1" for="docSection">New section name</label>
+        <input class="form-control form-control-sm" name="new_section" id="docSection" maxlength="{{ section_max }}"
+               placeholder="e.g. Government &amp; Health">
+        <div class="form-text">A new tab on the Manuals page and a new folder in File Browser, beside the others.</div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small mb-1" for="docNew">➕ New folder inside it <span class="text-muted">(optional)</span></label>
+        <input class="form-control form-control-sm" name="new_folder" id="docNew" maxlength="80" placeholder="e.g. Toyota">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small mb-1" for="docTitle">Title <span class="text-muted">(optional; the file name otherwise)</span></label>
+        <input class="form-control form-control-sm" name="title" id="docTitle" maxlength="120" placeholder="e.g. 2004 Toyota Tacoma Owner's Manual">
+        <div class="form-text" id="docTitleHint"></div>
+      </div>
+      <div class="col-md-6">
+{% with share_kind = 'copied' %}{% include '_share_notice.html' %}{% endwith %}
+        <label class="form-label small mb-1" for="docFile">File(s) <span class="text-muted">(<strong>up to 4</strong> at once)</span></label>
+        <input class="form-control form-control-sm js-max4" type="file" name="file" id="docFile" multiple accept=".pdf,.txt,.jpg,.jpeg,.png" required>
+        <div class="form-text">With several files, each keeps its own file name (the Title box is used only for a single file).</div>
+        <div class="form-text text-danger d-none js-max4-warn">Up to 4 files at a time. Choose fewer.</div>
+      </div>
+      <div class="col-12"><button title="Add this document to the Manuals page" class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Add document</button></div>
+    </form>
+    <script>
+    (function () {
+      var sel = document.getElementById('docPlace'), box = document.getElementById('docSectionBox'),
+          inp = document.getElementById('docSection');
+      if (!sel || !box) return;
+      function show() { var on = sel.value === '{{ new_section }}'; box.hidden = !on; inp.required = on; if (on) inp.focus(); }
+      sel.addEventListener('change', show); show();
+    })();
+    // Suggested title (2026-10-17): the PDF's own title if it has one, else the file name tidied up.
+    (function () {
+      var file = document.getElementById('docFile'), title = document.getElementById('docTitle'),
+          hint = document.getElementById('docTitleHint'), filled = '';
+      if (!file || !title) return;
+      function tidy(name) {
+        return name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+      function pdfString(s) {
+        s = s.replace(/\\([nrtbf()\\]|[0-7]{1,3})/g, function (m, c) {
+          if (/^[0-7]+$/.test(c)) return String.fromCharCode(parseInt(c, 8));
+          return {n: ' ', r: ' ', t: ' ', b: '', f: '', '(': '(', ')': ')', '\\': '\\'}[c];
+        });
+        if (s.charCodeAt(0) === 0xFE && s.charCodeAt(1) === 0xFF) {
+          var out = '';
+          for (var i = 2; i + 1 < s.length; i += 2) out += String.fromCharCode((s.charCodeAt(i) << 8) | s.charCodeAt(i + 1));
+          return out;
+        }
+        return s;
+      }
+      function fromHex(h) {
+        h = h.replace(/\s+/g, '');
+        var bytes = '';
+        for (var i = 0; i + 1 < h.length; i += 2) bytes += String.fromCharCode(parseInt(h.substr(i, 2), 16));
+        return pdfString(bytes);
+      }
+      function findTitle(text) {
+        var m = text.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([\s\S]*?)<\/rdf:li>/);
+        if (m && m[1].trim()) return m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+        m = text.match(/\/Title\s*\(((?:\\.|[^\\)])*)\)/);
+        if (m) return pdfString(m[1]).trim();
+        m = text.match(/\/Title\s*<([0-9A-Fa-f\s]+)>/);
+        if (m) return fromHex(m[1]).trim();
+        return '';
+      }
+      function readText(blob) {
+        return new Promise(function (res) {
+          var r = new FileReader();
+          r.onload = function () { var a = new Uint8Array(r.result), s = '';
+            for (var i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
+            res(s); };
+          r.onerror = function () { res(''); };
+          r.readAsArrayBuffer(blob);
+        });
+      }
+      file.addEventListener('change', function () {
+        var f = file.files[0];
+        if (!f || (title.value && title.value !== filled)) return;
+        var guess = tidy(f.name), from = 'the file name';
+        var done = function (t) {
+          if (t && t.length > 3 && !/^(untitled|microsoft word|document\d*)/i.test(t)) { guess = t; from = 'the PDF itself'; }
+          guess = guess.replace(/[^A-Za-z0-9 ._()&,'+-]/g, '-').slice(0, 120);
+          title.value = filled = guess;
+          hint.textContent = 'Suggested from ' + from + '; change it if you like.';
+        };
+        if (!/\.pdf$/i.test(f.name)) { done(''); return; }
+        Promise.all([readText(f.slice(0, 1048576)), readText(f.slice(Math.max(0, f.size - 524288)))])
+          .then(function (parts) { done(findTitle(parts[1]) || findTitle(parts[0])); });
+      });
+    })();
+    </script>
+    {% if rows %}
+    <h6 class="mt-3">Recently</h6>
+    <ul class="list-unstyled small mb-0">
+      {% for r in rows %}
+      <li class="py-1 border-bottom">
+        {% if r.removed %}
+        <i class="bi bi-trash text-muted"></i> <strong>Removed</strong>
+        <span class="text-muted">{{ r.when|ktime }}, {{ r.by }}</span>
+        <div class="ms-3 text-muted" title="{{ r.path }}">{{ r.name }} (a copy is kept on the server)</div>
+        {% elif r.ok %}
+        <i class="bi bi-check-circle text-success"></i> <strong>Added</strong>
+        <span class="text-muted">{{ r.when|ktime }}, {{ r.by }}</span>
+        <div class="ms-3 d-flex flex-wrap align-items-center gap-2" title="{{ r.where_full }}">
+          <span>{{ r.where_file }} <span class="text-muted">in {{ r.where_folder or 'the top folder' }} ({{ r.size_h }})</span></span>
+          {% if r.can_view %}
+          <a title="Open this document" class="btn btn-link btn-sm p-0" href="{{ url_for('documents.view_document', path=r.where_full) }}" target="_blank" rel="noopener">View</a>
+          <form method="POST" action="{{ url_for('documents.delete_document') }}" class="d-inline m-0"
+                onsubmit="return confirm('Remove {{ r.where_file|e }} from the Manuals page? A copy is kept on the server.')">{{ csrf_field() if csrf_field is defined else '' }}
+            <input type="hidden" name="path" value="{{ r.where_full }}">
+            <button title="Remove this document from the Manuals page (a copy is kept)" class="btn btn-link btn-sm p-0 text-danger">Delete</button></form>
+          {% endif %}
+        </div>
+        {% else %}
+        <i class="bi bi-x-circle text-danger"></i> <strong>Not added: {{ r.reason_text }}</strong>
+        <span class="text-muted">{{ r.when|ktime }}, {{ r.by }}</span>
+        <div class="ms-3 text-muted">You sent: {{ r.name }}{% if r.detail %} ({{ r.detail }}){% endif %}</div>
+        {% if r.where_full %}
+        <div class="ms-3" title="{{ r.where_full }}">{% if r.reason == 'exists' %}Already here as{% else %}Clashes with{% endif %}:
+          <strong>{{ r.where_file }}</strong> <span class="text-muted">in {{ r.where_folder or 'the top folder' }}</span></div>
+        {% endif %}
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>

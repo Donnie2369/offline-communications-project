@@ -1,0 +1,34 @@
+{# Message problems at the top of the Waiting to Send tab (2026-10-19; was the banner on every Manager page,
+   2026-10-17, disk_guard.py): messages that could not be saved, message numbers unaccounted for,
+   served-agency forms not in the Winlink outbox, the USB hand-off.  Free space is on the System tab. #}
+{% set g = guard_status() if guard_status is defined else none %}
+<div id="waitingProblems" class="d-print-none">
+{% if g and (g.failures or (g.numbers and g.numbers.bad) or g.agency or g.handoff or g.site) %}
+  <div class="alert alert-danger mb-3" role="alert">
+    {% if g.failures %}
+    <div class="fw-bold"><i class="bi bi-exclamation-octagon-fill"></i> {{ g.failure_count }} message problem{{ '' if g.failure_count == 1 else 's' }} since the last check:</div>
+    <ul class="mb-2">{% for f in g.failures %}<li>{{ f.text }}</li>{% endfor %}</ul>
+    <form method="POST" action="{{ url_for('disk_guard.guard_ack') }}" class="mb-2">{{ csrf_field() if csrf_field is defined else '' }}
+      <input type="hidden" name="back" value="{{ request.full_path }}">
+      <button title="Hide these problems once they are dealt with" class="btn btn-sm btn-outline-dark" type="submit">I have dealt with these</button>
+    </form>
+    {% endif %}
+    {% if g.numbers and g.numbers.bad %}
+    <div class="fw-bold"><i class="bi bi-123"></i> {{ g.numbers.bad_text }}.
+      <a class="alert-link" href="{{ url_for('message_numbers.numbers_page') }}">See where every number is</a></div>
+    {% endif %}
+    {% if g.agency %}
+    <div class="fw-bold"><i class="bi bi-building-exclamation"></i> {{ g.agency }}.
+      <a class="alert-link" href="{{ url_for('manager', tab='waiting') }}">Waiting to Send</a></div>
+    {% endif %}
+    {% if g.site %}
+    <div class="fw-bold"><i class="bi bi-geo-alt"></i> {{ g.site }}:
+      <a class="alert-link" href="{{ url_for('manager', tab='general') }}#stationCard">This site</a>. Until then the public form says "Not open yet".</div>
+    {% endif %}
+    {% if g.handoff %}
+    <div class="fw-bold"><i class="bi bi-usb-drive"></i> {{ g.handoff }}
+      <a class="alert-link" href="{{ url_for('manager', tab='general') }}#handoff">USB hand-off</a></div>
+    {% endif %}
+  </div>
+{% endif %}
+</div>

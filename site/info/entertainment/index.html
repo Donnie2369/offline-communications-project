@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Books, Music &amp; Games</title>
+<meta name="description" content="Books, music, games and videos you can use here with no internet.">
+<style>
+  /* Shelter "after dark" palette: calm slate, one lamp-amber for the thing you press. */
+  :root {
+    --bg: #eef1ee;
+    --panel: #ffffff;
+    --ink: #1d2832;
+    --soft: #56646d;
+    --line: #d5dbd7;
+    --teal: #1d5c66;
+    --teal-soft: #dbe9ea;
+    --lamp: #e3a21a;
+    --lamp-ink: #2a1d00;
+    --radius-big: 18px;
+    --radius-small: 10px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+      --teal: #7cc4cc; --teal-soft: #213840; --lamp: #f0b43a; --lamp-ink: #241800; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+    --teal: #7cc4cc; --teal-soft: #213840; --lamp: #f0b43a; --lamp-ink: #241800; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    padding-bottom: 96px;
+  }
+  a { color: var(--teal); }
+  :focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; border-radius: 6px; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+
+  header.top { padding: 22px 0 6px; }
+  .home { font-size: 15px; text-decoration: none; display: inline-block; padding: 6px 0; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 4px; letter-spacing: -0.01em; font-weight: 750; }
+  .lede { color: var(--soft); margin: 0 0 14px; max-width: 60ch; }
+
+  nav.tabs {
+    position: -webkit-sticky; position: sticky; top: 0; z-index: 5; background: var(--bg);
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 6px; gap: 6px; padding: 8px 0 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  nav.tabs a {
+    display: block; text-align: center; text-decoration: none; color: var(--ink);
+    padding: 11px 4px; border-radius: var(--radius-small); font-weight: 650; font-size: 16px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  nav.tabs a[aria-current="page"] { background: var(--teal); border-color: var(--teal); color: var(--bg); }
+
+  main { padding: 18px 0 10px; }
+  h2 { font-size: 22px; margin: 22px 0 8px; }
+  h2:first-child { margin-top: 4px; }
+  .note { color: var(--soft); font-size: 15px; margin: 0 0 12px; }
+
+  /* Books / videos / learn lists from the library */
+  .books { list-style: none; margin: 0; padding: 0; display: grid; grid-gap: 10px; gap: 10px; }
+  .books a {
+    display: grid; grid-template-columns: 48px 1fr; grid-gap: 12px; gap: 12px; align-items: start;
+    padding: 12px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius-small); text-decoration: none; color: var(--ink);
+  }
+  .books img, .books .noimg { width: 48px; height: 48px; border-radius: 8px; background: var(--teal-soft); }
+  .books strong { display: block; font-size: 17px; line-height: 1.3; }
+  .books span { display: block; color: var(--soft); font-size: 14.5px; margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .shelf-link { display: inline-block; margin-top: 10px; font-weight: 600; }
+
+  /* Music */
+  .search { position: relative; margin: 4px 0 12px; }
+  .search input {
+    width: 100%; font: inherit; font-size: 18px; padding: 13px 14px; border-radius: var(--radius-small);
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  }
+  .az { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; }
+  .az a { min-width: 34px; text-align: center; padding: 6px 0; text-decoration: none; font-weight: 650;
+    border-radius: 8px; background: var(--teal-soft); color: var(--teal); font-size: 15px; }
+  .letter { font-size: 15px; color: var(--soft); margin: 18px 0 6px; font-weight: 700; }
+  .rows { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius-small); overflow: hidden; }
+  .rows li + li { border-top: 1px solid var(--line); }
+  .rows a, .rows button.row {
+    display: flex; width: 100%; align-items: center; gap: 12px; padding: 13px 14px; text-decoration: none;
+    color: var(--ink); background: none; border: 0; font: inherit; text-align: left; cursor: pointer;
+  }
+  .rows small { color: var(--soft); margin-left: auto; white-space: nowrap; font-size: 14px; }
+  .crumbs { margin: 0 0 6px; }
+  .crumbs a { text-decoration: none; font-weight: 600; display: inline-block; padding: 6px 0; }
+
+  .albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-gap: 14px; gap: 14px; }
+  .albums a { text-decoration: none; color: var(--ink); }
+  .cover {
+    aspect-ratio: 1; width: 100%; border-radius: var(--radius-small); object-fit: cover; display: block;
+    background: var(--teal-soft);
+  }
+  .cover.blank { display: grid; place-items: center; color: var(--teal); font-size: 44px; font-weight: 800; }
+  .albums strong { display: block; margin-top: 6px; line-height: 1.25; font-size: 16px; }
+  .albums small { color: var(--soft); }
+
+  .album-head { display: grid; grid-template-columns: 132px 1fr; grid-gap: 16px; gap: 16px; align-items: end; margin-bottom: 14px; }
+  .album-head h2 { margin: 0 0 2px; }
+  .album-head p { margin: 0 0 10px; color: var(--soft); }
+  .btn {
+    font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 11px 20px; cursor: pointer;
+    background: var(--lamp); color: var(--lamp-ink);
+  }
+  .tracks .row { font-size: 16.5px; }
+  .tracks .n { width: 24px; color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
+  .tracks .playing { background: var(--teal-soft); font-weight: 700; box-shadow: inset 5px 0 0 var(--lamp); }
+  .tracks .playing .n { color: var(--teal); }
+
+  /* The one bold thing: the lamp-lit player bar. */
+  .player {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--panel);
+    border-top: 1px solid var(--line); box-shadow: 0 -6px 24px rgba(20, 30, 40, .12);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+  .player[hidden] { display: none; }
+  .player .in { max-width: 860px; margin: 0 auto; display: grid; grid-template-columns: 48px 1fr auto; grid-gap: 12px; gap: 12px; align-items: center; }
+  .player img, .player .pimg { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--teal-soft); }
+  .player .what { min-width: 0; }
+  .player .what strong, .player .what span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player .what span { color: var(--soft); font-size: 14px; }
+  .player .ctl { display: flex; gap: 6px; align-items: center; }
+  .player .ctl button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--teal-soft); color: var(--teal);
+    font-size: 18px; cursor: pointer; display: grid; place-items: center; }
+  .player .ctl .big { width: 54px; height: 54px; background: var(--lamp); color: var(--lamp-ink); font-size: 22px; }
+  .player progress { grid-column: 1 / -1; width: 100%; height: 6px; accent-color: var(--lamp); }
+
+  .empty { padding: 18px; background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius-small); color: var(--soft); }
+  .games { display: grid; grid-gap: 10px; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .games div, .games a.game { padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-small); }
+  .games a.game { display: block; text-decoration: none; color: var(--ink); }
+  .games .icon { display: block; font-size: 30px; line-height: 1.2; margin-bottom: 6px; color: inherit; }
+  .games strong { display: block; }
+  .games span { color: var(--soft); font-size: 15px; }
+
+  @media (max-width: 520px) {
+    h1 { font-size: 26px; }
+    nav.tabs a { font-size: 15px; padding: 10px 2px; }
+    .album-head { grid-template-columns: 96px 1fr; }
+    .albums { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+<link rel="icon" href="/info/look/favicon.png">
+<link rel="stylesheet" href="/info/look/station.css">
+<script src="/info/look/station.js"></script>
+</head>
+<body class="st-page">
+<!-- station-look -->
+<div class="st-wrap">
+  <nav class="st-menu" aria-label="Menu" data-st-auto>
+    <h2>Menu</h2>
+    <a href="/info/">Information resources</a>
+    <a href="/forms/login">Staff sign-in</a>
+  </nav>
+  <main class="st-main"><div class="st-inner">
+    <button class="st-toggle" type="button" aria-label="Menu" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <header class="st-header">
+      <a class="st-brand" href="/"><svg viewBox="0 0 132 132" role="img" aria-label="Civil defense badge"><circle cx="66" cy="66" r="65" fill="#003080"/><path d="M66,5 L118,95 L14,95 Z" fill="#ffffff"/><circle cx="66" cy="67" r="22" fill="none" stroke="#c8000c" stroke-width="9.5"/><clipPath id="stCD"><circle cx="66" cy="67" r="26.75"/></clipPath><rect x="61" y="39" width="4.6" height="56" fill="#ffffff"/><rect x="65.6" y="39" width="9" height="56" fill="#c8000c" clip-path="url(#stCD)"/></svg> Communication Center</a>
+      <p class="st-site" data-st-title>Shelter information</p>
+    </header>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Books, music &amp; games</h1>
+    <p class="lede">Everything here works with no internet. Pick a tab.</p>
+  </header>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#books" data-tab="books">Books</a>
+    <a href="#music" data-tab="music">Music</a>
+    <a href="#games" data-tab="games">Games</a>
+    <a href="#videos" data-tab="videos">Videos</a>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<div class="player" id="player" hidden>
+  <div class="in">
+    <img id="pCover" alt="" hidden><div class="pimg" id="pBlank"></div>
+    <div class="what"><strong id="pTitle"></strong><span id="pArtist"></span></div>
+    <div class="ctl">
+      <button id="pPrev" aria-label="Previous song">&#9198;</button>
+      <button id="pPlay" class="big" aria-label="Pause">&#10074;&#10074;</button>
+      <button id="pNext" aria-label="Next song">&#9197;</button>
+    </div>
+    <progress id="pBar" max="1" value="0" aria-label="How far into the song"></progress>
+  </div>
+  <audio id="audio" preload="none" controlslist="nodownload"></audio>
+</div>
+
+<script>
+'use strict';
+// Where things live on this server.
+var SHELVES = {
+  // Since the library reorganisation (2026-10-15) books, music and hobbies share one shelf.
+  books:  [{root: '/resources/entertainment/', name: 'Books, Music & Games'}],
+  videos: [{root: '/resources/videos/', name: 'Videos'}],
+  music:  [{root: '/resources/entertainment/', name: 'Books, Music & Games'}]
+};
+var MUSIC_BOOKS = /chopin|ragajunglism|tomlehrer|mutopia|openmusictheory|fretmap|music\.dalitio|tonedear/i;
+var HOBBY_QA = /stackexchange|stackoverflow/i;    // hobby question-and-answer sites
+var LISTEN_BOOKS = /chopin|ragajunglism|tomlehrer/i;   // music books you listen to; the rest are for learning
+var MUSIC_INDEX = '/info/data/music-index.json';
+var MUSIC_FILES = '/media/music/';
+
+var main = document.getElementById('main');
+var music = null, musicError = '';
+var queue = [], qPos = -1;
+
+function el(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    if (k === 'text') e.textContent = attrs[k];
+    else if (k === 'on') for (var ev in attrs.on) e.addEventListener(ev, attrs.on[ev]);
+    else if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  }
+  (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+function fileUrl(path, file) {
+  var parts = path.split('/'); if (file) parts.push(file);
+  return MUSIC_FILES + parts.map(encodeURIComponent).join('/');
+}
+function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+// ---- library books (read live from the Kiwix catalog) ----
+var catalogCache = {};
+function catalog(root) {
+  if (catalogCache[root]) return catalogCache[root];
+  catalogCache[root] = fetch(root + 'catalog/v2/entries?count=-1').then(function (r) {
+    if (!r.ok) throw new Error('shelf answered ' + r.status);
+    return r.text();
+  }).then(function (xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml');
+    return Array.prototype.map.call(doc.getElementsByTagName('entry'), function (en) {
+      var get = function (t) { var x = en.getElementsByTagName(t)[0]; return x ? x.textContent.trim() : ''; };
+      var open = '', thumb = '';
+      Array.prototype.forEach.call(en.getElementsByTagName('link'), function (l) {
+        var type = l.getAttribute('type') || '', rel = l.getAttribute('rel') || '';
+        if (type.indexOf('text/html') === 0 && !open) open = l.getAttribute('href');
+        if (rel.indexOf('thumbnail') !== -1 && !thumb) thumb = l.getAttribute('href');
+      });
+      var name = get('name');
+      if (!open && name) open = root + 'content/' + name;
+      return {title: get('title') || name, summary: get('summary'), open: open, thumb: thumb, name: name};
+    }).sort(function (a, b) { return a.title.localeCompare(b.title); });
+  });
+  catalogCache[root].catch(function () { delete catalogCache[root]; });
+  return catalogCache[root];
+}
+function bookList(target, shelf, filter, emptyText) {
+  var box = el('div', {}, [el('p', {class: 'note', text: 'Loading the list…'})]);
+  target.appendChild(box);
+  catalog(shelf.root).then(function (books) {
+    books = books.filter(filter || function () { return true; });
+    box.textContent = '';
+    if (!books.length) { box.appendChild(el('p', {class: 'empty', text: emptyText || 'Nothing here yet.'})); return; }
+    box.appendChild(el('ul', {class: 'books'}, books.map(function (b) {
+      return el('li', {}, [el('a', {href: b.open}, [
+        b.thumb ? el('img', {src: b.thumb, alt: '', loading: 'lazy'}) : el('div', {class: 'noimg'}),
+        el('div', {}, [el('strong', {text: b.title}), b.summary ? el('span', {text: b.summary}) : null])
+      ])]);
+    })));
+  }).catch(function () {
+    box.textContent = '';
+    box.appendChild(el('p', {class: 'empty'}, [
+      'This list could not be loaded right now. ',
+      el('a', {href: shelf.root, text: 'Open the ' + shelf.name + ' shelf instead'}), '.'
+    ]));
+  });
+}
+
+// ---- music library ----
+function loadMusic() {
+  if (music) return Promise.resolve(music);
+  return fetch(MUSIC_INDEX, {cache: 'no-cache'}).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (m) {
+    m.artists.forEach(function (a, i) {
+      a.i = i;
+      a.albums.forEach(function (al, j) { al.j = j; al.artist = a; });
+    });
+    music = m; return m;
+  }).catch(function (e) { musicError = String(e); throw e; });
+}
+
+function coverImg(album, cls) {
+  if (album.cover) return el('img', {class: 'cover ' + (cls || ''), src: fileUrl(album.path, album.cover), alt: '', loading: 'lazy'});
+  return el('div', {class: 'cover blank ' + (cls || ''), 'aria-hidden': 'true', text: (album.artist.name[0] || '♪').toUpperCase()});
+}
+function firstLetter(name) {
+  var c = name.replace(/^the\s+/i, '').charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+}
+
+function musicHome(target, q) {
+  var m = music;
+  target.appendChild(el('h2', {text: 'Listen'}));
+  target.appendChild(el('p', {class: 'note', text: plural(m.artists.length, 'artist', 'artists') + ', ' +
+    plural(m.albums, 'album', 'albums') + ', ' + plural(m.songs, 'song', 'songs') + '. Songs play here on the page.'}));
+  var input = el('input', {type: 'search', placeholder: 'Search artist, album or song', 'aria-label': 'Search music',
+    value: q || '', autocomplete: 'off'});
+  target.appendChild(el('div', {class: 'search'}, [input]));
+  var results = el('div');
+  target.appendChild(results);
+  var timer = null;
+  input.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { history.replaceState(null, '', '#music' + (input.value ? '?q=' + encodeURIComponent(input.value) : '')); draw(); }, 200);
+  });
+  function draw() {
+    results.textContent = '';
+    var term = input.value.trim().toLowerCase();
+    if (term) return drawSearch(results, term);
+    var letters = [], groups = {};
+    m.artists.forEach(function (a) {
+      var L = firstLetter(a.name);
+      if (!groups[L]) { groups[L] = []; letters.push(L); }
+      groups[L].push(a);
+    });
+    letters.sort(function (a, b) { return a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b); });
+    results.appendChild(el('div', {class: 'az', 'aria-label': 'Jump to letter'}, letters.map(function (L) {
+      return el('a', {href: '#', text: L, on: {click: function (e) {
+        e.preventDefault(); var t = document.getElementById('L-' + L); if (t) t.scrollIntoView();
+      }}});
+    })));
+    letters.forEach(function (L) {
+      results.appendChild(el('div', {class: 'letter', id: 'L-' + L, text: L}));
+      results.appendChild(el('ul', {class: 'rows'}, groups[L].map(function (a) {
+        return el('li', {}, [el('a', {href: '#music/artist/' + a.i}, [a.name, el('small', {text: plural(a.albums.length, 'album', 'albums')})])]);
+      })));
+    });
+    learnMusic(results);
+  }
+  draw();
+}
+
+function drawSearch(target, term) {
+  var artists = [], albums = [], songs = [];
+  music.artists.forEach(function (a) {
+    if (a.name.toLowerCase().indexOf(term) !== -1) artists.push(a);
+    a.albums.forEach(function (al) {
+      if (al.name.toLowerCase().indexOf(term) !== -1) albums.push(al);
+      al.tracks.forEach(function (t, k) { if (t.t.toLowerCase().indexOf(term) !== -1) songs.push([al, k]); });
+    });
+  });
+  if (!artists.length && !albums.length && !songs.length) {
+    target.appendChild(el('p', {class: 'empty', text: 'Nothing matches “' + term + '”. Try part of a name.'}));
+    return;
+  }
+  if (artists.length) {
+    target.appendChild(el('div', {class: 'letter', text: 'Artists'}));
+    target.appendChild(el('ul', {class: 'rows'}, artists.slice(0, 40).map(function (a) {
+      return el('li', {}, [el('a', {href: '#music/artist/' + a.i}, [a.name])]);
+    })));
+  }
+  if (albums.length) {
+    target.appendChild(el('div', {class: 'letter', text: 'Albums'}));
+    target.appendChild(el('ul', {class: 'rows'}, albums.slice(0, 40).map(function (al) {
+      return el('li', {}, [el('a', {href: '#music/album/' + al.artist.i + '/' + al.j}, [al.name, el('small', {text: al.artist.name})])]);
+    })));
+  }
+  if (songs.length) {
+    target.appendChild(el('div', {class: 'letter', text: 'Songs'}));
+    target.appendChild(el('ul', {class: 'rows tracks'}, songs.slice(0, 60).map(function (s) {
+      var al = s[0], k = s[1];
+      return el('li', {}, [el('button', {class: 'row', on: {click: function () { playAlbum(al, k); }}},
+        ['▶︎ ', al.tracks[k].t, el('small', {text: al.artist.name})])]);
+    })));
+  }
+}
+
+function learnMusic(target) {
+  var shelf = SHELVES.music[0];
+  target.appendChild(el('h2', {text: 'Recordings in the library'}));
+  target.appendChild(el('p', {class: 'note', text: 'Classical piano, Indian ragas and comic songs, with notes about each piece.'}));
+  bookList(target, shelf, function (b) { return LISTEN_BOOKS.test(b.name + ' ' + b.open); }, 'None of these are on the shelf yet.');
+  target.appendChild(el('h2', {text: 'Learn and play'}));
+  target.appendChild(el('p', {class: 'note', text: 'Music theory, free sheet music, the guitar fretboard and ear training.'}));
+  bookList(target, shelf, function (b) { var k = b.name + ' ' + b.open; return MUSIC_BOOKS.test(k) && !LISTEN_BOOKS.test(k); }, 'None of these are on the shelf yet.');
+}
+
+function artistPage(target, a) {
+  target.appendChild(el('p', {class: 'crumbs'}, [el('a', {href: '#music', text: '← All artists'})]));
+  target.appendChild(el('h2', {text: a.name}));
+  target.appendChild(el('div', {class: 'albums'}, a.albums.map(function (al) {
+    return el('a', {href: '#music/album/' + a.i + '/' + al.j}, [coverImg(al), el('strong', {text: al.name}),
+      el('small', {text: plural(al.tracks.length, 'song', 'songs')})]);
+  })));
+}
+
+function albumPage(target, al) {
+  var a = al.artist;
+  target.appendChild(el('p', {class: 'crumbs'}, [el('a', {href: '#music/artist/' + a.i, text: '← ' + a.name})]));
+  target.appendChild(el('div', {class: 'album-head'}, [coverImg(al), el('div', {}, [
+    el('h2', {text: al.name}), el('p', {text: a.name + ', ' + plural(al.tracks.length, 'song', 'songs')}),
+    el('button', {class: 'btn', text: 'Play album', on: {click: function () { playAlbum(al, 0); }}})
+  ])]));
+  target.appendChild(el('ul', {class: 'rows tracks', id: 'trackList'}, al.tracks.map(function (t, k) {
+    return el('li', {}, [el('button', {class: 'row', 'data-k': k, on: {click: function () { playAlbum(al, k); }}},
+      [el('span', {class: 'n', text: String(k + 1)}), t.t])]);
+  })));
+  markPlaying();
+}
+
+// ---- the player ----
+var audio = document.getElementById('audio');
+var P = function (id) { return document.getElementById(id); };
+function playAlbum(al, k) {
+  queue = al.tracks.map(function (t) { return {album: al, track: t}; });
+  qPos = k; start();
+}
+function start() {
+  var item = queue[qPos]; if (!item) return;
+  audio.src = fileUrl(item.album.path, item.track.f);
+  audio.play().catch(function () {});
+  P('player').hidden = false;
+  P('pTitle').textContent = item.track.t;
+  P('pArtist').textContent = item.album.artist.name + ' — ' + item.album.name;
+  if (item.album.cover) { P('pCover').src = fileUrl(item.album.path, item.album.cover); P('pCover').hidden = false; P('pBlank').hidden = true; }
+  else { P('pCover').hidden = true; P('pBlank').hidden = false; }
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({title: item.track.t, artist: item.album.artist.name, album: item.album.name,
+        artwork: item.album.cover ? [{src: fileUrl(item.album.path, item.album.cover)}] : []});
+      navigator.mediaSession.setActionHandler('previoustrack', prev);
+      navigator.mediaSession.setActionHandler('nexttrack', next);
+    } catch (e) {}
+  }
+  markPlaying();
+}
+function next() { if (qPos < queue.length - 1) { qPos++; start(); } }
+function prev() { if (audio.currentTime > 4 || qPos === 0) { audio.currentTime = 0; } else { qPos--; start(); } }
+function markPlaying() {
+  var list = document.getElementById('trackList'); if (!list) return;
+  var item = queue[qPos];
+  Array.prototype.forEach.call(list.querySelectorAll('button.row'), function (b) {
+    var on = item && item.album === currentAlbum && String(qPos) === b.getAttribute('data-k');
+    b.classList.toggle('playing', !!on);
+    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+}
+P('pPlay').addEventListener('click', function () { if (audio.paused) audio.play(); else audio.pause(); });
+P('pNext').addEventListener('click', next);
+P('pPrev').addEventListener('click', prev);
+audio.addEventListener('ended', next);
+audio.addEventListener('play', function () { P('pPlay').innerHTML = '&#10074;&#10074;'; P('pPlay').setAttribute('aria-label', 'Pause'); });
+audio.addEventListener('pause', function () { P('pPlay').innerHTML = '&#9654;&#xFE0E;'; P('pPlay').setAttribute('aria-label', 'Play'); });
+audio.addEventListener('timeupdate', function () { P('pBar').value = audio.duration ? audio.currentTime / audio.duration : 0; });
+audio.addEventListener('error', function () { P('pArtist').textContent = 'This song could not be played. Skipping…'; setTimeout(next, 1500); });
+audio.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+// ---- tabs and pages ----
+var currentAlbum = null;
+function route() {
+  var h = decodeURIComponent(location.hash.replace(/^#/, '')) || 'books';
+  var q = '';
+  var qi = h.indexOf('?q='); if (qi !== -1) { q = h.slice(qi + 3); h = h.slice(0, qi); }
+  var parts = h.split('/'), tab = parts[0];
+  if (!/^(books|music|games|videos)$/.test(tab)) tab = 'books';
+  Array.prototype.forEach.call(document.querySelectorAll('nav.tabs a'), function (a) {
+    if (a.getAttribute('data-tab') === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  try { localStorage.setItem('ent-tab', tab); } catch (e) {}
+  main.textContent = ''; currentAlbum = null;
+  if (tab === 'books') {
+    main.appendChild(el('h2', {text: 'Books to read'}));
+    main.appendChild(el('p', {class: 'note', text: 'Classic novels, children’s stories, comics and more. Tap one to open it.'}));
+    bookList(main, SHELVES.books[0], function (b) { var k = b.name + ' ' + b.open; return !MUSIC_BOOKS.test(k) && !HOBBY_QA.test(k); });
+    main.appendChild(el('h2', {text: 'Hobby questions and answers'}));
+    main.appendChild(el('p', {class: 'note', text: 'Chess, photography, board games, science fiction and more, asked and answered by enthusiasts.'}));
+    bookList(main, SHELVES.books[0], function (b) { return HOBBY_QA.test(b.name + ' ' + b.open); }, 'None of these are on the shelf yet.');
+  } else if (tab === 'videos') {
+    main.appendChild(el('h2', {text: 'Videos'}));
+    main.appendChild(el('p', {class: 'note', text: 'Talks and short courses to watch. They are large, so they may take a moment to start.'}));
+    bookList(main, SHELVES.videos[0]);
+  } else if (tab === 'games') {
+    main.appendChild(el('h2', {text: 'Games'}));
+    main.appendChild(el('p', {class: 'note', text: 'All of these work with no internet. Tap one to play.'}));
+    main.appendChild(el('p', {class: 'note'}, [el('a', {href: '/info/games/credits.html', text: 'Who made these games'})]));
+    main.appendChild(el('div', {class: 'games'}, [
+      ['puzzles', '\uD83E\uDDE9', 'Puzzles (38)', 'Sudoku, Mines, Bridges, Loopy and 34 more; new puzzle every time'],
+      ['poker', '\u2660\uFE0F', 'Poker', 'Texas Hold\u2019em against three computer players'],
+      ['chess', '\u265E\uFE0E', 'Chess', 'Against the computer, five levels'],
+      ['blocks', '\uD83E\uDDF1', 'Falling Blocks', 'Turn and drop the shapes to clear rows'],
+      ['hextris', '\u2B22', 'Hextris', 'Spin the hexagon to match colours; fast and addictive'],
+      ['adarkroom', '\uD83D\uDD25', 'A Dark Room', 'A story game that grows as you play; best on a tablet or laptop'],
+      ['solitaire', '\uD83C\uDCCF', 'Solitaire', 'The classic card game, one card at a time'],
+      ['2048', '\uD83D\uDD22', '2048', 'Slide and join numbers'],
+      ['sudoku', '\u270F\uFE0F', 'Sudoku', 'Number puzzle, three levels'],
+      ['minesweeper', '\uD83D\uDCA3', 'Minesweeper', 'Find the safe squares'],
+      ['connect4', '\uD83D\uDFE1', 'Four in a Row', 'Against the computer'],
+      ['tictactoe', '\u274C', 'Tic-tac-toe', 'Against the computer'],
+      ['memory', '\uD83D\uDC36', 'Memory', 'Find the matching pairs; good for children'],
+      ['snake', '\uD83D\uDC0D', 'Snake', 'Eat the apples, don\u2019t bite your tail']
+    ].map(function (g) {
+      return el('a', {href: '/info/games/' + g[0] + '/', class: 'game'}, [
+        el('span', {class: 'icon', 'aria-hidden': 'true', text: g[1]}),
+        el('strong', {text: g[2]}), el('span', {text: g[3]})]);
+    })));
+  } else {
+    main.appendChild(el('p', {class: 'note', text: 'Loading the music list…'}));
+    loadMusic().then(function () {
+      main.textContent = '';
+      if (parts[1] === 'artist' && music.artists[+parts[2]]) artistPage(main, music.artists[+parts[2]]);
+      else if (parts[1] === 'album' && music.artists[+parts[2]] && music.artists[+parts[2]].albums[+parts[3]]) {
+        currentAlbum = music.artists[+parts[2]].albums[+parts[3]]; albumPage(main, currentAlbum);
+      } else musicHome(main, q);
+    }).catch(function () {
+      main.textContent = '';
+      main.appendChild(el('p', {class: 'empty', text: 'The music list is not ready yet. It is made every 10 minutes; please try again shortly.'}));
+      learnMusic(main);
+    });
+  }
+  if (parts.length > 1) window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+if (!location.hash) { try { var t = localStorage.getItem('ent-tab'); if (t) history.replaceState(null, '', '#' + t); } catch (e) {} }
+route();
+</script>
+    <footer class="st-foot"><a href="/info/source/">Source code and licence</a></footer>
+  </div></main>
+</div>
+</body>
+</html>

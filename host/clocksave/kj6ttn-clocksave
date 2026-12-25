@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# kj6ttn-clocksave - keep the clock from going back months when a server with no clock battery is unplugged
+# (3 Nov 2026).  A Raspberry Pi 5 with no battery came back at 27 Jul after every unplug: chrony replaced
+# Ubuntu's basic time client, which used to save the time to disk, so nothing remembered it.
+#
+#   kj6ttn-clocksave save      every 5 minutes and at shut-down: write the time to the saved-time file
+#   kj6ttn-clocksave restore   once, early at start-up: if the clock is behind the saved time, move it forward
+#
+# Only ever moves the clock FORWARD, to the last saved time.  The real time is still later than that (by however
+# long the server was off), so the Manager's Kit clock card or "sudo setup" still sets the exact time; this just
+# stops a 3-month jump that would stamp wrong dates on messages and the ICS-309.
+# The file: /var/lib/kj6ttn/clock-saved (seconds since 1970, UTC).  Each restore is noted in the system log.
+set -u
+FILE="${KJ6TTN_CLOCK_FILE:-/var/lib/kj6ttn/clock-saved}"
+now() { date -u +%s; }
+
+case "${1:-}" in
+  save)
+    mkdir -p "$(dirname "$FILE")"
+    # Always the time now, even if earlier than the saved one: an admin who sets a wrong (too late) clock back
+    # on the Manager must not see it jump forward again at the next start.  The restore at start-up runs before
+    # the first save, so a clock that went back on an unplug is fixed before it could be saved.
+    t="$(now)"
+    printf '%s\n' "$t" > "$FILE.tmp" && mv -f "$FILE.tmp" "$FILE"
+    ;;
+  restore)
+    saved="$(cat "$FILE" 2>/dev/null || echo 0)"
+    case "$saved" in ''|0|*[!0-9]*) echo "kj6ttn-clocksave: no saved time yet; clock left alone"; exit 0;; esac
+    t="$(now)"
+    if [ "$t" -lt "$saved" ]; then
+      ${KJ6TTN_DATE_CMD:-date} -u -s "@$saved" >/dev/null &&
+        echo "kj6ttn-clocksave: clock was $(date -u -d "@$t" '+%Y-%m-%d %H:%M') UTC, behind the last saved time; moved forward to $(date -u -d "@$saved" '+%Y-%m-%d %H:%M') UTC. Set the exact time on the Manager's Kit clock card."
+      # keep the clock chip in step too (a Pi without its battery still keeps it while powered)
+      [ -z "${KJ6TTN_DATE_CMD:-}" ] && command -v hwclock >/dev/null && hwclock --systohc 2>/dev/null
+    else
+      echo "kj6ttn-clocksave: clock is not behind the last saved time; left alone"
+    fi
+    ;;
+  *) echo "usage: kj6ttn-clocksave save|restore" >&2; exit 2;;
+esac
+exit 0

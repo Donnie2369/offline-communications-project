@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event day live</title>
+<!-- Event day recorder, live view (2026-10-22).  One file, no program: reads latest.json (the recorder's
+     one-minute summary, written next to this file) every 30 seconds.  Ops and devices networks only, like
+     the rest of /fairlog/.  Counts only; nothing about any person.  Delete the file to remove it. -->
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --muted:#5b6878; --line:#d9e0e8; --ok:#1a7f45; --warn:#b26b00; --bad:#b3261e; --accent:#1d3557; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12161c; --card:#1b2129; --ink:#e7edf3; --muted:#9aa7b5; --line:#2c3540; --ok:#4fc27e; --warn:#e3a43b; --bad:#ff6b5e; --accent:#9cc3ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { padding:14px 16px; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:baseline; border-bottom:1px solid var(--line); background:var(--card); }
+  header h1 { margin:0; font-size:20px; }
+  .pill { padding:2px 10px; border-radius:999px; font-weight:600; font-size:13px; }
+  .on { background:var(--ok); color:#fff; } .off { background:var(--muted); color:#fff; } .stale { background:var(--warn); color:#fff; }
+  .muted { color:var(--muted); }
+  main { padding:16px; display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card h2 { margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .big { font-size:34px; font-weight:700; line-height:1.1; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:4px 0; border-top:1px solid var(--line); }
+  .row:first-of-type { border-top:0; }
+  .row b { font-variant-numeric:tabular-nums; }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:3px; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .warn { color:var(--warn); } .bad { color:var(--bad); } .good { color:var(--ok); }
+  ul.notes { margin:0; padding-left:18px; }
+  footer { padding:0 16px 20px; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Event day live</h1>
+  <span id="state" class="pill off">loading</span>
+  <span class="muted" id="when"></span>
+</header>
+<main>
+  <section class="card"><h2>Phones connected now</h2><div class="big" id="devTotal">–</div><div id="devNets"></div>
+    <div class="muted" id="devToday"></div></section>
+  <section class="card"><h2>On each Wi-Fi name (access point)</h2><div id="wifi"></div></section>
+  <section class="card"><h2>Downloading now (last minute)</h2><div id="down"></div></section>
+  <section class="card"><h2>Wi-Fi calling network</h2><div id="calls"></div></section>
+  <section class="card"><h2>Website</h2><div id="site"></div></section>
+  <section class="card"><h2>Welcome pop-up</h2><div id="popup"></div></section>
+  <section class="card"><h2>Gobox health</h2><div id="health"></div></section>
+  <section class="card"><h2>Access point radios</h2><div id="radios"></div></section>
+  <section class="card"><h2>Notes</h2><ul class="notes" id="notes"></ul></section>
+</main>
+<footer class="muted">Refreshes every 30 seconds from the recorder's one-minute summary. Counts only.
+  Typing a note: <code>sudo kj6ttn-fairlog note "4-phone test start"</code></footer>
+<script>
+"use strict";
+var NETS = {info: 'Info (public)', calling: 'Calls + Info', ops: 'Ops', devices: 'Devices', internet: 'Internet (Starlink)'};
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function row(label, value, cls) { return '<div class="row"><span>' + esc(label) + '</span><b class="' + (cls || '') + '">' + esc(value) + '</b></div>'; }
+function mbps(bytes, secs) { return bytes == null ? null : bytes * 8 / Math.max(1, secs || 60) / 1e6; }
+function f1(x) { return x == null ? '–' : (x >= 10 ? x.toFixed(0) : x.toFixed(1)); }
+function sum(o) { var t = 0; for (var k in o) t += o[k] || 0; return t; }
+
+function render(d) {
+  var last = d.last || {}, today = d.today || {}, secs = last.secs || 60;
+  var age = last.at ? (Date.now() - new Date(last.at).getTime()) / 1000 : null;
+  var st = $('state');
+  if (!d.recording) { st.className = 'pill off'; st.textContent = 'not recording'; }
+  else if (age != null && age > 180) { st.className = 'pill stale'; st.textContent = 'no new minute for ' + Math.round(age / 60) + ' min'; }
+  else { st.className = 'pill on'; st.textContent = 'recording'; }
+  $('when').textContent = last.at ? 'last minute ' + last.at.slice(11, 16) + (d.until ? ' · stops at ' + d.until.slice(-5) : '') : '';
+
+  var dev = last.devices || {};
+  $('devTotal').textContent = sum(dev);
+  $('devNets').innerHTML = Object.keys(NETS).filter(function (k) { return k in dev; })
+    .map(function (k) { return row(NETS[k], dev[k]); }).join('');
+  $('devToday').textContent = 'Different phones today: ' + (d.devices_seen_today || 0) +
+    (today.devices_peak ? ' · most at once: ' + today.devices_peak + ' at ' + today.devices_peak_at : '');
+
+  var w = last.wifi || {};
+  if (w.state !== 'ok') { $('wifi').innerHTML = '<span class="muted">Access point figures: ' + esc(w.state || 'not read yet') + '</span>'; $('radios').innerHTML = ''; }
+  else {
+    var cw = w.clients_by_wifi || {};
+    $('wifi').innerHTML = Object.keys(cw).sort().map(function (k) { return row(k, cw[k]); }).join('') +
+      row('Signal: middle / weakest', (w.signal_median_dbm == null ? '–' : w.signal_median_dbm) + ' / ' + (w.signal_worst_dbm == null ? '–' : w.signal_worst_dbm) + ' dBm',
+          w.signal_worst_dbm != null && w.signal_worst_dbm < -80 ? 'warn' : '');
+    $('radios').innerHTML = (w.radios || []).map(function (r) {
+      var busy = r.busy_pct == null ? null : r.busy_pct;
+      return '<div class="row"><span>' + esc(r.band) + ' GHz ch ' + esc(r.channel) + ' · ' + esc(r.clients) + ' phones</span><b class="' +
+        (busy > 70 ? 'bad' : busy > 50 ? 'warn' : '') + '">' + (busy == null ? '–' : busy + '% busy') + '</b></div>' +
+        (busy == null ? '' : '<div class="bar"><i style="width:' + Math.min(100, busy) + '%"></i></div>');
+    }).join('') + '<div class="muted" style="margin-top:6px">Over about 70% busy: the Wi-Fi is full before the server is.</div>';
+  }
+
+  var b = last.bytes || {};
+  $('down').innerHTML = ['info', 'calling', 'ops', 'devices'].filter(function (k) { return b[k]; }).map(function (k) {
+    return row(NETS[k], f1(mbps(b[k].out, secs)) + ' Mbit/s');
+  }).join('') + (b.internet ? row('Internet (Starlink): down / up', f1(mbps(b.internet.in, secs)) + ' / ' + f1(mbps(b.internet.out, secs)) + ' Mbit/s') : '');
+
+  var c = b.calling;
+  $('calls').innerHTML = c ? row('Phones on it', dev.calling == null ? '–' : dev.calling) +
+    row('Traffic to phones / from phones', f1(mbps(c.out, secs)) + ' / ' + f1(mbps(c.in, secs)) + ' Mbit/s') +
+    '<div class="muted" style="margin-top:6px">A Wi-Fi call uses roughly 0.1 Mbit/s each way; the controlled test call tells us exactly. ' +
+    'This network also carries some web traffic, so this is an upper bound.</div>' : '<span class="muted">no figures yet</span>';
+
+  var v = last.visits || {}, s = v.status || {};
+  var p95 = v.rt_p95_ms;
+  $('site').innerHTML = row('Pages last minute', v.requests == null ? '–' : v.requests) +
+    row('Visitors last minute / today', (v.visitors == null ? '–' : v.visitors) + ' / ' + (d.visitors_today || 0)) +
+    row('Page time: middle / slowest 5%', (v.rt_median_ms == null ? '–' : v.rt_median_ms + ' ms') + ' / ' + (p95 == null ? '–' : p95 + ' ms'),
+        p95 > 2000 ? 'bad' : p95 > 800 ? 'warn' : 'good') +
+    row('Server errors (5xx) last minute / today', (s['5xx'] || 0) + ' / ' + (today.errors_5xx || 0), (s['5xx'] || 0) > 0 ? 'bad' : '') +
+    Object.keys(v.by_area || {}).sort(function (a, z) { return v.by_area[z] - v.by_area[a]; }).slice(0, 5)
+      .map(function (k) { return row('  ' + k, v.by_area[k]); }).join('');
+
+  var pu = v.popup || {};
+  $('popup').innerHTML = row('Phones asking (last minute)', pu.asked || 0) + row('Pop-ups shown / Continue tapped', (pu.shown || 0) + ' / ' + (pu.tapped || 0)) +
+    row('Today: shown / tapped', (today.popup_shown || 0) + ' / ' + (today.popup_tapped || 0));
+
+  var sy = last.system || {}, inet = last.internet || {}, cons = last.containers || {};
+  var t = sy.temp_max_c;
+  $('health').innerHTML = row('Hottest part', t == null ? '–' : t.toFixed(0) + ' °C / ' + Math.round(t * 9 / 5 + 32) + ' °F', t >= 80 ? 'bad' : t >= 70 ? 'warn' : 'good') +
+    row('Processor busy', sy.cpu_pct == null ? '–' : sy.cpu_pct + '%', sy.cpu_pct > 85 ? 'warn' : '') +
+    row('Memory free', sy.mem_avail_mb == null ? '–' : (sy.mem_avail_mb / 1024).toFixed(1) + ' GB') +
+    row('Internet', inet.up === true ? 'up' + (inet.ms ? ' (' + Math.round(inet.ms) + ' ms)' : '') : inet.up === false ? 'DOWN' : '–', inet.up === false ? 'bad' : 'good') +
+    row('Programs stopped / restarted', ((cons.not_running || []).join(', ') || 'none') + ' / ' + ((cons.restarted || []).join(', ') || 'none'),
+        (cons.not_running || []).length || (cons.restarted || []).length ? 'warn' : '') +
+    (today.temp_peak_c ? row('Hottest today', today.temp_peak_c.toFixed(0) + ' °C at ' + today.temp_peak_at) : '');
+
+  $('notes').innerHTML = (d.notes || []).slice().reverse().map(function (n) {
+    return '<li><span class="muted">' + esc(String(n.at || '').slice(11, 16)) + '</span> ' + esc(n.text || n.note || '') + '</li>';
+  }).join('') || '<li class="muted">none yet</li>';
+}
+
+function load() {
+  fetch('latest.json?t=' + Date.now(), {cache: 'no-store'})
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(render)
+    .catch(function (e) { var st = $('state'); st.className = 'pill stale'; st.textContent = 'summary not readable (' + e.message + ')'; });
+}
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>

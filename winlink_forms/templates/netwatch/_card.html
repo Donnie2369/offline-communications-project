@@ -1,0 +1,135 @@
+{# System health and Wi-Fi monitor card (2026-10-15). Data from netwatch_view.summary(). #}
+<style>.nw-working { columns: 2; column-gap: 1.25rem; } .nw-working li { break-inside: avoid; } @media (max-width: 576px) { .nw-working { columns: 1; } }</style>
+<div class="card mb-4" id="netwatchCard" data-fold="health">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-activity"></i> System health and Wi-Fi</strong>
+    <span class="d-flex align-items-center gap-2">
+      {# Degrees C or F (2026-10-16): the whole Manager, saved for everyone. #}
+      <form method="POST" action="{{ url_for('manager') }}" class="m-0" aria-label="Temperature units">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="section" value="units">
+        <div class="btn-group btn-group-sm" role="group">
+          <button type="submit" name="units" value="metric" class="btn {% if nw.units != 'imperial' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+                  {% if nw.units != 'imperial' %}aria-pressed="true"{% endif %} title="Metric">&deg;C</button>
+          <button type="submit" name="units" value="imperial" class="btn {% if nw.units == 'imperial' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+                  {% if nw.units == 'imperial' %}aria-pressed="true"{% endif %} title="Imperial">&deg;F</button>
+        </div>
+      </form>
+      {# Times in UTC or local time (2026-10-18): the whole Manager, saved for everyone. #}
+      <form method="POST" action="{{ url_for('agency_queue.set_time_display') }}" class="m-0" aria-label="Times">{{ csrf_field() if csrf_field is defined else '' }}
+        <div class="btn-group btn-group-sm" role="group">
+          {% set td = time_display() %}
+          <button type="submit" name="time_display" value="utc" class="btn {% if td != 'local' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" title="Times in UTC">UTC</button>
+          <button type="submit" name="time_display" value="local" class="btn {% if td == 'local' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" title="Times in this device's local time">Local</button>
+        </div>
+      </form>
+      {% if not nw.available %}<span class="badge bg-secondary">Not reporting yet</span>
+      {% elif not nw.alive %}<span class="badge bg-warning text-dark">Monitor not reporting</span>
+      {% elif nw.problems %}<span class="badge bg-danger">{{ nw.problems|length }} problem{% if nw.problems|length > 1 %}s{% endif %}</span>
+      {% else %}<span class="badge bg-success">All well</span>{% endif %}
+    </span>
+  </div>
+  <div class="card-body fold-body">
+    {% if dl and dl.paused %}
+    <div class="alert alert-warning py-2 small"><i class="bi bi-pause-circle"></i> All downloads are paused (since {{ dl.at|ktime }}{% if dl.by %}, by {{ dl.by }}{% endif %}).
+      <a href="{{ url_for('manager', tab='wiki') }}#downloadsBar">Resume them on Offline Resources</a>.</div>
+    {% endif %}
+    {% if not nw.available %}
+    <p class="text-muted mb-0">The monitor (<code>netwatch</code>) has not reported yet. Once started it checks every service and
+      page each minute, writes a crash report when something breaks, and reads the Wi-Fi every 5 minutes.</p>
+    {% else %}
+    {% if not nw.alive %}
+    <p class="text-warning"><i class="bi bi-exclamation-triangle"></i> Last report {{ nw.updated|ktime }}; the monitor may be stopped.</p>
+    {% endif %}
+    {% if nw.problems %}
+    <div class="alert alert-danger py-2">
+      <strong>Problems now:</strong>
+      <ul class="mb-0">{% for p in nw.problems %}<li>{{ p.what }} <span class="small text-muted">(since {{ p.opened|ktime }})</span></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {# Temperature history (2026-10-21): last 2 hours, or 24 hours for the day's pattern. #}
+    <div class="border rounded p-2 mb-3" id="nwTemp">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+        <span class="small fw-semibold" title="The warmest temperature sensor in the server, one point a minute. The dashed red line is where the monitor raises a problem.">Hottest part over time <i class="bi bi-info-circle"></i></span>
+        <span class="btn-group btn-group-sm" role="group" aria-label="Time span">
+          <input type="radio" class="btn-check" name="nwTempSpan" id="nwTemp2" value="2" checked autocomplete="off">
+          <label class="btn btn-outline-secondary py-0" for="nwTemp2" title="Show the last 2 hours">2 hours</label>
+          <input type="radio" class="btn-check" name="nwTempSpan" id="nwTemp24" value="24" autocomplete="off">
+          <label class="btn btn-outline-secondary py-0" for="nwTemp24" title="Show the last 24 hours">24 hours</label>
+        </span>
+      </div>
+      <div data-span="2">{{ nw.temp_chart_2h }}</div>
+      <div data-span="24" style="display:none">{{ nw.temp_chart_24h }}</div>
+    </div>
+    <script>
+    (function () {
+      var box = document.getElementById('nwTemp');
+      if (!box) return;
+      box.addEventListener('change', function (e) {
+        if (!e.target || e.target.name !== 'nwTempSpan') return;
+        box.querySelectorAll('[data-span]').forEach(function (d) { d.style.display = d.getAttribute('data-span') === e.target.value ? '' : 'none'; });
+      });
+    })();
+    </script>
+    <style>.nw-temp-chart{width:100%;height:auto;max-height:150px}</style>
+    <div class="row g-2 text-center mb-3">
+      {# Hover text on each tile (2026-10-18 22:34: "not exactly sure what those mean"). #}
+      {% set svc_tip = 'The programs that make up the server (website, forms, library shelves, Pat, weather radio, monitors...), each in its own container: ' ~ nw.running ~ ' of ' ~ nw.total ~ ' are running.' ~ ((' Not running: ' ~ nw.stopped|join(', ') ~ '.') if nw.stopped else ' All are running.') ~ ((' Also working now (not counted): ' ~ nw.jobs|join(', ') ~ '.') if nw.jobs else '') ~ ' Not counted: the nightly certificate renewer and ZIM copy jobs, which run only now and then.' %}
+      {% set page_tip = 'Each minute the monitor opens ' ~ nw.pages ~ ' pages the way a phone would (' ~ nw.page_paths[:12]|join(', ') ~ (', ...' if nw.page_paths|length > 12 else '') ~ '): ' ~ nw.pages_ok ~ ' answered normally.' ~ ((' Not answering: ' ~ nw.pages_bad|join(', ') ~ '.') if nw.pages_bad else '') %}
+      {# What's working (2026-10-19): one line per thing people use, green or red; the counts are in the heading. #}
+      <div class="col-md-8">
+        <div class="border rounded p-2 text-start h-100" title="{{ svc_tip }} {{ page_tip }}">
+          <div class="small fw-semibold mb-1">What's working
+            <span class="fw-normal text-muted">&middot; containers running {{ nw.running }}/{{ nw.total }} &middot; pages answering {{ nw.pages_ok }}/{{ nw.pages }} <i class="bi bi-info-circle"></i></span>{% if nw.starting %}
+            <div class="small text-muted">Starting up after a restart or update: grey lines are still starting and aren't counted as problems for the first 10 minutes.</div>{% endif %}</div>
+          <ul class="list-unstyled small mb-0 nw-working">
+            {% for f in nw.working %}<li title="{{ f.tip }}{% if f.detail %}: {{ f.detail }}{% endif %}">
+              <i class="bi {{ 'bi-check-circle-fill text-success' if f.ok else ('bi-hourglass-split text-secondary' if f.starting else 'bi-x-circle-fill text-danger') }}"></i> {{ f.label }}{% if f.detail %} <span class="{{ 'text-muted' if f.starting else 'text-danger' }}">({{ f.detail }})</span>{% endif %}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+      <div class="col-md-4"><div class="row g-2">
+      <div class="col-6 col-md-12"><div class="border rounded py-2" title="The warmest temperature sensor in the server (processor, drives). Above about 85 &deg;C (185 &deg;F) the monitor raises a problem."><div class="fs-5 lh-1">{% if nw.hottest is not none %}{{ '%.0f'|format(nw.hottest) }} &deg;{{ nw.temp_unit }}{% else %}?{% endif %}</div><div class="small text-muted">hottest part <i class="bi bi-info-circle"></i></div></div></div>
+      {# 30 Oct 2026 : USB-stick-only Pi kit: no certificate helper, so no certificate tile. #}
+      {% if not usb_only %}      <div class="col-6 col-md-12"><div class="border rounded py-2" title="Days until the website's security certificate (the padlock for kj6ttn.com) runs out. It renews by itself each night once under 30 days; see Website certificate below to renew early."><div class="fs-5 lh-1">{% if nw.cert_days is not none %}{{ '%.0f'|format(nw.cert_days) }} days{% else %}?{% endif %}</div><div class="small text-muted">certificate left <i class="bi bi-info-circle"></i></div></div></div>{% endif %}
+      </div></div>
+    </div>
+    <p class="small mb-2">
+      Internet: {% if nw.internet %}up{% elif nw.internet is sameas false %}<span class="text-warning">down</span> (the shelter still works){% else %}?{% endif %}.
+      {% if not nw.wifi_never_set %}Wi-Fi monitor: {% if nw.wifi.ok %}reading UniFi, {{ nw.wifi.clients }} phones on {{ nw.wifi.aps }} access points{% if not nw.wifi.dpi %} (traffic identification off){% endif %}.
+      {% elif nw.wifi %}<span class="text-warning">{{ nw.wifi.error }}</span>{% else %}not started.{% endif %}{% endif %}
+      Last check {{ nw.updated|ktime }}.
+    </p>
+    {% if nw.incidents %}
+    <details class="mb-2" {% if nw.problems %}open{% endif %}>
+      <summary><strong>Recent incidents</strong></summary>
+      <ul class="small mb-0 mt-1">
+        {% for i in nw.incidents %}
+        <li>{{ i.opened|ktime }}: {{ i.what }}{% if i.closed %} <span class="text-success">(cleared {{ i.closed|ktime }})</span>{% else %} <span class="text-danger">(open)</span>{% endif %}
+          {% if i.cause %}<div class="text-muted">Likely cause: {{ i.cause }} Fix: {{ i.fix }}</div>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% endif %}
+    {% if is_admin %}
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+      <form method="POST" action="{{ url_for('netwatch.make_report') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+        <button title="Collect logs and checks into one file to send for help with a problem" type="submit" class="btn btn-primary btn-sm" {% if nw.pending %}disabled{% endif %}><i class="bi bi-file-earmark-medical"></i>
+          {% if nw.pending %}Report being made...{% else %}Make a Report{% endif %}</button>
+      </form>
+      {% for b in nw.bundles %}
+      <a title="Download this report file" class="btn btn-outline-secondary btn-sm" href="{{ url_for('netwatch.report_file', name=b) }}"><i class="bi bi-download"></i> {{ b }}</a>
+      {% endfor %}
+    </div>
+    {% if nw.daily %}
+    <details class="mt-2">
+      <summary class="small">Daily reports</summary>
+      <ul class="small mb-0">
+        {% for d in nw.daily %}<li><a href="{{ url_for('netwatch.daily_file', name=d) }}">{{ d }}</a></li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    <p class="small text-muted mb-0 mt-2">Phones are counted only by make; no names, addresses or web pages are kept.</p>
+    {% endif %}
+  </div>
+</div>

@@ -1,0 +1,37 @@
+# docker-compose.usbonly.yml - the Raspberry Pi USB-stick-only kit (30 Oct 2026).
+# setup.sh adds this file to COMPOSE_FILE when "What kind of kit is this?" is answered 1 (USB stick only).
+# Every program the USB-only kit does NOT need gets the profile "full", which is never switched on, so
+# docker compose neither starts nor loads it.  Runs: nginx, forms, forms_public, usb_handoff, backup_helper,
+# captive, netwatch, recovery_helper, and kit_dns (the kit's network).  To run everything again: answer 2.
+services:
+  kiwix-shelf-entertainment: {profiles: !override ["full"]}
+  kiwix-shelf-faith: {profiles: !override ["full"]}
+  kiwix-shelf-government: {profiles: !override ["full"]}
+  kiwix-shelf-learning: {profiles: !override ["full"]}
+  kiwix-shelf-medical: {profiles: !override ["full"]}
+  kiwix-shelf-reference: {profiles: !override ["full"]}
+  kiwix-shelf-self-reliance: {profiles: !override ["full"]}
+  kiwix-shelf-stackoverflow: {profiles: !override ["full"]}
+  kiwix-shelf-tech: {profiles: !override ["full"]}
+  kiwix-shelf-videos: {profiles: !override ["full"]}
+  library_helper: {profiles: !override ["full"]}
+  copy_helper: {profiles: !override ["full"]}
+  zim_maker: {profiles: !override ["full"]}
+  filebrowser: {profiles: !override ["full"]}
+  libretranslate: {profiles: !override ["full"]}
+  translate: {profiles: !override ["full"]}
+  media: {profiles: !override ["full"]}
+  noaa: {profiles: !override ["full"]}
+  pat: {profiles: !override ["full"]}
+  certbot: {profiles: !override ["full"]}
+  cert_helper: {profiles: !override ["full"]}
+  unifi: {profiles: !override ["full"]}
+  unifi-db: {profiles: !override ["full"]}
+  omada: {profiles: !override ["full"]}
+  # No Pat on this kit: nothing tries to hand a saved form to it (the Manager also knows: KIT_KIND=usb).
+  forms:
+    environment:
+      - PAT_SEND_ON_SAVE=0
+  forms_public:
+    environment:
+      - PAT_SEND_ON_SAVE=0

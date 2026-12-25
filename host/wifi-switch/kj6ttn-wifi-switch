@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Turn this computer's own Wi-Fi for phones on or off when an admin asks on the Manager (22 Nov 2026).
+
+Only for a station set up with "Wi-Fi for phones" (setup's network step; the kj6ttn-kit-wifi service).  The Manager
+(in Docker) leaves one small request file in <data>/forms/submissions/manager/wifi/requests/; systemd runs this
+helper at once (kj6ttn-wifi-switch.path), and every 30 seconds (kj6ttn-wifi-switch.timer) it also writes what the
+Wi-Fi is doing now to wifi/state.json, so the card is always right.  The helper:
+  - takes only "on" or "off" (anything else is set aside, nothing done);
+  - ignores a request older than 10 minutes, or one from before this start of the computer;
+  - off: stops the Wi-Fi and keeps it off after a restart (systemctl disable --now); on: the opposite;
+  - writes what it did to wifi/log.jsonl.  The cable side (router, internet, the Manager by cable) is never touched.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+DATA = os.environ.get('KJ6TTN_DATA', '/home/kj6ttn/docker/auxcomm/data')
+FOLDER = os.path.join(DATA, 'forms', 'submissions', 'manager', 'wifi')
+REQ = os.path.join(FOLDER, 'requests')
+UNIT = 'kj6ttn-kit-wifi.service'
+MAX_AGE = 600
+
+
+def run(args):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(args, 1, '', str(e))
+
+
+def write(name, data):
+    path = os.path.join(FOLDER, name)
+    if os.path.islink(path):
+        return
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f)
+    os.replace(tmp, path)
+
+
+def log(entry):
+    entry['at_server'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    path = os.path.join(FOLDER, 'log.jsonl')
+    if os.path.islink(path):
+        return
+    with open(path, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(entry) + '\n')
+
+
+def boot_time() -> float:
+    try:
+        with open('/proc/uptime', encoding='ascii') as f:
+            return time.time() - float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return 0.0
+
+
+def present() -> bool:
+    return run(['systemctl', 'cat', UNIT]).returncode == 0
+
+
+def state() -> dict:
+    if not present():
+        return {'present': False}
+    active = run(['systemctl', 'is-active', UNIT]).stdout.strip()
+    enabled = run(['systemctl', 'is-enabled', UNIT]).stdout.strip()
+    return {'present': True, 'on': active == 'active', 'active': active, 'enabled': enabled}
+
+
+def main():
+    if os.path.islink(FOLDER) or not os.path.isdir(FOLDER):
+        return 0
+    todo = None
+    if os.path.isdir(REQ) and not os.path.islink(REQ):
+        for n in sorted(x for x in os.listdir(REQ) if x.endswith('.json')):
+            p = os.path.join(REQ, n)
+            try:
+                if os.path.islink(p) or os.path.getsize(p) > 4096:
+                    raise ValueError('not a plain small file')
+                with open(p, encoding='utf-8') as f:
+                    req = json.load(f)
+                mtime = os.path.getmtime(p)
+            except (OSError, ValueError) as e:
+                log({'done': 'nothing', 'why': 'unreadable request (%s)' % e, 'file': n})
+                os.remove(p)
+                continue
+            os.remove(p)
+            action = req.get('action') if isinstance(req, dict) else None
+            by = str((req or {}).get('by', ''))[:40] if isinstance(req, dict) else ''
+            if action not in ('on', 'off'):
+                log({'done': 'nothing', 'why': 'unknown action', 'file': n})
+            elif time.time() - mtime > MAX_AGE:
+                log({'done': 'nothing', 'why': 'request older than 10 minutes', 'action': action, 'by': by})
+            elif boot_time() and mtime < boot_time() - 5:
+                log({'done': 'nothing', 'why': 'request from before this start of the computer', 'action': action, 'by': by})
+            else:
+                todo = (action, by)                       # the newest one wins
+    if todo:
+        action, by = todo
+        if not present():
+            log({'done': 'nothing', 'why': 'this station has no Wi-Fi for phones (setup network step)', 'action': action, 'by': by})
+        else:
+            r = run(['systemctl', 'enable' if action == 'on' else 'disable', '--now', UNIT])
+            ok = r.returncode == 0
+            log({'done': action if ok else 'nothing', 'by': by,
+                 'why': '' if ok else ('systemctl said: %s' % (r.stderr or r.stdout).strip()[:200])})
+    st = state()
+    st['at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    write('state.json', st)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

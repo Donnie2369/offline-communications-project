@@ -1,0 +1,8 @@
+[Unit]
+Description=Boot stick: write the log onto the boot stick every minute (only when the stick's logging is on)
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=60s
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,40 @@
+{# 17 Nov 2026: Forgot password? An admin account gets a new password with the station's recovery code. #}
+{% extends "public/base.html" %}
+{% block content %}
+<div class="container"><div class="row justify-content-center"><div class="col-md-8 col-lg-6">
+  <div class="card">
+    <div class="card-header"><h4 class="mb-0"><i class="bi bi-key"></i> Forgot password?</h4></div>
+    <div class="card-body">
+      {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'error' else 'info' }}" role="alert">{{ message }}</div>
+      {% endfor %}{% endwith %}
+      <p>There are three ways back in:</p>
+      <ol class="small">
+        <li><strong>Ask another admin</strong> to set a new password on the Users tab.</li>
+        <li><strong>At the server itself</strong> (its keyboard, or PuTTY), type <code>sudo reset-admin</code>.</li>
+        <li><strong>The station's recovery code</strong>, written on the Station Record sheet. It works for an admin account.</li>
+      </ol>
+      {% if has_code %}
+      <form method="POST">{{ csrf_field() if csrf_field is defined else '' }}
+        <div class="mb-2"><label class="form-label" for="username">Admin user name</label>
+          <input class="form-control" id="username" name="username" required autocomplete="username"></div>
+        <div class="mb-2"><label class="form-label" for="code">Recovery code</label>
+          <input class="form-control" id="code" name="code" required autocomplete="off" placeholder="ABCD-EFGH-JKLM-NPQR"
+                 style="text-transform: uppercase"></div>
+        <div class="mb-2"><label class="form-label" for="password">New password</label>
+          <input type="password" class="form-control" id="password" name="password" minlength="8" required autocomplete="new-password"></div>
+        <div class="mb-3"><label class="form-label" for="password2">Type it again</label>
+          <input type="password" class="form-control" id="password2" name="password2" minlength="8" required autocomplete="new-password"></div>
+        <div class="d-grid"><button type="submit" class="btn btn-primary" title="Set the new password with the recovery code">Set the new password</button></div>
+        <p class="form-text mt-2 mb-0">At least 8 characters. After 5 wrong tries, wait an hour. Using the code makes a new one,
+          shown once on the next page, for the Station Record sheet.</p>
+      </form>
+      {% else %}
+      <div class="alert alert-secondary small mb-0">No recovery code has been made on this station yet, so only the first two ways work.
+        Once you are back in, an admin can make one on the Users tab.</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="text-center mt-3"><a href="{{ url_for('login') }}" class="text-muted"><i class="bi bi-arrow-left"></i> Back to sign in</a></div>
+</div></div></div>
+{% endblock %}

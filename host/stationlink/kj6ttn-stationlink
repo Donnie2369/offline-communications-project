@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""Station link (14 Dec 2026): an address of this station's own that another station can always reach, offline.
+
+Why: every kit station uses the QTH's addresses on purpose (phones see the same website address everywhere), so
+two stations can't reach each other by those addresses: asking for 192.168.208.83 from a kit station reaches the
+kit station itself.  The station link is one extra IPv4 link-local address (169.254.x.y, RFC 3927), worked out from
+this computer's machine ID so two stations practically never share one, on the station's wired port that is NOT the
+kit's phone network (on a kit: LAN 1, the internet port).  It needs no internet, no router and no DHCP: a cable
+straight between two stations' LAN 1 ports, a dumb switch, or the home network all work.
+
+Run by systemd as root at start and about every minute (kj6ttn-stationlink.timer), so it follows a cable plugged in
+later.  It only ever adds or removes its own 169.254 address; nothing else on the network is changed.
+Status for the Manager's Share and Copy cards: <data>/forms/submissions/manager/stationlink/status.json
+
+24 Dec 2026 (after the first offline field build, the Trailer):
+- The address is added with scope global (it was scope link).  Docker's MASQUERADE only uses scope-global
+  addresses, so the Copy card (it runs in a container) timed out on a station whose only address was this one.
+  An old scope-link address is taken off and put back as global; the route is put back on every run.
+- On a kit it always uses LAN 1 as setup recorded it (KIT_LAN1 in .env), whatever address LAN 1 has.
+- It also tells the Manager about the kit's two ports (kit, KIT_NETWORK=yes): a port that has dropped off the
+  computer; LAN 1 with a cable but no address; LAN 1 given one of the kit's own numbers (plugged into the QTH's
+  network or another kit's switch); and a router handing out addresses on the kit's port (the internet cable is in
+  the wrong port).  The last one is a small DHCP question asked on that port about every 5 minutes; nothing is
+  changed, it only reports.
+"""
+import hashlib
+import random
+import socket
+import struct
+import ipaddress
+import json
+import os
+import subprocess
+import sys
+import time
+
+DATA = os.environ.get('KJ6TTN_DATA', '/home/kj6ttn/docker/auxcomm/data')
+APP = os.environ.get('KJ6TTN_APP', '/home/kj6ttn/docker/auxcomm')
+SYS = os.environ.get('KJ6TTN_SYS_NET', '/sys/class/net')
+MACHINE_ID = os.environ.get('KJ6TTN_MACHINE_ID', '/etc/machine-id')
+STATUS = os.path.join(DATA, 'forms', 'submissions', 'manager', 'stationlink', 'status.json')
+TEST = os.environ.get('KJ6TTN_STATIONLINK_TEST') == '1'
+SCOPES = {}          # (interface, 'a.b.c.d/n') -> 'link' | 'global' | ...
+# The kit's own numbers (setup/kit_network.py NETS and SERVER_ADDR).  192.168.209.x, the QTH's Switch network, is left
+# out on purpose: a kit's LAN 1 may be plugged in there.
+KIT_OWN = [ipaddress.ip_network(n) for n in
+           ('192.168.208.0/24', '192.168.210.0/24', '192.168.212.0/22', '192.168.216.0/22', '192.168.223.0/24')]
+PROBE_EVERY = 300    # seconds between DHCP questions on a port
+
+
+def link_address(machine_id: str) -> str:
+    """169.254.a.b with a and b in 1..254 (169.254.0.x and 169.254.255.x are reserved)."""
+    h = hashlib.sha256(('kj6ttn-station-link:' + machine_id.strip()).encode()).digest()
+    return '169.254.%d.%d' % (h[0] % 254 + 1, h[1] % 254 + 1)
+
+
+def read(path, default=''):
+    try:
+        with open(path, encoding='utf-8') as fh:
+            return fh.read().strip()
+    except OSError:
+        return default
+
+
+def env_file():
+    out = {}
+    for line in read(os.path.join(APP, '.env')).splitlines():
+        k, sep, v = line.partition('=')
+        if sep and k.strip() and not k.startswith('#'):
+            out[k.strip()] = v.strip().strip('"').strip("'")
+    return out
+
+
+def kit_nets(env):
+    """The kit's phone and device networks (never carry the link: phones must not reach it)."""
+    nets = []
+    for key in ('KIT_INFO_NET', 'KIT_CALL_NET'):
+        try:
+            nets.append(ipaddress.ip_network(env[key], strict=False))
+        except (KeyError, ValueError):
+            pass
+    for key in ('KIT_OPS_ADDR', 'KIT_DEVICES_ADDR'):
+        try:
+            nets.append(ipaddress.ip_interface(env[key] if '/' in env[key] else env[key] + '/24').network)
+        except (KeyError, ValueError):
+            pass
+    return nets
+
+
+def wired(name):
+    """A physical wired port (not Wi-Fi, Docker, a bridge, a VLAN or the kit's dummy)."""
+    base = os.path.join(SYS, name)
+    if not os.path.exists(os.path.join(base, 'device')) or os.path.isdir(os.path.join(base, 'wireless')):
+        return False
+    return read(os.path.join(base, 'type')) == '1'
+
+
+def has_vlans(name):
+    """A kit's LAN 2 carries the phone networks as VLANs on top of the port."""
+    return any(os.path.exists(os.path.join(SYS, other, 'lower_' + name)) for other in os.listdir(SYS))
+
+
+def addresses():
+    """{interface: [ip_interface, ...]} from `ip -j addr`."""
+    SCOPES.clear()
+    if TEST:
+        for k, v in json.loads(os.environ.get('KJ6TTN_STATIONLINK_SCOPES', '{}')).items():
+            dev, _, a = k.partition(' ')
+            SCOPES[(dev, a)] = v
+        return json.loads(os.environ.get('KJ6TTN_STATIONLINK_ADDRS', '{}'))
+    out = {}
+    r = subprocess.run(['ip', '-j', '-4', 'addr'], capture_output=True, text=True)
+    for i in json.loads(r.stdout or '[]'):
+        out[i['ifname']] = []
+        for a in i.get('addr_info', []):
+            k = '%s/%s' % (a['local'], a['prefixlen'])
+            out[i['ifname']].append(k)
+            SCOPES[(i['ifname'], k)] = a.get('scope', '')
+    return out
+
+
+def default_route_if():
+    if TEST:
+        return os.environ.get('KJ6TTN_STATIONLINK_DEFAULT', '')
+    r = subprocess.run(['ip', '-j', '-4', 'route', 'show', 'default'], capture_output=True, text=True)
+    try:
+        routes = json.loads(r.stdout or '[]')
+        return routes[0].get('dev', '') if routes else ''
+    except ValueError:
+        return ''
+
+
+def choose(names, addrs, nets, default_if, lan1=''):
+    """The port for the link: a wired port not on a kit phone network; the one with the default route, else one
+    with a cable in, else the first.  A one-port kit (its only port carries the kit) uses that port.
+    24 Dec 2026: on a kit, LAN 1 as setup recorded it, whatever address it has (with one of the kit's own numbers on
+    LAN 1 the guess below would have put the link on the kit's side)."""
+    if lan1 and lan1 != 'none' and lan1 in names and wired(lan1):
+        return lan1
+    def on_kit(n):
+        for a in addrs.get(n, []):
+            try:
+                if any(ipaddress.ip_interface(a).ip in net for net in nets):
+                    return True
+            except ValueError:
+                pass
+        return has_vlans(n)
+
+    ports = sorted(n for n in names if wired(n))
+    free = [n for n in ports if not on_kit(n)]
+    pool = free or ports
+    if not pool:
+        return ''
+    if default_if in pool:
+        return default_if
+    up = [n for n in pool if read(os.path.join(SYS, n, 'carrier')) == '1']
+    return (up or pool)[0]
+
+
+def ip(*args):
+    if TEST:
+        with open(os.environ['KJ6TTN_STATIONLINK_LOG'], 'a') as fh:
+            fh.write('ip ' + ' '.join(args) + '\n')
+        return 0
+    return subprocess.run(['ip'] + list(args), capture_output=True).returncode
+
+
+def _is_kit_number(a):
+    try:
+        ip_ = ipaddress.ip_interface(a).ip
+    except ValueError:
+        return False
+    return any(ip_ in n for n in KIT_OWN)
+
+
+def dhcp_servers(dev, timeout=6.0, skip_mac=''):
+    """Ask once for an address on this port (a DHCP DISCOVER from a made-up hardware address of our own, broadcast) and
+    return the addresses of the routers that answered (not this computer itself: skip_mac, the port's own hardware
+    address; by hardware address, because another kit on the same switch has the same 192.168.223.1).  Nothing is taken: no REQUEST follows, so no address is used up.
+    Root only (a raw packet socket).  TEST: KJ6TTN_STATIONLINK_DHCP = {"enp2s0": ["192.168.1.1"]}."""
+    if TEST:
+        return json.loads(os.environ.get('KJ6TTN_STATIONLINK_DHCP', '{}')).get(dev, [])
+    mac = bytes.fromhex('02' + hashlib.sha256(('kj6ttn-probe:' + dev + read(MACHINE_ID)).encode()).hexdigest()[:10])
+    xid = random.getrandbits(32)
+    opts = bytes([53, 1, 1, 55, 3, 1, 3, 54, 255])
+    bootp = struct.pack('!BBBBIHH4s4s4s4s16s64s128s', 1, 1, 6, 0, xid, 0, 0x8000, b'\0' * 4, b'\0' * 4, b'\0' * 4,
+                        b'\0' * 4, mac + b'\0' * 10, b'\0' * 64, b'\0' * 128) + b'\x63\x82\x53\x63' + opts
+    udp_len = 8 + len(bootp)
+    udp = struct.pack('!HHHH', 68, 67, udp_len, 0) + bootp
+    iph = struct.pack('!BBHHHBBH4s4s', 0x45, 0, 20 + udp_len, 0, 0, 64, 17, 0, b'\0' * 4, b'\xff' * 4)
+    csum = sum(struct.unpack('!10H', iph))
+    csum = (csum & 0xffff) + (csum >> 16)
+    iph = iph[:10] + struct.pack('!H', ~csum & 0xffff) + iph[12:]
+    frame = b'\xff' * 6 + mac + b'\x08\x00' + iph + udp
+    found = []
+    try:
+        s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0800))
+        s.bind((dev, 0))
+        # The answer goes to the made-up hardware address, so listen for frames to other addresses too while asking
+        # (PACKET_ADD_MEMBERSHIP, PACKET_MR_PROMISC; dropped again when the socket closes).
+        s.setsockopt(263, 1, struct.pack('iHH8s', socket.if_nametoindex(dev), 1, 0, b''))
+        s.settimeout(0.5)
+        s.send(frame)
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                pkt = s.recv(2048)
+            except socket.timeout:
+                continue
+            if len(pkt) < 14 + 20 + 8 + 240 or pkt[23] != 17:
+                continue
+            ihl = (pkt[14] & 0x0f) * 4
+            u = 14 + ihl
+            sport, dport = struct.unpack('!HH', pkt[u:u + 4])
+            b = pkt[u + 8:]
+            if sport != 67 or dport != 68 or len(b) < 240 or struct.unpack('!I', b[4:8])[0] != xid:
+                continue
+            if skip_mac and pkt[6:12] == bytes.fromhex(skip_mac.replace(':', '')):
+                continue                             # our own name and address service answering
+            server = socket.inet_ntoa(pkt[26:30])
+            i = 240                                  # option 54 (server identifier) if it is there
+            while i + 1 < len(b) and b[i] != 255:
+                if b[i] == 0:
+                    i += 1
+                    continue
+                if b[i] == 54 and b[i + 1] == 4:
+                    server = socket.inet_ntoa(b[i + 2:i + 6])
+                i += 2 + b[i + 1]
+            if server not in found:
+                found.append(server)
+        s.close()
+    except OSError:
+        return []
+    return found   # (6 s: a router may first check the address is free, which takes about 3 s)
+
+
+def _probe_state(d):
+    """A probe result from the last status file, or a fresh one.  The file sits in a folder the containers can write:
+    anything that isn't what this program writes counts as no result (it must never stop the helper)."""
+    try:
+        if isinstance(d, dict) and isinstance(d.get('servers'), list):
+            return {'t': float(d.get('t', 0)), 'servers': [str(x)[:40] for x in d['servers']][:10]}
+    except (TypeError, ValueError):
+        pass
+    return {'t': 0.0, 'servers': []}
+
+
+def kit_checks(env, addrs, old):
+    """24 Dec 2026: what the Manager's System tab says about a kit's two ports.  Only reports; changes nothing."""
+    if env.get('KIT_NETWORK') != 'yes':
+        return {}
+    out = {'ports': {}}
+    for side, key in (('LAN 1', 'KIT_LAN1'), ('LAN 2', 'KIT_LAN2')):
+        d = env.get(key, '')
+        if not d or d == 'none':
+            continue
+        there = os.path.exists(os.path.join(SYS, d))
+        own = [a for a in addrs.get(d, []) if not a.startswith('169.254.')]
+        out['ports'][side] = {'dev': d, 'there': there, 'cable': there and read(os.path.join(SYS, d, 'carrier')) == '1',
+                              'ipv4': own}
+    l1 = out['ports'].get('LAN 1')
+    if l1 and l1['there']:
+        bad = [a for a in l1['ipv4'] if _is_kit_number(a)]
+        if bad:
+            out['clash'] = {'port': l1['dev'], 'address': bad[0]}
+    # A router on the kit's port (the internet cable is in the wrong port): ask now and then, not every minute.
+    l2 = out['ports'].get('LAN 2')
+    prev = _probe_state(old.get('kit_port_router'))
+    if l2 and l2['cable']:
+        if time.time() - prev['t'] >= PROBE_EVERY or TEST:
+            mine = read(os.path.join(SYS, l2['dev'], 'address')).lower()
+            others = dhcp_servers(l2['dev'], skip_mac=mine)
+            if TEST:                                 # the pretend answers carry no hardware address: ours by number
+                ours = {ipaddress.ip_interface(a).ip.compressed for lst in addrs.values() for a in lst}
+                others = [x for x in others if x not in ours]
+            prev = {'t': int(time.time()), 'servers': others}
+        out['kit_port_router'] = prev
+    # LAN 1 with a cable but no address: does anything on it hand out addresses?
+    if l1 and l1['cable'] and not l1['ipv4']:
+        p1 = _probe_state(old.get('lan1_router'))
+        if time.time() - p1['t'] >= PROBE_EVERY or TEST:
+            p1 = {'t': int(time.time()), 'servers': dhcp_servers(l1['dev'])}
+        out['lan1_router'] = p1
+    return out
+
+
+def main():
+    mid = read(MACHINE_ID)
+    if not mid:
+        return 1
+    addr = link_address(mid)
+    env = env_file()
+    addrs = addresses()
+    names = [n for n in os.listdir(SYS)]
+    port = choose(names, addrs, kit_nets(env), default_route_if(), env.get('KIT_LAN1', ''))
+    want = addr + '/16'
+    changed = ''
+    for n, lst in addrs.items():                     # our address on any other port: take it off there
+        if want in lst and n != port:
+            ip('addr', 'del', want, 'dev', n)
+            changed = 'moved from %s' % n
+    # 24 Dec 2026: scope global (Docker's MASQUERADE skips scope-link addresses, so the Copy card timed out on a
+    # station with only this address).  'ip addr replace' can't change the scope: take it off and put it back.
+    if port and want in addrs.get(port, []) and SCOPES.get((port, want), 'global') == 'link':
+        ip('addr', 'del', want, 'dev', port)
+        addrs[port] = [a for a in addrs[port] if a != want]
+        changed = changed or 'made reachable by the Copy card (scope global)'
+    if port and want not in addrs.get(port, []):
+        ip('addr', 'add', want, 'dev', port, 'scope', 'global', 'noprefixroute')
+        changed = changed or 'added'
+    if port:
+        # every run: the link address answers for itself, even beside a home-network address on the same port.
+        # (Taking the address off also takes this route away, and something else may flush it.)
+        ip('route', 'replace', '169.254.0.0/16', 'dev', port, 'scope', 'link', 'src', addr, 'metric', '2000')
+    old = {}
+    try:
+        with open(STATUS, encoding='utf-8') as fh:
+            old = json.load(fh)
+        if not isinstance(old, dict):
+            old = {}
+    except (OSError, ValueError):
+        pass
+    status = {'address': addr, 'interface': port, 'cable': read(os.path.join(SYS, port, 'carrier')) == '1' if port else False,
+              'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+    status.update(kit_checks(env, addrs, old))
+    if changed:
+        status['changed'] = changed
+    os.makedirs(os.path.dirname(STATUS), exist_ok=True)
+    # write only when something a person would see changed, or every 10 minutes (the timer runs every minute)
+    keys = ('address', 'interface', 'cable', 'ports', 'clash', 'kit_port_router', 'lan1_router')
+    same = {k: old.get(k) for k in keys} == {k: status.get(k) for k in keys}
+    stale = not os.path.exists(STATUS) or time.time() - os.path.getmtime(STATUS) > 600
+    if changed or not same or stale:
+        # the folder is shared with the containers: never write through a link put there (24 Dec 2026 review)
+        tmp = STATUS + '.new'
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+            json.dump(status, fh, indent=1)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, STATUS)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

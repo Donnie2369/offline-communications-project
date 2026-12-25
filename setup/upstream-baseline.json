@@ -1,0 +1,15 @@
+{
+ "_about": "Licences recorded 5 Nov 2026 (see THIRD-PARTY-NOTICES.md). setup/check-upstream.py warns when one changes. Update both files together after checking.",
+ "pypi": {
+  "Flask": "BSD-3-Clause", "Werkzeug": "BSD-3-Clause", "python-dotenv": "BSD-3-Clause", "gunicorn": "MIT",
+  "Pillow": "MIT-CMU", "tzdata": "Apache-2.0", "pillow-heif": "BSD-3-Clause", "libzim": "GPL-3.0-or-later",
+  "pypdf": "BSD-3-Clause", "piper-tts": "GPL-3.0-or-later", "weewx": "GPL-3.0-only", "yt-dlp": "Unlicense"
+ },
+ "github": {
+  "kiwix/libkiwix": "GPL-3.0", "kiwix/kiwix-tools": "GPL-3.0", "la5nta/pat": "MIT", "getgrav/grav": "MIT",
+  "filebrowser/filebrowser": "Apache-2.0", "LibreTranslate/LibreTranslate": "AGPL-3.0", "ggml-org/whisper.cpp": "MIT",
+  "OHF-Voice/piper1-gpl": "GPL-3.0", "openzim/zimit": "GPL-3.0", "openzim/youtube": "GPL-3.0", "weewx/weewx": "GPL-3.0",
+  "jojo2357/kiwix-zim-updater": "GPL-2.0", "yt-dlp/yt-dlp": "Unlicense", "Hextris/hextris": "GPL-3.0|NOASSERTION",
+  "doublespeakgames/adarkroom": "MPL-2.0", "josefjadrny/js-chess-engine": "MIT"
+ }
+}

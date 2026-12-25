@@ -1,0 +1,25 @@
+{# 17 Nov 2026: a new recovery code, shown once. #}
+{% extends "public/base.html" %}
+{% block content %}
+<div class="container"><div class="row justify-content-center"><div class="col-md-8 col-lg-6">
+  <div class="card border-warning">
+    <div class="card-header"><h4 class="mb-0"><i class="bi bi-shield-lock"></i> {{ 'Password set' if after_reset else 'New recovery code' }}</h4></div>
+    <div class="card-body">
+      {% if after_reset %}
+      <p>The password for <strong>{{ username }}</strong> is set. Sign in with it now. Anyone signed in with the old one is signed out.</p>
+      <p>The old recovery code no longer works. This is the station's <strong>new</strong> code:</p>
+      {% else %}
+      <p>This is the station's recovery code. The old one, if there was one, no longer works.</p>
+      {% endif %}
+      <p class="text-center my-3" style="font: 600 1.9rem/1.2 ui-monospace, Consolas, monospace; letter-spacing: .08em">{{ code }}</p>
+      <p><strong>Write it on the Station Record sheet now.</strong> It is shown only this once; it can't be read back later,
+        not even by an admin. Keep the sheet somewhere safe, away from the station.</p>
+      <p class="small text-muted mb-0">Letters and numbers only; there is no letter O or I and no zero or one, so it is easy to copy.</p>
+    </div>
+  </div>
+  <div class="text-center mt-3">
+    {% if after_reset %}<a href="{{ url_for('login') }}" class="btn btn-primary" title="Go to the sign-in page">I wrote it down: sign in</a>
+    {% else %}<a href="{{ url_for('manager', tab='users') }}" class="btn btn-primary" title="Back to the Users tab">I wrote it down: back to Users</a>{% endif %}
+  </div>
+</div></div></div>
+{% endblock %}

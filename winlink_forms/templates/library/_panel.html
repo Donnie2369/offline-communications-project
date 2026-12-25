@@ -1,0 +1,793 @@
+{# The offline library: shelves, updates, downloads, settings and log.
+   Drawn on the Manager's Offline Resources tab and on /manager/library, from
+   library_manager.render_panel(part), which supplies its own variables.
+   part 'top': storage, downloads, restarts, Make a ZIM (things to act on);
+   part 'bottom': older copies, what is installed, settings, log;
+   part 'all': both, for /manager/library (2026-10-16). #}
+{% if part in ('all', 'top') %}
+  {# ------------------------------------------------------------ the helper #}
+  {% if not online %}
+  <div class="alert alert-danger">
+    <strong><i class="bi bi-exclamation-triangle"></i> The download helper is not running.</strong>
+    {% if ever_seen %}
+    It last reported at {{ status.helper_at|ktime }}. Nothing can be checked or downloaded
+    until it is started again. What you see below is as it was then.
+    It restarts itself after 10 minutes without answering. If this stays longer than that, at the server type
+    <code>docker restart library-helper</code>.
+    {% else %}
+    It has never reported in. The helper is a separate program that does the checking and downloading;
+    it has to be started on the server before this page can do anything.
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {# -------------------------------------------------------------- overview #}
+  <div class="card mb-4" id="libOverviewCard" data-help-title="Library overview">
+    <div class="card-body">
+      <div class="row text-center">
+        <div class="col-6 col-md">
+          <div class="fs-3">{{ disk or 'unknown' }}</div>
+          <div class="text-muted small">Hard Drive Size</div>
+        </div>
+        <div class="col-6 col-md">
+          <div class="fs-3">{{ total or '0' }}</div>
+          <div class="text-muted small">in Zim Files</div>
+        </div>
+        <div class="col-6 col-md">
+          <div class="fs-3">{{ filebrowser or 'unknown' }}</div>
+          <div class="text-muted small">in File Browser</div>
+        </div>
+        <div class="col-6 col-md">
+          <div class="fs-3">{{ free or 'unknown' }}</div>
+          <div class="text-muted small">free on the disk</div>
+        </div>
+      </div>
+
+      <hr>
+
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        {% if is_admin %}
+        <form method="POST" action="{{ url_for('library.check') }}">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Ask the Kiwix library for newer copies of the books on this server (needs internet)" type="submit" class="btn btn-primary" {% if not online %}disabled{% endif %}>
+            <i class="bi bi-arrow-repeat"></i> Check for updates
+          </button>
+        </form>
+        <a title="Browse the Kiwix library for books not on this server yet" class="btn btn-outline-primary {% if not checked %}disabled{% endif %}" href="{{ url_for('library.new') }}">
+          <i class="bi bi-plus-lg"></i> Add new titles
+        </a>
+        {% endif %}
+        <span class="text-muted small">
+          {% if last_check_at %}Last checked {{ last_check_at|ktime }}.{% else %}Never checked.{% endif %}
+          Checking only fetches Kiwix's list of titles{% if catalog_size %} (it was {{ catalog_size }} last time){% else %}, a few megabytes{% endif %},
+          so it is safe on a metered connection. Downloading is not.
+        </span>
+      </div>
+      {% if last_check_error %}
+      <div class="alert alert-warning mt-3 mb-0">
+        The last check did not work: {{ last_check_error }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ------------------------------------------------------------- downloads #}
+  {% if queue or progress or status.paused %}
+  <div class="card mb-4 border-primary" id="libDownloadCard">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-download"></i>
+        {% if status.paused %}Download paused{% else %}Downloading{% endif %}
+      </strong>
+      {% if can_control %}
+      <form method="POST" action="{{ url_for('library.control') }}" class="d-flex gap-2">{{ csrf_field() if csrf_field is defined else '' }}
+        {% if status.paused %}
+        <button title="Carry on with the paused library download" class="btn btn-primary btn-sm" name="action" value="resume"><i class="bi bi-play-fill"></i> Resume</button>
+        {% else %}
+        <button title="Pause the library download; it can be resumed later" class="btn btn-outline-primary btn-sm" name="action" value="pause"><i class="bi bi-pause-fill"></i> Pause</button>
+        {% endif %}
+        <button title="Stop the library download and throw away the part downloaded" class="btn btn-outline-danger btn-sm" name="action" value="stop"
+                onclick="return confirm('Cancel and clear the download list? A file part-way through keeps what has arrived, so choosing it again carries on.')"><i class="bi bi-x-circle"></i> Cancel</button>
+      </form>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      {% if status.paused and status.pause_reason %}
+      <div class="alert alert-warning">{{ status.pause_reason }}</div>
+      {% endif %}
+
+      {# 24 Nov 2026: the shared progress line (progress_line.py): bar, numbers, speed, time left, last activity. #}
+      {% from '_progress_line.html' import progress_line %}
+      <div id="progressBox" class="mb-3{% if not progress %} d-none{% endif %}">
+        <div class="small"><strong id="pFile">{{ progress.filename if progress else '' }}</strong></div>
+        {% if progress %}{{ progress_line(progress.pl, id='libProgress', paused=status.paused) }}{% endif %}
+      </div>
+      {% if status.state == 'waiting' %}
+      <div class="alert alert-secondary small">{{ status.message }} It will keep trying on its own.</div>
+      {% endif %}
+
+      {% if queue %}
+      <table class="table table-sm align-middle mb-2">
+        <thead class="table-light"><tr><th>File</th><th>Shelf</th><th>Size</th><th>Replaces</th></tr></thead>
+        <tbody>
+          {% for q in queue %}
+          <tr>
+            <td>{{ q.title or q.filename }}<br><small class="text-muted font-monospace">{{ q.filename }}</small></td>
+            <td>{{ q.shelf }}</td>
+            <td class="text-nowrap">{{ q.size_text }}</td>
+            <td><small class="text-muted">{{ (q.replaces or [])|join(', ') or 'new title' }}</small></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="text-muted small mb-0">
+        {{ queue|length }} file(s) on the list, {{ queue_size }}.
+        {% if cap %}Data limit for this run: {{ cap }} ({{ used }} used so far).{% endif %}
+        Files are downloaded one at a time. The one in service stays until its replacement has been checked.
+      </p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# --------------------------------------------------------------- restarts #}
+  {% if restart %}
+  <div class="card mb-4 border-warning" id="libRestartCard">
+    <div class="card-header"><strong><i class="bi bi-arrow-clockwise"></i> Restart needed</strong></div>
+    <div class="card-body">
+      <p class="text-muted">
+        These shelves have new files. A library server only reads its folder when it starts,
+        so the new files are not on show until it has been restarted.
+        {% if settings.auto_restart and docker %}The helper restarts a shelf by itself as soon as a file is in
+        place; a shelf listed here is one it could not restart, and it will try again.{% endif %}
+      </p>
+      <table class="table table-sm align-middle mb-0">
+        <tbody>
+          {% for need in restart %}
+          <tr>
+            <td>{{ need.shelf }}</td>
+            <td>
+              {% if need.container %}<code>docker restart {{ need.container }}</code>
+              {% else %}<span class="text-muted">No server is set up for this folder.</span>{% endif %}
+              {% if need.error %}<br><small class="text-danger">{{ need.error }}</small>{% endif %}
+            </td>
+            <td class="text-end">
+              {% if is_admin and docker and need.container %}
+              <form method="POST" action="{{ url_for('library.control') }}">{{ csrf_field() if csrf_field is defined else '' }}
+                <input type="hidden" name="container" value="{{ need.container }}">
+                <button title="Restart this shelf so it shows its new books" class="btn btn-outline-primary btn-sm" name="action" value="restart">Restart now</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if not docker %}
+      <p class="text-muted small mt-2 mb-0">
+        The helper has not been given control of Docker, so it cannot restart them itself.
+        Run the command shown on the server, in PuTTY. To have it done automatically, the
+        <code>/var/run/docker.sock</code> line must be present under <code>library_helper</code>
+        in <code>docker-compose.yml</code>.
+      </p>
+      {% elif not settings.auto_restart %}
+      <p class="text-muted small mt-2 mb-0">
+        Automatic restart is switched off below, so these wait for "Restart now".
+      </p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ------------------------------------------------------- zim maker (2026-10-16) #}
+  <div class="card mb-4" id="zimCard" data-fold="zim">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-file-earmark-zip"></i> Make a ZIM from a website or YouTube channel</strong>
+      <span class="d-flex gap-2 align-items-center">
+        {% if zim.online and zim.image_ready %}<span class="badge bg-success">Ready</span>
+        {% elif zim.online %}<span class="badge bg-warning text-dark">Not ready</span>
+        {% else %}<span class="badge bg-secondary">Copier not running</span>{% endif %}
+        <a href="#zimInfo" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" role="button"
+           aria-expanded="false" aria-controls="zimInfo" title="More about this"><i class="bi bi-info-circle"></i></a>
+      </span>
+    </div>
+    <div class="card-body fold-body">
+      <p class="text-muted">Copies a website, or a YouTube channel's videos, into a ZIM file so it can be read or watched offline in the library.</p>
+      <div class="collapse" id="zimInfo">
+        <div class="alert alert-info small">
+          <ul class="mb-0 ps-3">
+            <li><strong>Internet needed</strong> while it runs. A small site takes minutes; a big one can take hours. It runs in the background, one copy at a time, so you can close this page.</li>
+            <li><strong>Only copy sites you may copy.</strong> Government and public-safety sites (FEMA, Red Cross, county pages) are usually fine. Check a site's terms if unsure.</li>
+            <li><strong>Keep it small.</strong> Start with the page you need, not the home page of a whole site. "This section only", depth 2 and the page limit stop it running away; see "What how deep means" below.</li>
+            <li><strong>Not everything comes across:</strong> pages behind a login, videos, live maps and search boxes usually do not work offline.</li>
+            <li><strong>Disk space</strong> is checked before it starts{% if zim.min_free %} (at least {{ zim.min_free }} free){% endif %}. The finished book goes on the shelf you pick, and that shelf restarts for a moment so it shows. Open it once to check it before relying on it.</li>
+            <li><strong>YouTube:</strong> copies the videos themselves with openZIM's youtube2zim, as MP4 files that play on every phone and tablet (old iPads too). It takes YouTube's own small copy (360p, or 720p if you untick "Smaller") and fetches two videos at a time, so there is no long re-encoding step. It needs a free YouTube Data API key, set once on the server. Videos are big: a channel can be tens of GB, so pick "the last year" or "the last 2 years" unless you need everything. Check the catalog (Add new titles) first: Kiwix already publishes many channels. Only copy channels whose owner allows it.</li>
+            <li><strong>Pause, Resume, Cancel:</strong> Pause freezes a copy where it is; good for minutes up to about an hour (after that the website or YouTube may drop the connection, and some pages or videos can fail). A copy cannot be resumed after the server or Docker restarts, paused or not: it has to start again. Cancel throws away what was copied so far. Admins and operators can do all three; waiting copies can be moved up or down.</li>
+            <li>Uses Zimit, the free openZIM website copier, in Docker on this server{% if zim.image %} ({{ zim.image }}){% endif %}. It uses at most 2 processor cores, so the rest of the server stays quick.</li>
+          </ul>
+        </div>
+      </div>
+
+      {% if not zim.online %}
+      <div class="alert alert-warning small">
+        {% if zim.ever_seen %}The website copier (the <code>zim-maker</code> container) has not reported in for over a minute.
+        {% else %}The website copier (the <code>zim-maker</code> container) has not started yet.{% endif %}
+        A copy asked for now waits until it is running.
+      </div>
+      {% elif not zim.docker %}
+      <div class="alert alert-warning small">The website copier has not been given control of Docker, so it cannot run Zimit.</div>
+      {% elif not zim.image_ready %}
+      <div class="alert alert-warning small">The Zimit program is not on this server yet: {{ zim.image_note or 'this station gets it by itself, from the Recovery Kit or, with internet, from its maker (about 1 to 2 GB)' }}. Nothing to type; copies asked for now wait until it is here.</div>
+      {% endif %}
+
+      {% if zim.hold %}
+      <div class="alert alert-warning small"><i class="bi bi-pause-circle"></i>
+        <strong>All downloads are paused.</strong> No copy starts or carries on until "Resume all downloads" at the top of this tab.</div>
+      {% endif %}
+
+      {% if zim.yt_pause %}
+      <div class="alert alert-warning small" id="ytPause"><i class="bi bi-pause-circle"></i>
+        <strong>YouTube copies are paused until {{ zim.yt_pause.until_text|ktime }}.</strong> {{ zim.yt_pause.why }}.
+        YouTube is most likely refusing this station for a while; they start again by themselves after that.
+        Website copies carry on. To try a failed one again sooner, press Retry on it.</div>
+      {% endif %}
+      {% set zns = namespace(w=0) %}
+      {% for j in zim.active %}
+      {% if j.state == 'queued' %}{% set zns.w = zns.w + 1 %}{% endif %}
+      <div class="border rounded p-3 mb-3 {% if j.state == 'running' %}border-primary{% endif %}" id="zimJob-{{ j.id }}" style="scroll-margin-top: 80px">
+        <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+          <div>
+            <strong>{{ j.title }}</strong>
+            <div class="small text-muted text-break">{{ j.url }}</div>
+            {% if j.kind == 'youtube' %}
+            <div class="small text-muted"><i class="bi bi-youtube"></i> YouTube: {{ j.since_text }}{% if j.small %}, smaller copies{% endif %}, onto {{ j.shelf }}</div>
+            {% else %}
+            <div class="small text-muted">{{ j.scope_text }}{% if j.scope != 'page' %}, depth {{ j.depth }}{% endif %}, at most {{ j.pages }} pages, onto {{ j.shelf }}</div>
+            {% endif %}
+          </div>
+          {% if can_control %}
+          <div class="d-flex gap-1 flex-wrap">
+            {% if j.state == 'running' %}
+              {% if j.paused %}
+              <form method="post" action="{{ url_for('library.zim_control', job_id=j.id, action='resume') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+                <button title="Carry on with this website copy" class="btn btn-sm btn-primary" type="submit"><i class="bi bi-play-fill"></i> Resume</button>
+              </form>
+              {% else %}
+              <form method="post" action="{{ url_for('library.zim_control', job_id=j.id, action='pause') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+                <button title="Pause this website copy; it can be resumed later" class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-pause-fill"></i> Pause</button>
+              </form>
+              {% endif %}
+            {% elif zim.waiting_count > 1 %}
+              <form method="post" action="{{ url_for('library.zim_control', job_id=j.id, action='up') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+                <button class="btn btn-sm btn-outline-secondary" type="submit" title="Move up" aria-label="Move {{ j.title }} up" {% if zns.w == 1 %}disabled{% endif %}><i class="bi bi-arrow-up"></i></button>
+              </form>
+              <form method="post" action="{{ url_for('library.zim_control', job_id=j.id, action='down') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+                <button class="btn btn-sm btn-outline-secondary" type="submit" title="Move down" aria-label="Move {{ j.title }} down" {% if zns.w == zim.waiting_count %}disabled{% endif %}><i class="bi bi-arrow-down"></i></button>
+              </form>
+            {% endif %}
+            <form method="post" action="{{ url_for('library.zim_cancel', job_id=j.id) }}" class="m-0"
+                  onsubmit="return confirm('Cancel this copy? Nothing is added to the library, and what was copied so far is deleted.')">{{ csrf_field() if csrf_field is defined else '' }}
+              <button title="Stop this website copy" class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-x-circle"></i> Cancel</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+        {% if j.state == 'running' and j.health and j.health.level %}
+        {# Health check (2026-10-18, zim_maker.check_health): the copy is running but not really downloading. #}
+        <div class="alert {{ 'alert-danger' if j.health.level == 'stuck' else 'alert-warning' }} py-2 px-2 small mt-2 mb-0" role="alert">
+          <i class="bi {{ 'bi-cloud-slash' if j.health.level == 'stuck' else 'bi-exclamation-triangle' }}"></i>
+          <strong>{{ 'Stopped working' if j.health.code == 'build_stalled' else ('Not downloading' if j.health.level == 'stuck' else 'Having trouble') }}:</strong>
+          {{ j.health.text.split(': ', 1)[1] if ': ' in j.health.text else j.health.text }}
+          {% if j.health.since_text %}<span class="text-muted">(since {{ j.health.since_text|ktime }})</span>{% endif %}
+        </div>
+        {% endif %}
+        {% if j.state == 'running' %}
+        {# 24 Nov 2026: the shared progress line (bar, numbers, speed, time left, last activity). #}
+        {% from '_progress_line.html' import progress_line %}
+        {% if j.pl and j.total %}{{ progress_line(j.pl, id='zimProgress-' ~ j.id, paused=j.paused) }}{% else %}
+        <div class="progress mt-2" role="progressbar" aria-label="Pages copied">
+          <div class="progress-bar {% if j.paused %}bg-warning{% else %}progress-bar-striped progress-bar-animated{% endif %}" style="width: 100%"></div>
+        </div>{% endif %}
+        <div class="small mt-1">
+          {% if j.paused %}<span class="badge bg-warning text-dark">Paused</span>
+            since {{ j.paused_at|ktime }}{% if j.paused_by %} by {{ j.paused_by }}{% endif %}{% if j.paused_by_all %} (Pause all downloads){% endif %}.
+            Best carried on within about an hour.
+          {% else %}
+          {% if not j.total %}Starting{% if j.kind != 'youtube' %}: opening the first page{% else %}: listing the videos{% endif %} · started{% else %}Started{% endif %}
+          {{ j.started_at|ktime }}. It goes on without this page open.
+          {% if j.activity %}<div class="text-muted"><i class="bi bi-cpu"></i> {{ j.activity }}{% if j.kind == 'youtube' %}: normal for YouTube copies; the internet stays quiet meanwhile{% endif %}.</div>{% endif %}
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="small mt-2"><span class="badge bg-secondary">Waiting{% if zim.waiting_count > 1 %}, number {{ zns.w }}{% endif %}</span>
+          {% if zim.hold %}all downloads are paused
+          {% elif j.waiting %}<span class="text-danger">{{ j.waiting }}</span>
+          {% elif j.waiting_until %}one YouTube channel a day, so YouTube doesn't block the server: starts after {{ j.waiting_until|ktime }} (Retry on a failed channel starts it now){% else %}starts {% if zns.w == 1 %}when the copy before it finishes{% else %}in its turn{% endif %}{% endif %}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      {% if is_admin %}
+      {% with share_kind = 'copied' %}{% include '_share_notice.html' %}{% endwith %}
+      <form method="post" action="{{ url_for('library.zim_start') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        <fieldset {% if zim.active %}aria-describedby="zimBusy"{% endif %}>
+          <div class="mb-2" role="radiogroup" aria-label="What to copy">
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="kind" id="zimKindWeb" value="website" checked>
+              <label class="form-check-label" for="zimKindWeb"><i class="bi bi-globe"></i> A website</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="kind" id="zimKindYt" value="youtube">
+              <label class="form-check-label" for="zimKindYt"><i class="bi bi-youtube"></i> A YouTube channel or playlist</label>
+            </div>
+          </div>
+          {# 28 Nov 2026: one YouTube channel a day #}
+          <div class="small text-muted mb-2 zim-yt" hidden><i class="bi bi-hourglass-split"></i>
+            One YouTube channel or playlist starts a day{% if zim.yt_next_start %}; the next can start after <strong>{{ zim.yt_next_start|ktime }}</strong>{% endif %}.
+            YouTube blocks a station that downloads a lot ("not a bot"), so the list works through them a day apart. Websites are not limited.</div>
+          {% if not zim.youtube_key_set or (zim.online and not zim.youtube_ready) %}
+          <div class="alert alert-warning small py-2 zim-yt" hidden>
+            {% if not zim.youtube_key_set %}No YouTube API key is set yet. On the server:
+            <code>docker exec -it zim-maker python zim_maker.py set-youtube-key</code> (it asks for the key without showing it).
+            A copy asked for now waits until the key is set.{% endif %}
+            {% if zim.online and not zim.youtube_ready %}The YouTube copier is not on this server yet: {{ zim.youtube_note or 'this station gets it by itself, from the Recovery Kit or, with internet, from its maker' }}.{% endif %}
+          </div>
+          {% endif %}
+          <div class="row g-2">
+            <div class="col-md-6 zim-web">
+              <label class="form-label small mb-1" for="zimUrl">Website address</label>
+              <input class="form-control" type="url" id="zimUrl" name="url" required placeholder="https://www.ready.gov/hurricanes">
+            </div>
+            <div class="col-md-6 zim-yt" hidden>
+              <label class="form-label small mb-1" for="zimChannel">Channel or playlist</label>
+              <input class="form-control" type="text" id="zimChannel" name="channel" required disabled inputmode="url"
+                     placeholder="https://www.youtube.com/@channelname" aria-describedby="zimChannelHelp">
+              <div class="form-text" id="zimChannelHelp">The channel's address (youtube.com/@name), its @name, or a playlist's address.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small mb-1" for="zimTitle">Title in the library</label>
+              <input class="form-control" type="text" id="zimTitle" name="title" required maxlength="80" placeholder="Ready.gov hurricane guide">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1" for="zimShelf">Shelf</label>
+              <select class="form-select" id="zimShelf" name="folder">
+                {% for folder, label in zim.shelves %}<option value="{{ folder }}" {% if folder == zim.default_shelf %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4 zim-yt" hidden>
+              <label class="form-label small mb-1" for="zimSince">Which videos</label>
+              <select class="form-select" id="zimSince" name="since" disabled>
+                <option value="1y">From the last year</option>
+                <option value="2y" selected>From the last 2 years (recommended)</option>
+                <option value="5y">From the last 5 years</option>
+                <option value="all">All of them (can be very big)</option>
+              </select>
+            </div>
+            <div class="col-md-4 zim-yt" hidden>
+              <div class="form-check mt-md-4 pt-md-2">
+                <input class="form-check-input" type="checkbox" id="zimSmall" name="small" value="1" checked disabled>
+                <label class="form-check-label" for="zimSmall">Smaller video files (360p, recommended; unticked = 720p)</label>
+              </div>
+            </div>
+            <div class="col-md-4 zim-web">
+              <label class="form-label small mb-1" for="zimScope">Stay within</label>
+              <select class="form-select" id="zimScope" name="scope">
+                <option value="prefix" selected>This section only (recommended)</option>
+                <option value="host">The whole website</option>
+                <option value="page">Just this one page</option>
+              </select>
+            </div>
+            <div class="col-md-4 zim-web">
+              <label class="form-label small mb-1" for="zimDepth">How deep to follow links</label>
+              <select class="form-select" id="zimDepth" name="depth" aria-describedby="zimDepthHelp">
+                <option value="1">1: the page and what it links to</option>
+                <option value="2" selected>2: recommended for most sites</option>
+                <option value="3">3: a whole small site</option>
+                <option value="4">4: a large section (can be big)</option>
+                <option value="5">5: rarely needed</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-3 zim-web">
+              <label class="form-label small mb-1" for="zimPages">At most</label>
+              <div class="input-group">
+                <input class="form-control" type="number" id="zimPages" name="pages" value="500" min="10" max="20000">
+                <span class="input-group-text">pages</span>
+              </div>
+            </div>
+            <div class="col-6 col-md-3 d-flex align-items-end">
+              <button title="Make an offline copy (ZIM) of this website" class="btn btn-primary w-100" type="submit"><i class="bi bi-play-fill"></i> {% if zim.active %}Add to the list{% else %}Start{% endif %}</button>
+            </div>
+          </div>
+          {% if zim.active %}<div class="small text-muted mt-1" id="zimBusy">One YouTube copy and one website copy run at a time, side by side; a new one waits its turn.</div>{% endif %}
+        </fieldset>
+      </form>
+      {% else %}
+      <p class="small text-muted mb-0">Only an admin can start a website copy.</p>
+      {% endif %}
+      <script>
+        (function () {
+          // Website or YouTube: show that kind's boxes; hidden boxes are switched off so they are not sent or required.
+          function show() {
+            var yt = document.getElementById('zimKindYt').checked;
+            document.querySelectorAll('#zimCard .zim-yt, #zimCard .zim-web').forEach(function (el) {
+              var mine = el.classList.contains('zim-yt') === yt;
+              el.hidden = !mine;
+              el.querySelectorAll('input, select').forEach(function (f) { f.disabled = !mine; });
+            });
+          }
+          document.querySelectorAll('#zimCard input[name="kind"]').forEach(function (r) { r.addEventListener('change', show); });
+          show();
+        })();
+      </script>
+      <div class="small text-muted mt-2 zim-web" id="zimDepthHelp">
+        <strong>What "how deep" means:</strong> depth 1 copies the start page and every page it links to. Depth 2 also
+        copies the pages <em>those</em> link to, and so on. Each step can multiply the pages many times over, so a site that is
+        50 pages at depth 1 can be thousands at depth 4.
+        <ul class="mb-1 ps-3">
+          <li><strong>1</strong>: one guide or checklist page and its attachments.</li>
+          <li><strong>2</strong>: <em>usually fine</em> for one topic on an agency site (e.g. ready.gov's hurricane section).</li>
+          <li><strong>3</strong>: a whole small website (a county emergency page, a club site).</li>
+          <li><strong>4 or more</strong>: only for a large section you really need; set "At most" pages to keep it in check.</li>
+        </ul>
+        Start from the page closest to what you need, keep "This section only", and go deeper later if something is missing.
+        The copy stops at whichever comes first, the depth or the page limit.
+      </div>
+
+      {% if zim.recent %}
+      <div class="d-flex justify-content-between align-items-center mt-3 mb-2">
+        <h6 class="mb-0">Recent copies <span class="small text-muted fw-normal">(the last 5)</span></h6>
+        <form method="POST" action="{{ url_for('library.zim_clear_finished') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Clear the list of recent copies (the books stay)" class="btn btn-sm btn-link p-0 text-muted" type="submit"><i class="bi bi-eraser"></i> Clear all</button></form>
+      </div>
+      <ul class="list-group list-group-flush small">
+        {% for j in zim.recent %}
+        <li class="list-group-item px-0">
+          {% if j.state == 'done' %}<i class="bi bi-check-circle text-success"></i>
+          {% elif j.state == 'failed' %}<i class="bi bi-exclamation-triangle text-danger"></i>
+          {% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}
+          <strong>{{ j.title }}</strong> <span class="text-muted">{{ j.finished_at|ktime }}</span>
+          <span class="float-end text-nowrap">
+            {% if j.state in ('failed', 'cancelled') and session.role == 'admin' %}
+            <form method="POST" action="{{ url_for('library.zim_retry', job_id=j.id) }}" class="d-inline m-0">{{ csrf_field() if csrf_field is defined else '' }}
+              <button class="btn btn-sm btn-outline-primary py-0" type="submit" title="Start this copy again with the same settings"><i class="bi bi-arrow-clockwise"></i> Retry</button></form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('library.zim_control', job_id=j.id, action='forget') }}" class="d-inline m-0">{{ csrf_field() if csrf_field is defined else '' }}
+              <button class="btn btn-sm btn-link py-0 text-muted" type="submit" title="Clear this line (a copy in the library stays there)" aria-label="Clear {{ j.title }} from the list"><i class="bi bi-x-lg"></i></button></form>
+          </span><br>
+          {% if j.state == 'done' %}
+            {{ j.file }} ({{ j.size_text }}) on {% if j.shelf_url %}<a href="{{ j.shelf_url }}" target="_blank" rel="noopener">{{ j.shelf }}</a>{% else %}{{ j.shelf }}{% endif %}
+            {% if j.restart_error %}<span class="text-danger">: the shelf could not be restarted ({{ j.restart_error }}); it shows after the next restart.</span>{% endif %}
+          {% elif j.state == 'failed' %}
+            <span class="text-danger">{{ j.error }}</span>
+            {% if j.log_tail %}<details><summary class="text-muted">What Zimit said</summary><pre class="small bg-body-tertiary p-2 mb-0" style="max-height: 16rem; overflow: auto; white-space: pre-wrap">{{ j.log_tail }}</pre></details>{% endif %}
+          {% else %}
+            <span class="text-muted">Cancelled; nothing was added.</span>
+          {% endif %}
+          <div class="text-muted text-break">{{ j.url }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+
+<script>
+  // Keep the progress bar moving without reloading the page, and reload once
+  // when something changes that the rest of the page depends on.
+  var seen = {{ {'state': status.state or '', 'queued': queue|length, 'paused': status.paused or false,
+                 'checked': status.last_check_at or ''}|tojson }};
+  function poll() {
+    // On the Manager page, only while the Wiki tab is the one showing.
+    var pane = document.getElementById('tab-wiki');
+    if (pane && !pane.classList.contains('active')) { return; }
+    fetch({{ url_for('library.status_json')|tojson }}, {credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (s) {
+        if (!s) { return; }
+        if (s.queued !== seen.queued || s.paused !== seen.paused || s.last_check_at !== seen.checked
+            || (s.state === 'idle') !== (seen.state === 'idle' || seen.state === '')) {
+          window.location.reload();
+          return;
+        }
+        var p = s.progress;
+        if (p) {
+          var line = document.getElementById('libProgress');
+          if (!line) { window.location.reload(); return; }
+          document.getElementById('progressBox').classList.remove('d-none');
+          document.getElementById('pFile').textContent = p.filename;
+          if (window.plUpdate) { window.plUpdate(line, p.pl); }
+        }
+      })
+      .catch(function () {});
+  }
+  setInterval(poll, 5000);
+</script>
+{% endif %}
+
+{% if part in ('all', 'bottom') %}
+  {# ---------------------------------------------------------- older copies #}
+  {% if older %}
+  <div class="card mb-4 border-warning" id="libOlderCard">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <strong><i class="bi bi-trash"></i> Older copies taking up space</strong>
+      <span class="text-muted small">{{ older|length }} file(s), {{ older_size }}</span>
+    </div>
+    <div class="card-body">
+      <p class="text-muted small">
+        A newer release of each of these is installed on the same shelf, so these are no longer needed.
+        Old copies are never kept now; these are left from before.
+      </p>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+          <thead class="table-light"><tr><th>Shelf</th><th>File</th><th>Size</th></tr></thead>
+          <tbody>
+            {% for o in older %}
+            <tr><td>{{ o.shelf }}</td><td class="font-monospace small">{{ o.filename }}</td><td class="text-nowrap">{{ o.size_text }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if is_admin %}
+      <form method="POST" action="{{ url_for('library.control') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        <button title="Delete the older copies of books that have a newer copy, to free disk space" class="btn btn-outline-danger btn-sm" name="action" value="remove_older">
+          <i class="bi bi-trash"></i> Remove these {{ older|length }} older copies ({{ older_size }})
+        </button>
+        <span class="text-muted small ms-2">The newest copy of each title is never touched. Shelves restart afterwards.</span>
+      </form>
+      {% else %}
+      <p class="text-muted small mb-0">An admin can remove them.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# --------------------------------------------------------------- shelves #}
+  {# 2026-10-16: one line per shelf, closed at first, with a search box;
+     tap a shelf to see its books (the full list dwarfed the tab). #}
+  <form method="POST" action="{{ url_for('library.review') }}">{{ csrf_field() if csrf_field is defined else '' }}
+    <div class="card mb-4" id="installedCard" data-fold="installed">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong><i class="bi bi-collection"></i> Kiwix ZIMs installed</strong>
+        <span class="d-flex align-items-center gap-3 flex-wrap">
+          <span class="text-muted small">{{ titles }} book{% if titles != 1 %}s{% endif %} on {{ shelf_total }} shelves, {{ total }}</span>
+          {% if updates %}<span class="badge bg-primary">{{ updates }} update{% if updates != 1 %}s{% endif %}, {{ updates_size }}</span>{% endif %}
+          {% if is_admin and updates %}
+          <label class="form-check mb-0">
+            <input type="checkbox" class="form-check-input tick-group" data-group="all" id="tickAllUpdates">
+            <span class="form-check-label">All updates</span>
+          </label>
+          <button title="Download the ticked book updates" type="submit" class="btn btn-primary btn-sm">Download ticked&hellip;</button>
+          {% endif %}
+        </span>
+      </div>
+      <div class="fold-body">
+      {% if not shelves %}
+      <div class="card-body text-muted">
+        {% if online %}No ZIM files were found in the library folder.{% else %}Nothing to show until the helper has run.{% endif %}
+      </div>
+      {% else %}
+      <div class="card-body pb-2">
+        <label class="visually-hidden" for="bookSearch">Find a book</label>
+        <div class="input-group input-group-sm" style="max-width: 28rem">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="search" class="form-control" id="bookSearch" placeholder="Find a book on any shelf…" autocomplete="off">
+        </div>
+        <div class="small text-muted mt-1" id="bookSearchNote" aria-live="polite"></div>
+      </div>
+      <div class="list-group list-group-flush" id="shelfList">
+        {% for shelf in shelves %}
+        {% set shelf_loop_index = loop.index %}
+        <div class="list-group-item shelf-block px-3" data-shelf-block="{{ loop.index }}">
+          <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <div class="d-flex align-items-center gap-2">
+              {% if is_admin and shelf.pickable %}
+              <input type="checkbox" class="form-check-input tick-group m-0" data-group="{{ loop.index }}"
+                     id="tickShelf{{ loop.index }}" aria-label="Tick every update on {{ shelf.label }}"
+                     title="Tick every update on this shelf">
+              {% endif %}
+              <button title="Show or hide the books on this shelf" type="button" class="btn btn-link p-0 text-start text-decoration-none shelf-toggle collapsed"
+                      data-bs-toggle="collapse" data-bs-target="#shelfBooks{{ loop.index }}"
+                      aria-expanded="false" aria-controls="shelfBooks{{ loop.index }}">
+                <i class="bi bi-chevron-right shelf-chev"></i>
+                <strong>{{ shelf.label }}</strong>
+              </button>
+              {% if shelf.updates %}<span class="badge bg-primary">{{ shelf.updates }} update{% if shelf.updates != 1 %}s{% endif %}</span>{% endif %}
+              {% set local = shelf['items']|selectattr('status', 'equalto', 'local')|list %}
+              {% if local %}<span class="badge bg-light text-dark border" title="Copied from a website or YouTube here">{{ local|length }} made here</span>{% endif %}
+            </div>
+            <span class="text-muted small text-nowrap">
+              {{ shelf['items']|length }} book{% if shelf['items']|length != 1 %}s{% endif %}, {{ shelf.size }}
+              {% if not shelf.updates and shelf['items'] and checked %}<span class="text-success ms-1"><i class="bi bi-check-circle"></i> up to date</span>{% endif %}
+              {% if shelf.url %}<a class="ms-2" href="{{ shelf.url }}" target="_blank" rel="noopener" title="Open this shelf">open <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}
+            </span>
+          </div>
+          <div class="collapse" id="shelfBooks{{ loop.index }}">
+            <div class="small text-muted mt-1">folder: {{ shelf.folder or '(library root)' }}</div>
+            {% if not shelf['items'] %}
+            <p class="text-muted small mb-1">Empty.</p>
+            {% else %}
+            <div class="table-responsive mt-1">
+              <table class="table table-sm align-middle mb-1">
+                <thead class="table-light">
+                  <tr><th style="width: 2rem"></th><th>Title</th><th>Installed</th><th>Size</th><th>Newest</th><th>Download</th></tr>
+                </thead>
+                <tbody>
+                  {% for item in shelf['items'] %}
+                  <tr class="book-row" data-text="{{ ((item.title or '') ~ ' ' ~ item.filename)|lower }}">
+                    <td>
+                      {% if is_admin and item.status == 'update' and not item.queued %}
+                      <input type="checkbox" class="form-check-input pick" name="item" value="{{ item.pick }}"
+                             data-shelf="{{ shelf_loop_index }}"
+                             aria-label="Download the newer {{ item.title }}">
+                      {% endif %}
+                    </td>
+                    <td>{{ item.title }}{% if item.edition_text %}<br><small>{{ item.edition_text }}</small>{% endif %}
+                      {% if item.bigger %}<br><small class="text-primary">A complete version with pictures is published
+                        ({{ item.bigger_size_text }}): find it under Add new titles.</small>{% endif %}
+                      <br><small class="text-muted font-monospace">{{ item.filename }}</small></td>
+                    <td class="text-nowrap">{{ item.date or '' }}</td>
+                    <td class="text-nowrap">{{ item.size_text }}</td>
+                    <td class="text-nowrap">
+                      {% if item.status == 'update' %}<strong class="text-primary">{{ item.latest_date }}</strong>
+                      {% elif item.status == 'current' %}<span class="text-success"><i class="bi bi-check-circle"></i> up to date</span>
+                      {% elif item.status == 'unknown' %}<span class="text-muted">no longer in Kiwix's list</span>
+                      {% elif item.status == 'unchecked' %}<span class="text-muted">not checked yet</span>
+                      {% elif item.status == 'unmanaged' %}<span class="text-muted">not a Kiwix file name</span>
+                      {% elif item.status == 'local' %}<span class="text-muted"><i class="bi bi-globe"></i> copied from a website here</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-nowrap">
+                      {% if item.queued %}<span class="badge bg-primary">on the list</span>
+                      {% elif item.status == 'update' %}{{ item.latest_size_text }}{% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if not checked and shelves %}
+      <div class="card-footer small text-muted">
+        Press "Check for updates" to see which of these have a newer release.
+      </div>
+      {% endif %}
+      </div>
+    </div>
+  </form>
+  <style>
+    .shelf-toggle .shelf-chev { display: inline-block; transition: transform .15s; font-size: .8em; }
+    .shelf-toggle:not(.collapsed) .shelf-chev { transform: rotate(90deg); }
+    .book-row.search-hit td { background: #fff8e1; }
+  </style>
+
+  {# -------------------------------------------------------------- settings #}
+  {% if is_admin %}
+  <div class="card mb-4" id="libSettingsCard" data-fold="libsettings" data-fold-default="closed">
+    <div class="card-header"><strong><i class="bi bi-gear"></i> How updates are handled</strong></div>
+    <div class="card-body fold-body">
+      <form method="POST" action="{{ url_for('library.control') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="auto_restart" value="1" id="autoRestart"
+                 {% if settings.auto_restart %}checked{% endif %}>
+          <label class="form-check-label" for="autoRestart">
+            Restart a shelf's library server by itself when its new files are in place
+            <span class="text-muted small">&mdash;
+              once, after the last new file for that shelf (or after an hour at most),
+              so a long run of updates does not keep taking the shelf off line.
+              Anyone reading that shelf loses it for a few seconds.
+              {% if not docker %}<span class="text-danger">The helper has not been given control of Docker
+              on the server, so it cannot do this yet.</span>{% endif %}
+            </span>
+          </label>
+        </div>
+        <p class="text-muted small">
+          When a newer release is installed, the one it replaces is always removed, to save disk space.
+        </p>
+        <button title="Save the library settings" class="btn btn-outline-primary btn-sm" name="action" value="settings">Save</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ------------------------------------------------------------------- log #}
+  <div class="card mb-4" id="libLogCard" data-fold="liblog" data-fold-default="closed">
+    <div class="card-header"><strong><i class="bi bi-journal-text"></i> Library log</strong></div>
+    <div class="card-body fold-body">
+      {% if log %}
+      <table class="table table-sm align-middle mb-0">
+        <tbody>
+          {% for line in log %}
+          <tr>
+            <td class="text-nowrap text-muted small" style="width: 9.5rem">{{ line.at|ktime }}</td>
+            <td class="{% if line.bad %}text-danger{% endif %}">{{ line.text }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="text-muted small mb-0">Nothing yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+<script>
+  // Tick boxes: one per shelf header ticks that shelf's updates, "All updates"
+  // ticks every one.  Each header shows ticked, unticked or part-ticked.
+  function shelfBoxes(group) {
+    return document.querySelectorAll(group === 'all' ? 'input.pick' : 'input.pick[data-shelf="' + group + '"]');
+  }
+  function syncHeaders() {
+    document.querySelectorAll('input.tick-group').forEach(function (head) {
+      var boxes = Array.prototype.slice.call(shelfBoxes(head.getAttribute('data-group')));
+      var on = boxes.filter(function (b) { return b.checked; }).length;
+      head.checked = boxes.length > 0 && on === boxes.length;
+      head.indeterminate = on > 0 && on < boxes.length;
+    });
+  }
+  document.querySelectorAll('input.tick-group').forEach(function (head) {
+    head.addEventListener('change', function () {
+      shelfBoxes(head.getAttribute('data-group')).forEach(function (b) { b.checked = head.checked; });
+      syncHeaders();
+    });
+  });
+  document.querySelectorAll('input.pick').forEach(function (b) { b.addEventListener('change', syncHeaders); });
+
+  // Find a book (2026-10-16): typing shows only the shelves and books that
+  // match, opened; clearing the box puts the shelves back as they were.
+  (function () {
+    var box = document.getElementById('bookSearch');
+    if (!box) { return; }
+    var note = document.getElementById('bookSearchNote');
+    var blocks = Array.prototype.slice.call(document.querySelectorAll('#shelfList .shelf-block'));
+    function setOpen(block, open) {
+      var panel = block.querySelector('.collapse');
+      var toggle = block.querySelector('.shelf-toggle');
+      panel.classList.toggle('show', open);
+      toggle.classList.toggle('collapsed', !open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    var timer = null;
+    function run() {
+      var q = box.value.trim().toLowerCase();
+      var words = q.split(/\s+/).filter(Boolean);
+      var shelvesHit = 0, booksHit = 0;
+      blocks.forEach(function (block) {
+        var rows = Array.prototype.slice.call(block.querySelectorAll('.book-row'));
+        if (q.length < 2) {
+          block.hidden = false;
+          rows.forEach(function (r) { r.hidden = false; r.classList.remove('search-hit'); });
+          if (block.dataset.searchOpened) { setOpen(block, false); delete block.dataset.searchOpened; }
+          return;
+        }
+        var hits = 0;
+        rows.forEach(function (r) {
+          var text = r.getAttribute('data-text') || '';
+          var ok = words.every(function (w) { return text.indexOf(w) !== -1; });
+          r.hidden = !ok;
+          r.classList.toggle('search-hit', ok);
+          if (ok) { hits += 1; }
+        });
+        block.hidden = hits === 0;
+        if (hits) {
+          shelvesHit += 1; booksHit += hits;
+          if (!block.querySelector('.collapse').classList.contains('show')) {
+            setOpen(block, true); block.dataset.searchOpened = '1';
+          }
+        }
+      });
+      note.textContent = q.length < 2 ? '' : (booksHit
+        ? booksHit + ' book' + (booksHit === 1 ? '' : 's') + ' on ' + shelvesHit + ' shelf' + (shelvesHit === 1 ? '' : 'ves')
+        : 'No book matches "' + box.value.trim() + '".');
+    }
+    box.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(run, 120); });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { box.value = ''; run(); }
+      if (e.key === 'Enter') { e.preventDefault(); }   // not the Download form
+    });
+  })();
+
+</script>
+{% endif %}

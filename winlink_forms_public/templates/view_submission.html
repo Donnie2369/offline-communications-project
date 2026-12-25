@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-1">Form Submission Details</h5>
+                        <small class="text-muted">ID: {{ filename }}</small>
+                    </div>
+                    <div>
+                        <a href="{{ url_for('list_submissions') }}" class="btn btn-outline-secondary btn-sm me-2">
+                            <i class="bi bi-arrow-left"></i> Back to List
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <strong>Form Name:</strong><br>
+                            <span class="text-muted">{{ submission.form_name }}</span>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Timestamp:</strong><br>
+                            <span class="text-muted">{{ submission.timestamp[:19].replace('T', ' ') }}</span>
+                        </div>
+                    </div>
+                    
+                    {% if submission.files %}
+                        <div class="mb-4">
+                            <h6>Attached Files:</h6>
+                            <ul class="list-group list-group-flush">
+                                {% for field, filename in submission.files.items() %}
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        <span><strong>{{ field }}:</strong> {{ filename }}</span>
+                                        <small class="text-muted">Saved to server</small>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                    
+                    {% if submission.form_data %}
+                    <div>
+                        <h6>Form Data:</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 30%">Field Name</th>
+                                        <th>Value</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for key, value in submission.form_data.items() %}
+                                        {% if key not in ['parseme', 'Templateversion'] %}
+                                            <tr>
+                                                <td><code>{{ key }}</code></td>
+                                                <td>
+                                                    {% if value is string and value|length > 100 %}
+                                                        <div class="text-break">{{ value[:100] }}...</div>
+                                                        <button class="btn btn-link btn-sm p-0" type="button" 
+                                                                data-bs-toggle="collapse" 
+                                                                data-bs-target="#full_{{ loop.index }}">
+                                                            Show full text
+                                                        </button>
+                                                        <div class="collapse" id="full_{{ loop.index }}">
+                                                            <div class="text-break">{{ value }}</div>
+                                                        </div>
+                                                    {% else %}
+                                                        <div class="text-break">{{ value or '<em class="text-muted">(empty)</em>' }}</div>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                        {% endif %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        {% if submission.form_data.parseme %}
+                            <div class="mt-3">
+                                <h6>Complete Form JSON (parseme field):</h6>
+                                <pre class="bg-light p-3 rounded"><code>{{ submission.form_data.parseme | indent(2) }}</code></pre>
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            <h6>Submission Data:</h6>
+                            <pre class="bg-light p-3 rounded"><code>{{ submission | indent(2) }}</code></pre>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

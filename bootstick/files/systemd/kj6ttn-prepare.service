@@ -1,0 +1,9 @@
+[Unit]
+Description=Boot stick: read this laptop's details, copy the forms, let go of the boot stick
+After=local-fs.target systemd-udevd.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/kj6ttn-prepare
+[Install]
+WantedBy=multi-user.target

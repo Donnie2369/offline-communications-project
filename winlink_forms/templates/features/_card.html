@@ -1,0 +1,66 @@
+{# Features (13 Nov 2026): what this station offers; admin only.  features_view.py. #}
+<div class="card mb-4" id="featuresCard">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong><i class="bi bi-toggles"></i> Features</strong>
+    <span class="badge bg-primary">Admin</span>
+  </div>
+  <div class="card-body">
+    <p class="text-muted small">Turning something off hides it from visitors. Messages, forms and pages are kept, and
+      come back when you turn it on again.</p>
+    <form method="POST" action="{{ url_for('features.save_view') }}">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="border-top pt-2 pb-2">
+        <div class="fw-semibold">Messages this station takes</div>
+        <div class="d-flex flex-wrap gap-3 my-1">
+          {% for key in ['public', 'agency', 'both'] %}
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="offers" value="{{ key }}" id="offers-{{ key }}"
+                   {% if f.offers == key %}checked{% endif %}>
+            <label class="form-check-label" for="offers-{{ key }}">{{ labels[key] }}</label>
+          </div>{% endfor %}
+        </div>
+        <div class="small text-muted">Changes the website's front page and the forms visitors can open. Signed-in
+          operators can still fill any form, and messages already waiting stay in Waiting to Send. Message numbers carry
+          on from where they are.{% if f.offers_changed_at %} Last changed {{ f.offers_changed_at }}{% if f.offers_changed_by %} by {{ f.offers_changed_by }}{% endif %}.{% endif %}</div>
+      </div>
+      {% if not f.usb_only %}
+      <div class="border-top pt-2 pb-2 d-flex justify-content-between gap-3 align-items-center">
+        <div><div class="fw-semibold">Shelter news on the website</div>
+          <div class="small text-muted">On: the home page is the Current Event page with your Shelter Feed posts.
+            Off: no news page; the home page goes straight to the send page (public messages only), the served agency
+            forms list (served agency only), or a welcome with the menu (both). Posts are kept and come back when
+            switched on.{% if f.news_changed_at %} Last changed {{ f.news_changed_at }}{% if f.news_changed_by %} by {{ f.news_changed_by }}{% endif %}.{% endif %}</div></div>
+        <input type="hidden" name="news_present" value="1">
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" name="news_shown" value="1" id="featNews"
+                 {% if f.news %}checked{% endif %} aria-label="Shelter news on the website">
+        </div>
+      </div>
+      {% endif %}
+      {% if f.plan.available %}
+      <div class="border-top pt-2 pb-2 d-flex justify-content-between gap-3 align-items-center">
+        <div><div class="fw-semibold">Communications plan on the website</div>
+          <div class="small text-muted">The plan stays on the server when hidden; edit it on the Shelter Feed tab.</div></div>
+        <input type="hidden" name="plan_present" value="1">
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" name="plan_shown" value="1" id="featPlan"
+                 {% if f.plan.shown %}checked{% endif %} aria-label="Communications plan on the website">
+        </div>
+      </div>
+      {% endif %}
+      {% if not f.usb_only %}
+      <div class="border-top pt-2 pb-2 d-flex justify-content-between gap-3 align-items-center text-muted">
+        <div><div class="fw-semibold">Weather station <span class="small fw-normal">set at install</span></div>
+          <div class="small">Needs the station plugged in and its program running, so it is changed by running setup
+            again for now.</div></div>
+        <span>{{ 'On' if f.weather else 'Off' }}</span>
+      </div>
+      {% endif %}
+      <div class="border-top pt-2 pb-2 d-flex justify-content-between gap-3 align-items-center text-muted">
+        <div><div class="fw-semibold">This computer makes the network <span class="small fw-normal">setup only</span></div>
+          <div class="small">A wrong change here cuts you off from this page, so it stays in setup.</div></div>
+        <span>{{ 'Yes' if f.makes_network else 'No' }}</span>
+      </div>
+      <div class="border-top pt-2"><button class="btn btn-primary btn-sm" type="submit" title="Save what this station offers">Save</button></div>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,175 @@
+{# Video and live for the Shelter Feed (2026-10-17). Data from media_view.render_card(). #}
+<div class="card mb-4" id="mediaCard">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-camera-video"></i> Video and live</strong>
+    {% if lives %}<span class="badge bg-danger"><i class="bi bi-broadcast"></i> LIVE now</span>
+    {% elif not svc.alive %}<span class="badge bg-danger" title="The video service is not answering, so videos wait until it is back (in PuTTY: docker compose up -d media).">Video service not running</span>{% endif %}
+  </div>
+  <div class="card-body">
+    {% if not svc.alive %}
+    <p class="small text-danger mb-2"><i class="bi bi-exclamation-triangle"></i> Videos wait until the video service is back
+      (in PuTTY: <code>docker compose up -d media</code>).</p>
+    {% endif %}
+
+    {% for l in lives %}
+    <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div><i class="bi bi-broadcast"></i> <strong>Live{% if l.title %}: {{ l.title }}{% endif %}</strong>
+        <span class="small">({{ 'USB camera on the server' if l.source == 'usb' else 'a phone, iPad or laptop camera' }}, started {{ l.started|ktime }}{% if l.by %} by {{ l.by }}{% endif %};
+        {{ {'starting': 'starting', 'live': 'on the air', 'waiting': 'waiting for the picture', 'processing': 'saving', 'error': 'a problem'}.get(l.state, l.state) }})</span></div>
+      <div class="d-flex gap-2">
+        {% if l.source != 'usb' %}<a title="Open the page that sends this camera picture" class="btn btn-sm btn-outline-light text-dark bg-white" href="{{ url_for('media.live_camera', item_id=l.id) }}">Camera page</a>{% endif %}
+        <form method="POST" action="{{ url_for('media.live_stop', item_id=l.id) }}" onsubmit="return confirm('Stop the live?')">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Stop this live video" class="btn btn-sm btn-light" {% if l.stopping %}disabled{% endif %}><i class="bi bi-stop-fill"></i> {% if l.stopping %}Stopping…{% else %}Stop{% endif %}</button></form>
+      </div>
+    </div>
+    {% endfor %}
+
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="border rounded p-2 h-100">
+          <h6 class="mb-2"><i class="bi bi-upload"></i> Add a video</h6>
+          <p class="small text-muted mb-2">From this phone, tablet or computer, on the KJ6TTN Ops Wi-Fi. Any phone video works:
+            the server makes a copy every phone can play. If the Wi-Fi drops, press Send again and it carries on.</p>
+{% include '_share_notice.html' %}
+          <div id="vidForm">
+            <input class="form-control form-control-sm mb-2" type="file" id="vidFile" accept="{{ accept }}">
+            <div class="form-text mb-2">{{ types_label }}. Up to {{ max_label }}.</div>
+            <textarea class="form-control form-control-sm mb-2" id="vidText" rows="2" maxlength="4000"
+                      placeholder="What it is, e.g. County briefing on the shelter, 2 pm"></textarea>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="vidCaptions" checked>
+              <label class="form-check-label small" for="vidCaptions">Add captions (words on screen, for people who cannot hear it, or a phone with no sound)</label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="vidPin">
+              <label class="form-check-label small" for="vidPin">Pin to the top of Current Events</label>
+            </div>
+            <button title="Upload this video to Current Events" class="btn btn-primary btn-sm" type="button" id="vidSend"><i class="bi bi-send"></i> Send</button>
+            <div class="mt-2 small" id="vidProgress" aria-live="polite" hidden>
+              <div class="progress mb-1" style="height:.9rem"><div class="progress-bar" id="vidBar" style="width:0%">0%</div></div>
+              <span id="vidMsg"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="border rounded p-2 h-100">
+          <h6 class="mb-2"><i class="bi bi-broadcast"></i> Go live</h6>
+          <form method="POST" action="{{ url_for('media.live_start') }}">{{ csrf_field() if csrf_field is defined else '' }}
+            <input class="form-control form-control-sm mb-2" name="title" maxlength="120" placeholder="Title, e.g. Fire update from the county">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="source" value="browser" id="srcBrowser" checked>
+              <label class="form-check-label small" for="srcBrowser">This device's camera (phone, iPad or laptop: opens a camera page)</label>
+            </div>
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="radio" name="source" value="usb" id="srcUsb" {% if not devices.cameras %}disabled{% endif %}>
+              <label class="form-check-label small" for="srcUsb">A USB camera plugged into the server{% if not devices.cameras %} <span class="text-muted">(none plugged in)</span>{% endif %}</label>
+            </div>
+            {% if devices.cameras %}
+            <div class="row g-2 mb-1 ms-3">
+              <div class="col-sm-6"><select class="form-select form-select-sm" name="camera" aria-label="Camera">
+                {% for c in devices.cameras %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+              <div class="col-sm-6"><select class="form-select form-select-sm" name="mic" aria-label="Microphone">
+                {% for m in devices.mics %}<option value="{{ m.id }}" {% if m.usb %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+                <option value="">No sound</option></select></div>
+            </div>
+            {% endif %}
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="captions" value="1" id="liveCap" checked>
+              <label class="form-check-label small" for="liveCap">Captions on the recording</label></div>
+            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="pinned" value="1" id="livePin">
+              <label class="form-check-label small" for="livePin">Pin to the top of Current Events while live</label></div>
+            <button title="Start a live video on Current Events" class="btn btn-danger btn-sm" {% if lives %}disabled{% endif %}><i class="bi bi-broadcast"></i> Go live</button>
+            <div class="form-text">Every live is recorded: viewers see <strong>LIVE</strong> while it is on and
+              <strong>Recorded earlier</strong> afterwards. On the shelter Wi-Fi it shows on Current Events, about 10 seconds behind.</div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="small mt-3">
+      <strong>Captions:</strong>
+      {% if svc.model_state == 'ready' %}<span class="text-success">ready (made on this server, no internet needed).</span>
+      {% elif svc.model_state == 'downloading' %}downloading the captions model
+        {% from '_progress_line.html' import progress_line %}{{ progress_line(svc.model_progress, id='captionsModelProgress') }}
+      {% else %}<span class="text-warning">the captions model is not on this server yet{% if svc.model_state == 'failed' %} (last try: {{ svc.model_error }}){% endif %}.</span>
+        Videos still post; their captions are made once it is here.
+        <form method="POST" action="{{ url_for('media.captions_model') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Download the captions model now (about 150 MB, needs internet)" class="btn btn-link btn-sm p-0 align-baseline">Download it now (about 150 MB, needs internet once)</button></form>{% endif %}
+    </div>
+    {# The listening model and the voices moved to their own card on Offline Resources (2026-10-29, note 33). #}
+
+    {% if items %}
+    <details class="mt-2 small" {% if items[0].state in ('queued', 'processing', 'working') %}open{% endif %}>
+      <summary>Recent videos</summary>
+      <ul class="mb-0 ps-3">
+        {% for i in items %}
+        <li>{{ i.queued|ktime }}: {{ i.title or i.id }} —
+          {% if i.state == 'ready' %}<span class="text-success">ready</span>{% if i.captions == 'waiting' %}, captions waiting for the model{% elif i.captions == 'working' %}, making captions{% elif i.captions == 'failed' %}, <span class="text-danger">captions failed</span>{% endif %}
+          {% elif i.state == 'error' or i.state == 'failed' %}<span class="text-danger">not converted: {{ i.error }}</span>
+          {% elif i.state in ('processing', 'working') %}{{ i.phase or 'converting' }} {{ i.progress }}%
+          {% else %}waiting to be converted{% endif %}
+          · <a href="/info/media/player.html?id={{ i.id }}" target="_blank" rel="noopener">Open</a></li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('vidSend'), file = document.getElementById('vidFile');
+  var bar = document.getElementById('vidBar'), msg = document.getElementById('vidMsg'), box = document.getElementById('vidProgress');
+  var base = {{ url_for('media.upload_start')|tojson }}.replace(/start$/, '');
+  var KEY = 'kj6ttn-upload';
+  function show(pct, text, bad) {
+    box.hidden = false; bar.style.width = pct + '%'; bar.textContent = pct + '%';
+    bar.className = 'progress-bar' + (bad ? ' bg-danger' : '');
+    msg.textContent = text || '';
+  }
+  function api(method, url, body, type) {
+    return fetch(url, {method: method, body: body, credentials: 'same-origin',
+                       headers: type ? {'Content-Type': type} : {}})
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); });
+  }
+  function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+  async function send() {
+    var f = file.files[0];
+    if (!f) { show(0, 'Choose the video first.', true); return; }
+    btn.disabled = true;
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+    var id = null, have = 0, chunk = 8 * 1024 * 1024;
+    if (saved && saved.name === f.name && saved.size === f.size && saved.modified === f.lastModified) {
+      var st = await api('GET', base + saved.id);
+      if (st._status === 200) { id = saved.id; have = st.have; show(Math.floor(100 * have / f.size), 'Carrying on where it stopped…'); }
+    }
+    if (!id) {
+      var s = await api('POST', base + 'start', JSON.stringify({name: f.name, size: f.size, type: f.type}), 'application/json');
+      if (!s.id) { show(0, s.error || 'The server did not take it.', true); btn.disabled = false; return; }
+      id = s.id; chunk = s.chunk || chunk; have = 0;
+      try { localStorage.setItem(KEY, JSON.stringify({id: id, name: f.name, size: f.size, modified: f.lastModified})); } catch (e) {}
+    }
+    var tries = 0;
+    while (have < f.size) {
+      var piece = f.slice(have, Math.min(f.size, have + chunk));
+      var r;
+      try { r = await api('PUT', base + id + '?offset=' + have, piece, 'application/octet-stream'); }
+      catch (e) { r = {_status: 0}; }
+      if (r._status === 200 || r._status === 409) { have = r.have; tries = 0; }
+      else if (r._status === 401) { show(Math.floor(100 * have / f.size), 'Logged out: log in again in another tab, then press Send again.', true); btn.disabled = false; return; }
+      else if (r._status === 404 || r._status === 400) { try { localStorage.removeItem(KEY); } catch (e) {} show(0, r.error || 'The server refused it.', true); btn.disabled = false; return; }
+      else { tries++; show(Math.floor(100 * have / f.size), 'Connection lost; trying again (' + tries + ')…', true); await sleep(Math.min(30000, 2000 * tries)); continue; }
+      show(Math.floor(100 * have / f.size), 'Sending: ' + (have / 1e6).toFixed(0) + ' of ' + (f.size / 1e6).toFixed(0) + ' MB');
+    }
+    var done = await api('POST', base + id + '/finish', JSON.stringify({
+      text: document.getElementById('vidText').value, captions: document.getElementById('vidCaptions').checked,
+      pinned: document.getElementById('vidPin').checked}), 'application/json');
+    if (done.ok) {
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      show(100, done.message);
+      setTimeout(function () { location.reload(); }, 4000);
+    } else { show(100, done.error || 'Not finished; press Send again.', true); btn.disabled = false; }
+  }
+  if (btn) btn.addEventListener('click', function () { send().catch(function (e) { show(0, 'Stopped: ' + e, true); btn.disabled = false; }); });
+})();
+</script>

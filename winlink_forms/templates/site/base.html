@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ station_frame().title }}{% endblock %}</title>
+{# 6 Nov 2026: the station's own website pages (site_pages.py), in the one station look. #}
+{% from '_station_frame.html' import head_links, frame_open, frame_close with context %}
+{{ head_links() }}
+</head>
+<body class="st-page">
+{{ frame_open(menu_key|default('')) }}
+{% block content %}{% endblock %}
+{{ frame_close() }}
+</body>
+</html>

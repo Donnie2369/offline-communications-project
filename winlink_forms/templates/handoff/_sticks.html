@@ -1,0 +1,238 @@
+{# Where the sticks are, their names, and trips to the radio operator (2026-10-27, usbsticks; usb_sticks.py).
+   u = usb_sticks.card_data().  Shown at the top of the USB sticks card, Manager > General. #}
+<div id="usbsticks" class="mb-2">
+  {# 2026-10-29 : one line per stick saying everything (name, port, state, Safely remove); the picture only shows
+     where, small, and only while a stick is in; set-up things folded into "Stick settings"; trips moved to Sent Messages. #}
+  <p class="text-muted small mb-2">A <strong>Message Transfer USB</strong> carries messages to a radio operator. A <strong>Server Message
+    Backup USB</strong> stays in this server and keeps every message, in case the server fails.</p>
+  {% macro port_box(spot, group, lit, ask=None) -%}
+    {% set k = lit.get(spot[0]) %}
+    {% set cls = 'keep' if k and k.role == 'keep' else ('carry' if k else 'empty') %}
+    {% if ask %}
+      <button type="submit" name="spot" value="{{ spot[0] }}" class="usbport usbport-pick" title="This port: the {{ spot[1] }} {{ group.label }} port">
+        {{ group.label }}<br><small>{{ spot[1] }}</small></button>
+    {% else %}
+      <div class="usbport usbport-{{ cls }}">{% if k %}<strong>{{ k.label or ('stick ' ~ (k.number or '')) }}</strong>{% else %}<span class="text-muted">{{ group.label }}</span>{% endif %}</div>
+    {% endif %}
+  {%- endmacro %}
+
+  {% macro drawing(d, lit, ask=None) -%}
+    <div class="usbend">
+      {% for g in d.groups %}
+        {% if g.kind == 'eth' %}<div class="usbgroup"><div class="usbport usbport-eth">{{ g.label }}</div></div>
+        {% else %}<div class="usbgroup">{% for spot in g.spots %}{{ port_box(spot, g, lit, ask) }}{% endfor %}</div>{% endif %}
+      {% endfor %}
+    </div>
+  {%- endmacro %}
+
+  <style>
+    .usbend{display:flex;gap:6px;align-items:stretch;border:1px solid #888;border-radius:6px;padding:6px;max-width:300px;background:#fafafa}
+    .usbgroup{display:flex;flex-direction:column;gap:4px;flex:1}
+    .usbport{border:1px solid #999;border-radius:4px;padding:3px;text-align:center;font-size:.7rem;min-height:26px;background:#fff;color:#333;width:100%}
+    .usbport-eth{background:#e9e9e9;flex:1;display:flex;align-items:center;justify-content:center}
+    .usbport-carry{border:3px solid #b26b00;background:#fff3cd;color:#5c3a00}
+    .usbport-keep{border:3px solid #0f6e56;background:#d1f0e4;color:#04342c}
+    .usbport-old{border:2px solid #555}
+    .usbask .usbend{max-width:640px}.usbask .usbport{font-size:.8rem;min-height:52px;padding:6px}
+    .usbport-pick{cursor:pointer}.usbport-pick:hover{background:#e7f1ff;border-color:#0d6efd}
+  </style>
+
+  {% set inn = u.sticks|selectattr('approved')|list %}
+  {% set backups = inn|selectattr('role', 'equalto', 'keep')|list %}
+  {% set transfers = inn|rejectattr('role', 'equalto', 'keep')|list %}
+  {# Picture on the left (only while a stick is in), the Server Message Backup USB on the right (2026-10-29, note 22). #}
+  <div class="d-flex flex-wrap align-items-stretch gap-3 mb-2">
+    {% if u.drawing and inn %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      {{ drawing(u.drawing, u.lit) }}
+      <span class="small text-muted">{{ u.drawing.name }}, USB end<br>(board flat, chips up)</span>
+    </div>
+    {% elif u.machine.model and inn %}
+    <p class="small text-muted mb-0 align-self-center">This computer ({{ u.machine.model }}) has no picture yet, so ports are described in words.</p>
+    {% endif %}
+    <div class="flex-grow-1 border rounded p-2 small" id="backupPanel" style="min-width:16rem;{% if backups %}border-color:#0f6e56 !important;background:#f1faf6{% else %}background:#fffbea{% endif %}">
+      <div class="fw-semibold mb-1"><i class="bi bi-shield-check"></i> Server Message Backup USB</div>
+      {% for k in backups %}
+      {% set ck = (c.sticks or [])|selectattr('uuid', 'equalto', k.uuid)|first %}
+      <div class="d-flex flex-wrap align-items-center gap-2{% if not loop.last %} mb-2{% endif %}">
+        <span><strong>{{ k.label or 'Backup stick' }}</strong> &middot; {{ k.where.words or 'port being set up' }} &middot; stays in</span>
+        {% if k.where.hub and k.where.hub.pos %}<span class="d-inline-flex gap-1" title="The USB hub, ports from the left">{% for n in range(1, (k.where.hub.ports or k.where.hub.pos) + 1) %}<span class="usbport {{ 'usbport-keep' if n == k.where.hub.pos else '' }}" style="min-height:0;width:auto;padding:1px 6px">{{ n }}</span>{% endfor %}</span>{% endif %}
+        {% if k.uuid in u.naming %}<span class="badge bg-primary">being named: don't pull</span>
+        {% elif ck and (ck.pending or ck.copy.checking) %}<span class="badge bg-primary">copying: don't pull</span>
+        {% elif ck and ck.check.done and ck.check.failed %}<span class="badge bg-danger">{{ ck.check.failed }} could not be written</span>
+        {% elif ck and ck.complete %}<span class="badge bg-success"><i class="bi bi-check-lg"></i> all {{ '{:,}'.format(c.total) }} messages</span>{% endif %}
+      </div>
+      <div class="text-muted d-flex flex-wrap gap-2 align-items-center">
+        {% if ck %}<span>{{ '{:,}'.format(ck.on_stick) }} of {{ '{:,}'.format(c.total) }} message{{ '' if c.total == 1 else 's' }} &middot; {{ '%.1f'|format(ck.free / 1e9) }} GB free</span>
+          {% if ck.check.done and ck.check.at %}<span>checked {{ ck.check.at|ktime }}{% if ck.check.fixed %}, {{ ck.check.fixed }} written again{% endif %}</span>{% endif %}
+          <form method="POST" action="{{ url_for('usb_copy.check_now') }}">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ ck.uuid }}">
+            <button title="Read back every message file on this stick and put back anything missing or changed" class="btn btn-sm btn-link p-0" type="submit">Check now</button></form>
+        {% endif %}
+        <form method="POST" action="{{ url_for('handoff.eject') }}" class="ms-auto">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ k.uuid }}">
+          <button title="Only at the end of an event: finish writing so the backup stick can be pulled out safely" class="btn btn-sm btn-outline-secondary" type="submit">Safely remove</button></form>
+      </div>
+      {% if k.old_name %}<div class="text-muted">Gets its new name ({{ u.identity.short }}-BAK) the next time it is plugged in.</div>{% endif %}
+      {% else %}
+      <div class="text-warning-emphasis">None in: messages are kept on this server only. Plug in a stick and choose
+        <strong>Server Message Backup USB</strong>.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% for k in u.ask %}
+  <div class="border rounded p-2 mb-2 small" style="background:#fff8e6">
+    <strong>{{ k.label or ('Stick ' ~ (k.number or k.uuid)) }}</strong> is in a {% if k.where.hub and k.where.known %}USB hub port{% else %}port{% endif %} not set up yet.
+    {% if not k.where.known %}
+      <form method="POST" action="{{ url_for('handoff.set_port') }}" class="mt-1">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="key" value="{{ k.where.key }}">
+        {% if k.where.hub %}<input type="hidden" name="hub_key" value="{{ k.where.hub.key }}"><input type="hidden" name="hub_raw" value="{{ k.where.hub.raw }}">{% endif %}
+        {% if k.where.hub %}<div class="mb-1">It is in a USB hub ({{ k.where.hub.name }}). Which hub port, counting from the left?
+          <select name="hub_pos" class="form-select form-select-sm d-inline-block w-auto">{% for n in range(1, (k.where.hub.ports or 4) + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select>
+          Then: which port on the computer is the hub plugged into?</div>{% endif %}
+        {% if u.drawing %}
+          <div class="mb-1">Tap the port it is in:</div>
+          <div class="usbask">{{ drawing(u.drawing, u.lit, ask=k) }}</div>
+        {% else %}
+          <div class="d-flex gap-2 flex-wrap align-items-center">
+            <label>Side of the computer <select name="side" class="form-select form-select-sm d-inline-block w-auto">{% for s in u.sides %}<option>{{ s }}</option>{% endfor %}</select></label>
+            <label>Place <select name="position" class="form-select form-select-sm d-inline-block w-auto">{% for s in u.spots %}<option>{{ s }}</option>{% endfor %}</select></label>
+            <button class="btn btn-sm btn-primary" type="submit" title="Save which port this stick is in">Save</button>
+          </div>
+        {% endif %}
+      </form>
+    {% else %}
+      <form method="POST" action="{{ url_for('handoff.set_port') }}" class="mt-1 d-flex gap-2 flex-wrap align-items-center">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="key" value="{{ k.where.key }}">
+        <input type="hidden" name="hub_key" value="{{ k.where.hub.key }}"><input type="hidden" name="hub_raw" value="{{ k.where.hub.raw }}">
+        It is in a USB hub ({{ k.where.hub.name }}). Which hub port, counting from the left?
+        <select name="hub_pos" class="form-select form-select-sm d-inline-block w-auto">{% for n in range(1, (k.where.hub.ports or 4) + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select>
+        <button class="btn btn-sm btn-primary" type="submit" title="Save which hub port">Save</button>
+      </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% for k in transfers %}
+  {% set ck = (c.sticks or [])|selectattr('uuid', 'equalto', k.uuid)|first %}
+  {% set hk = (h.sticks or [])|selectattr('uuid', 'equalto', k.uuid)|first %}
+  <div class="border rounded p-2 mb-1 small stick-line">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <i class="bi bi-usb-drive"></i>
+      <span><strong>{{ k.label or ('Stick ' ~ (k.number or '')) }}</strong> &middot; {{ k.where.words or 'port being set up' }}</span>
+      {% if k.where.hub and k.where.hub.pos %}<span class="d-inline-flex gap-1" title="The USB hub, ports from the left">{% for n in range(1, (k.where.hub.ports or k.where.hub.pos) + 1) %}<span class="usbport {{ 'usbport-carry' if n == k.where.hub.pos else '' }}" style="min-height:0;width:auto;padding:1px 6px">{{ n }}</span>{% endfor %}</span>{% endif %}
+      {% if k.role == 'keep' %}<span class="badge" style="background:#d1f0e4;color:#04342c;border:1px solid #0f6e56" title="Approved as a KEEP stick before 28 Oct: it keeps the copy">older KEEP stick: leave it in</span>
+      {% elif k.uuid in u.naming %}<span class="badge bg-primary">being named: don't pull</span>
+      {% elif (u.handoff_on and u.waiting) or (ck and (ck.pending or ck.copy.checking)) %}<span class="badge bg-primary">writing: don't pull</span>
+      {% else %}<span class="badge bg-success"><i class="bi bi-check-lg"></i> OK to pull</span>{% endif %}
+      <form method="POST" action="{{ url_for('handoff.eject') }}" class="ms-auto">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ k.uuid }}">
+        <button title="Finish writing to the stick so it can be pulled out safely" class="btn btn-sm btn-outline-secondary" type="submit">Safely remove</button></form>
+    </div>
+    <div class="text-muted mt-1 d-flex flex-wrap gap-2 align-items-center">
+      {% if not ck and hk %}<span>{{ '%.1f'|format(hk.free / 1e9) }} GB free of {{ '%.1f'|format(hk.total / 1e9) }} GB &middot; {{ hk.on_stick }} file{{ '' if hk.on_stick == 1 else 's' }} on it</span>{% endif %}
+      {% if ck %}<span>{{ '%.1f'|format(ck.free / 1e9) }} GB free of {{ '%.1f'|format(ck.total / 1e9) }} GB</span>
+        {% if ck.check.done and ck.check.failed %}<span class="text-danger">{{ ck.check.failed }} could not be written</span>
+        {% elif ck.check.done and ck.check.at %}<span>checked {{ ck.check.at|ktime }}: {{ '{:,}'.format(ck.check.ok or 0) }} read back OK{% if ck.check.fixed %}, {{ ck.check.fixed }} written again{% endif %}{% if ck.check.interrupted %} (stopped: stick pulled out){% endif %}</span>{% endif %}
+        <form method="POST" action="{{ url_for('usb_copy.check_now') }}">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ ck.uuid }}">
+          <button title="Read back every message file on this stick and put back anything missing or changed" class="btn btn-sm btn-link p-0" type="submit">Check now</button></form>
+      {% endif %}
+      {% if not u.handoff_on and k.role != 'keep' %}<span>Sending by Pat: {{ 'it keeps a safety copy' if u.safety.get(k.uuid) else 'nothing to carry' }}.</span>
+      {% elif u.safety.get(k.uuid) %}<span>Also keeps a safety copy.</span>{% endif %}
+      {% if k.old_name %}<span>Gets its new name ({{ u.identity.short }}-n) the next time it is plugged in.</span>{% endif %}
+    </div>
+    {% for p in ((ck.check.problems if ck else []) or [])[-3:] %}<div class="text-muted">{{ p }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  {% for r in u.label_results %}{% if not r.ok %}<div class="small text-muted">Naming {{ r.label }}: {{ r.detail }}</div>{% endif %}{% endfor %}
+
+  {# New or foreign sticks: approve here (moved from the copy part, 2026-10-29).  2026-10-30 : a third choice,
+     "Leave it alone", for a stick that is not for messages; it then shows as one quiet line with "Use it". #}
+  {% for k in (c.unapproved or []) if k.uuid in u.leave %}
+  <div class="d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-1 small text-muted" id="left-{{ k.uuid }}">
+    <i class="bi bi-usb-drive"></i>
+    <span>Stick <code>{{ k.uuid }}</code>{% if k.total %}, {{ '%.1f'|format(k.total / 1e9) }} GB{% endif %}: <strong>left alone</strong>, not used for messages{% if k.foreign %} (it belongs to {{ k.foreign_server or 'another server' }}){% endif %}.</span>
+    <span class="ms-auto d-flex gap-1">
+      <form method="POST" action="{{ url_for('handoff.save_leave') }}">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ k.uuid }}"><input type="hidden" name="leave" value="off">
+        <button class="btn btn-sm btn-outline-secondary" type="submit" title="Ask again what this stick is for">Use it</button></form>
+      <form method="POST" action="{{ url_for('handoff.eject') }}">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ k.uuid }}">
+        <button class="btn btn-sm btn-outline-secondary" type="submit" title="Close the stick so it can be pulled out safely">Safely remove</button></form>
+    </span>
+  </div>
+  {% endfor %}
+  {% for k in (c.unapproved or []) if k.uuid not in u.leave %}
+  <div class="d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-1 small">
+    <i class="bi bi-usb-drive"></i>
+    {% if k.foreign %}
+    <span>Stick <code>{{ k.uuid }}</code> belongs to another server: <strong>{{ k.foreign_server or 'unknown' }}</strong>{% if k.foreign_site %} ({{ k.foreign_site }}){% endif %}. It is not written to here.
+      {# 22 Nov 2026 (taking messages off a stick, step 4: look only) #}
+      {% if k.holds and k.holds.count %}<br><span id="holds-{{ k.uuid }}"><strong>It holds {{ k.holds.count }} message file{{ '' if k.holds.count == 1 else 's' }}</strong>
+        (numbers {{ '%05d'|format(k.holds.first) }}{% if k.holds.last != k.holds.first %} to {{ '%05d'|format(k.holds.last) }}{% endif %})
+        that no server has taken yet. Take the stick to a radio operator with Winlink Express to send them; taking them
+        onto this server is coming in a later update.</span>
+      {% elif k.holds %}<br><span class="text-muted">It holds no message files that are still waiting.</span>{% endif %}</span>
+    <span class="ms-auto d-flex flex-wrap gap-1">
+    {% if session.role == 'admin' %}
+    <form method="POST" action="{{ url_for('handoff.approve') }}" class="d-flex gap-1">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ k.uuid }}"><input type="hidden" name="take" value="yes">
+      <button title="Use it here; it gets a new name from this server" class="btn btn-sm btn-outline-warning" type="submit">Take it over for this server</button></form>
+    {% endif %}
+    <form method="POST" action="{{ url_for('handoff.save_leave') }}">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ k.uuid }}"><input type="hidden" name="leave" value="on">
+      <button title="Not for messages (storing files, backing up the server): this server never writes to it" class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-slash-circle"></i> Leave it alone</button></form>
+    </span>
+    {% else %}
+    <span>Stick found: <code>{{ k.uuid }}</code>, {{ '%.1f'|format(k.total / 1e9) }} GB{% if k.total < 15e9 %} <strong class="text-danger">(smaller than the 16 GB we use)</strong>{% endif %}. What is it for?</span>
+    <form method="POST" action="{{ url_for('handoff.approve') }}" class="ms-auto d-flex flex-wrap gap-2 align-items-center">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ k.uuid }}">
+      <button title="It goes to the radio operator with messages to send; named {{ u.identity.short }}-1, {{ u.identity.short }}-2 (writes a small tag file on it)" class="btn btn-sm btn-primary" type="submit" name="role" value="carry"><i class="bi bi-arrow-right-circle"></i> Message Transfer USB: goes to the radio operator</button>
+      <button title="It stays in this server and keeps a copy of every message, in case the server fails; named {{ u.identity.short }}-BAK" class="btn btn-sm btn-success" type="submit" name="role" value="keep"><i class="bi bi-shield-check"></i> Server Message Backup USB: stays in this server</button></form>
+    <form method="POST" action="{{ url_for('handoff.save_leave') }}">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="uuid" value="{{ k.uuid }}"><input type="hidden" name="leave" value="on">
+      <button title="Not for messages (storing files, backing up the server): this server never writes to it" class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-slash-circle"></i> Leave it alone</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if not inn and not (c.unapproved or []) and not u.ask %}<p class="small text-muted mb-1">No stick in. Plug in a USB stick.</p>{% endif %}
+
+  {# Set once per station (2026-10-29): folded. #}
+  <details class="small mt-2" id="stickSettings">
+    <summary>Stick settings</summary>
+    <div class="mt-2 ps-2 border-start">
+    {% if session.role == 'admin' %}
+      {% for k in inn if k.role == 'carry' %}
+      <form method="POST" action="{{ url_for('handoff.save_safety') }}" class="d-flex flex-wrap gap-2 align-items-center mb-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="uuid" value="{{ k.uuid }}">
+        <label class="form-check-label"><input class="form-check-input me-1" type="checkbox" name="safety" value="on" {% if u.safety.get(k.uuid) %}checked{% endif %}>
+          {{ k.label }} (Message Transfer USB): also carry a safety copy of every message</label>
+        <button class="btn btn-sm btn-outline-primary" type="submit" title="Save the safety copy choice for this stick">Save</button>
+      </form>
+      {% endfor %}
+      <form method="POST" action="{{ url_for('handoff.save_short') }}" class="d-flex align-items-center gap-2 flex-wrap mb-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <span class="w-100 text-muted">Stick names start with <strong>{{ u.identity.short }}</strong>{% if u.machine.name %} (from this server's name, {{ u.machine.name }}){% endif %}:
+          {{ u.identity.short }}-1, {{ u.identity.short }}-2 for Message Transfer USBs, {{ u.identity.short }}-BAK for the Server Message Backup USB. A name holds 11 characters at most.</span>
+        <label>Short name for stick names (1 to 6 letters or numbers)
+          <input name="short" value="{{ u.identity.short }}" maxlength="6" class="form-control form-control-sm d-inline-block" style="width:7em"></label>
+        <button class="btn btn-sm btn-outline-primary" type="submit" title="Save the short name used for stick names">Save</button>
+      </form>
+    {% endif %}
+    {% if u.drawing %}
+      <form method="POST" action="{{ url_for('handoff.flip') }}" class="mb-2 d-flex align-items-center gap-2 flex-wrap">{{ csrf_field() if csrf_field is defined else '' }}
+        <span class="text-muted">Check once: does the picture match the ports on your {{ u.drawing.name }}? If they are the other way round:</span>
+        <button class="btn btn-sm btn-outline-secondary" type="submit" title="Turn the picture the other way round">Flip the picture</button>
+      </form>
+    {% endif %}
+    {% if session.role == 'admin' %}
+      <form method="POST" action="{{ url_for('handoff.forget_ports') }}" class="mb-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <button class="btn btn-sm btn-link p-0" type="submit" title="Each stick asks again which port it is in">Forget which port is which</button>
+      </form>
+    {% endif %}
+      <div class="fw-semibold">Which USB stick to use</div>
+      <ul class="mb-0 mt-1">
+        <li><strong>16 GB or larger; 32 GB suggested.</strong> A message is about 1 to 2 KB, but every file takes at least one block
+          on the stick: 100,000 messages take about 1.6 GB on a 32 GB stick as sold (FAT32), about 3 GB on exFAT, and up to
+          13 GB on a 64 GB or larger stick as sold (exFAT, large blocks).</li>
+        <li><strong>Formatted exFAT</strong> is best (Windows and Winlink Express computers read it). FAT32 works too: a new
+          date folder is started every 1,000 files, because FAT32 holds only a few thousand long file names in one folder.</li>
+        <li>A good-brand stick, labeled with its name ({{ u.identity.short }}-1, {{ u.identity.short }}-2), kept at the radio desk. It holds names, phone numbers
+          and addresses: keep it safe, and wipe it only when the event is closed out.</li>
+        <li>Sticks open by themselves when plugged in. Nothing on a stick is ever run, and only sticks you approve are written
+          to. A stick that fails only stops the copying to that stick: the server and the messages keep going, and this card says what happened.</li>
+      </ul>
+    </div>
+  </details>
+</div>

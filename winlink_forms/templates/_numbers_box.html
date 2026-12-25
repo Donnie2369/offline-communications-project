@@ -1,0 +1,22 @@
+{# Message numbers check, on Waiting to Send (2026-10-17, message_numbers.py). #}
+{% set ns_ = numbers_summary() %}
+{% if ns_ %}
+<div class="card mb-3 {% if ns_.bad %}border-danger{% endif %}">
+  <div class="card-body py-2 d-flex flex-wrap gap-3 align-items-center justify-content-between">
+    <div>
+      <strong><i class="bi bi-123"></i> Message numbers {{ ns_.start }}&ndash;{{ ns_.end }}</strong>
+      {% if ns_.end < ns_.start %}<span class="text-muted small">none given out yet</span>
+      {% elif ns_.bad %}
+      <span class="badge bg-danger ms-1">{{ ns_.bad }} unaccounted for</span>
+      <span class="text-danger small ms-1">{{ ns_.missing_numbers|join(', ') }}</span>
+      {% else %}
+      <span class="badge bg-success ms-1"><i class="bi bi-check-lg"></i> every number accounted for</span>
+      {% endif %}
+      {% if ns_.attention %}<span class="badge bg-warning text-dark ms-1">{{ ns_.attention }} need an operator</span>{% endif %}
+      <span class="small text-muted ms-2">{{ ns_.counts.gone }} gone out &middot; {{ ns_.counts.waiting }} waiting
+        {% if ns_.counts.dropped %}&middot; {{ ns_.counts.dropped }} dropped{% endif %}</span>
+    </div>
+    <a title="See what became of every message number" class="btn btn-sm btn-outline-secondary" href="{{ url_for('message_numbers.numbers_page') }}">Where is every number?</a>
+  </div>
+</div>
+{% endif %}

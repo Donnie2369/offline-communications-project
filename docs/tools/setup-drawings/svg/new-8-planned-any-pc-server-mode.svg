@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 640" width="1440" height="640" font-family="Arial, Helvetica, sans-serif">
+<rect width="1440" height="640" fill="#ffffff"/>
+<text x="720" y="40" text-anchor="middle" font-size="26" font-weight="bold" fill="#1a1a1a">Planned: any PC as the server, from a boot stick: Wi-Fi option</text>
+<text x="720" y="68" text-anchor="middle" font-size="16" fill="#555">An idea still to try: a PC starts from the boot stick and runs the whole server from memory, with a Wi-Fi access point for phones.</text>
+<rect x="524.5" y="82" width="391" height="30" rx="15" fill="#fde8e6" stroke="#c62828" stroke-width="2"/>
+<text x="720" y="103" text-anchor="middle" font-size="15" font-weight="bold" fill="#c62828">PLANNED: NOT TESTED, MAY NOT WORK</text>
+<rect x="380" y="150" width="260" height="120" rx="12" fill="#2f3337" stroke="#15171a" stroke-width="3"/><rect x="400" y="170" width="150" height="10" rx="3" fill="#4a4f55"/><circle cx="610" cy="178" r="7" fill="#3ddc6a"/><rect x="400" y="230" width="22" height="12" rx="2" fill="#15171a"/><rect x="430" y="230" width="22" height="12" rx="2" fill="#15171a"/>
+<rect x="640" y="232" width="10" height="8" rx="1" fill="#d7dade" stroke="#8a8d91" stroke-width="1"/><rect x="650" y="228" width="30" height="16" rx="3" fill="#e07b00" stroke="#a85a00" stroke-width="1.2"/><rect x="664" y="233" width="11" height="6" rx="1" fill="#ffd08a"/>
+<text x="510" y="210" text-anchor="middle" font-size="22" font-weight="bold" fill="#ffffff">ANY PC</text>
+<text x="356" y="200" text-anchor="end" font-size="17" font-weight="bold" fill="#1d3f73">THE SERVER,</text>
+<text x="356" y="220" text-anchor="end" font-size="17" font-weight="bold" fill="#1d3f73">from the boot stick</text>
+<text x="356" y="242" text-anchor="end" font-size="14" font-weight="normal" fill="#1d3f73">A spare desktop or mini PC;</text>
+<text x="356" y="260" text-anchor="end" font-size="14" font-weight="normal" fill="#1d3f73">nothing installed on it</text>
+<text x="692" y="242" text-anchor="start" font-size="14" font-weight="bold" fill="#a85a00">Boot stick: stays in</text>
+<text x="692" y="260" text-anchor="start" font-size="13" font-weight="normal" fill="#a85a00">starts the PC and</text>
+<text x="692" y="276" text-anchor="start" font-size="13" font-weight="normal" fill="#a85a00">keeps every message</text>
+<path d="M510,270 L510,330" fill="none" stroke="#666" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="410.0" y="390" width="200" height="70" rx="12" fill="#f3f3f3" stroke="#666" stroke-width="2.5"/>
+<text x="510" y="422" text-anchor="middle" font-size="19" font-weight="bold" fill="#333">Wi-Fi (WAP)</text>
+<text x="510" y="445" text-anchor="middle" font-size="14" font-weight="normal" fill="#555">cable to the PC</text>
+<path d="M510,330 L510,390" fill="none" stroke="#666" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M541.7,474.8 A35,35 0 0 1 478.3,474.8" fill="none" stroke="#c07a12" stroke-width="3.4" opacity="1.0"/>
+<path d="M568.9,487.5 A65,65 0 0 1 451.1,487.5" fill="none" stroke="#c07a12" stroke-width="3.4" opacity="0.75"/>
+<path d="M596.1,500.1 A95,95 0 0 1 423.9,500.1" fill="none" stroke="#c07a12" stroke-width="3.4" opacity="0.5"/>
+<g stroke="#444" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="244" cy="562" r="6" fill="#f2d6b3"/><line x1="244" y1="568" x2="244" y2="587"/><line x1="244" y1="587" x2="238" y2="600"/><line x1="244" y1="587" x2="250" y2="600"/><line x1="244" y1="573" x2="236" y2="583"/><polyline points="244,573 253,570 250,562"/></g><rect x="247.5" y="554" width="5" height="10" rx="1" fill="#1d3f73"/>
+<g stroke="#444" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="320" cy="562" r="6" fill="#f2d6b3"/><line x1="320" y1="568" x2="320" y2="587"/><line x1="320" y1="587" x2="314" y2="600"/><line x1="320" y1="587" x2="326" y2="600"/><line x1="320" y1="573" x2="312" y2="583"/><polyline points="320,573 329,570 326,562"/></g><rect x="323.5" y="554" width="5" height="10" rx="1" fill="#1d3f73"/>
+<g stroke="#444" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="396" cy="562" r="6" fill="#f2d6b3"/><line x1="396" y1="568" x2="396" y2="587"/><line x1="396" y1="587" x2="390" y2="600"/><line x1="396" y1="587" x2="402" y2="600"/><line x1="396" y1="573" x2="388" y2="583"/><polyline points="396,573 405,570 402,562"/></g><rect x="399.5" y="554" width="5" height="10" rx="1" fill="#1d3f73"/>
+<g stroke="#444" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="472" cy="562" r="6" fill="#f2d6b3"/><line x1="472" y1="568" x2="472" y2="587"/><line x1="472" y1="587" x2="466" y2="600"/><line x1="472" y1="587" x2="478" y2="600"/><line x1="472" y1="573" x2="464" y2="583"/><polyline points="472,573 481,570 478,562"/></g><rect x="475.5" y="554" width="5" height="10" rx="1" fill="#1d3f73"/>
+<g stroke="#444" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="548" cy="562" r="6" fill="#f2d6b3"/><line x1="548" y1="568" x2="548" y2="587"/><line x1="548" y1="587" x2="542" y2="600"/><line x1="548" y1="587" x2="554" y2="600"/><line x1="548" y1="573" x2="540" y2="583"/><polyline points="548,573 557,570 554,562"/></g><rect x="551.5" y="554" width="5" height="10" rx="1" fill="#1d3f73"/>
+<g stroke="#444" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="624" cy="562" r="6" fill="#f2d6b3"/><line x1="624" y1="568" x2="624" y2="587"/><line x1="624" y1="587" x2="618" y2="600"/><line x1="624" y1="587" x2="630" y2="600"/><line x1="624" y1="573" x2="616" y2="583"/><polyline points="624,573 633,570 630,562"/></g><rect x="627.5" y="554" width="5" height="10" rx="1" fill="#1d3f73"/>
+<g stroke="#444" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="700" cy="562" r="6" fill="#f2d6b3"/><line x1="700" y1="568" x2="700" y2="587"/><line x1="700" y1="587" x2="694" y2="600"/><line x1="700" y1="587" x2="706" y2="600"/><line x1="700" y1="573" x2="692" y2="583"/><polyline points="700,573 709,570 706,562"/></g><rect x="703.5" y="554" width="5" height="10" rx="1" fill="#1d3f73"/>
+<g stroke="#444" stroke-width="2.2" stroke-linecap="round" fill="none"><circle cx="776" cy="562" r="6" fill="#f2d6b3"/><line x1="776" y1="568" x2="776" y2="587"/><line x1="776" y1="587" x2="770" y2="600"/><line x1="776" y1="587" x2="782" y2="600"/><line x1="776" y1="573" x2="768" y2="583"/><polyline points="776,573 785,570 782,562"/></g><rect x="779.5" y="554" width="5" height="10" rx="1" fill="#1d3f73"/>
+<text x="510" y="628" text-anchor="middle" font-size="16" font-weight="bold" fill="#8a540a">Evacuees on the Wi-Fi: open the shelter page, fill out a form, press Send.</text>
+<rect x="960" y="160" width="430" height="230" rx="12" fill="#f6f8fa" stroke="#c9cbce" stroke-width="2"/>
+<text x="1175" y="196" text-anchor="middle" font-size="18" font-weight="bold" fill="#333">What it would take</text>
+<text x="985" y="232" text-anchor="start" font-size="16" font-weight="normal" fill="#333">• Any PC that can start from a USB stick</text>
+<text x="985" y="258" text-anchor="start" font-size="16" font-weight="normal" fill="#333">• One boot stick</text>
+<text x="985" y="284" text-anchor="start" font-size="16" font-weight="normal" fill="#333">• A Wi-Fi access point for phones</text>
+<text x="985" y="310" text-anchor="start" font-size="16" font-weight="normal" fill="#333">• Messages leave the same ways:</text>
+<text x="1000" y="336" text-anchor="start" font-size="16" font-weight="normal" fill="#333">a Winlink operator on site,</text>
+<text x="1000" y="362" text-anchor="start" font-size="16" font-weight="normal" fill="#333">or a USB stick carried off site</text>
+<text x="1424" y="628" text-anchor="end" font-size="13" font-weight="bold" fill="#8a8d91">KJ6TTN</text>
+</svg>

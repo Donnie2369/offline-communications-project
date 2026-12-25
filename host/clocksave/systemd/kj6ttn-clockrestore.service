@@ -1,0 +1,16 @@
+[Unit]
+Description=KJ6TTN: clock forward to the last saved time at start-up (no clock battery), saved again at shut-down
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/kj6ttn
+After=local-fs.target
+Before=chrony.service chronyd.service time-sync.target sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/kj6ttn/kj6ttn-clocksave restore
+ExecStop=/usr/local/lib/kj6ttn/kj6ttn-clocksave save
+
+[Install]
+WantedBy=sysinit.target

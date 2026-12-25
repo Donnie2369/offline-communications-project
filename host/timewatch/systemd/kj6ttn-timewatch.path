@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN time watch: run at once when the Manager leaves a request
+
+[Path]
+PathExistsGlob=@DATA@/forms/submissions/manager/time/requests/*.json
+Unit=kj6ttn-timewatch.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""KJ6TTN "Safely remove" for backup drives (root, started by kj6ttn-usb-eject.path).
+
+The Manager writes manager/usb/eject.json ({"target": "backup-drive" | "<drive id>"}); this closes that
+drive and writes manager/usb/eject-result.json for the Manager.
+
+Security check 2026-10-19: the folder is shared with Docker containers, so this root program never
+writes through a link (O_NOFOLLOW), refuses a linked folder, and sets the owner on the open file
+itself (fchown), not on a path that could be swapped.
+"""
+import json
+import os
+import re
+import subprocess
+import time
+
+# The real folder (not through the data link a kit has), set by kj6ttn-usb-eject.service (2026-10-21).
+D = os.environ.get('KJ6TTN_USB_DIR', '/home/kj6ttn/docker/auxcomm/data/forms/submissions/manager/usb')
+REQ, RES = os.path.join(D, 'eject.json'), os.path.join(D, 'eject-result.json')
+NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
+OWNER = int(os.environ.get('KJ6TTN_UID', '1000'))   # the server's user (its result file stays theirs)
+
+
+def linked_folder(path):
+    p = os.path.abspath(path)
+    while p not in ('/', '/home'):
+        if os.path.islink(p):
+            return True
+        p = os.path.dirname(p)
+    return False
+
+
+def read_request():
+    try:
+        fd = os.open(REQ, os.O_RDONLY | NOFOLLOW)
+        with os.fdopen(fd, encoding='utf-8') as f:
+            req = json.loads(f.read(4096) or '{}')
+    except (OSError, ValueError):
+        req = {}
+    try:
+        os.remove(REQ)            # removes a link itself, never what it points to
+    except OSError:
+        pass
+    return req if isinstance(req, dict) else {}
+
+
+def write_result(out):
+    tmp = RES + '.tmp'
+    try:
+        if os.path.islink(tmp):
+            os.remove(tmp)
+    except OSError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o644)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        json.dump(out, f)
+        os.fchown(f.fileno(), OWNER, OWNER)
+    os.replace(tmp, RES)
+
+
+def main():
+    if linked_folder(D):
+        return
+    req = read_request()
+    target = str(req.get('target', ''))
+    if target == 'backup-drive':
+        where, cmd = '/mnt/auxcomm-backup', ['umount', '/mnt/auxcomm-backup']
+    elif re.match(r'^[A-Za-z0-9-]{1,64}$', target):
+        where = '/media/kj6ttn-usb/' + target
+        cmd = ['systemd-umount', where]
+    else:
+        return
+    subprocess.run(['sync'], timeout=600)
+    if not os.path.ismount(where):
+        ok, detail = True, 'already closed'
+    else:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        ok = p.returncode == 0 and not os.path.ismount(where)
+        detail = (p.stderr or p.stdout).strip()[:300]
+        if not ok and 'busy' in detail.lower():
+            detail = 'still in use (a backup or copy is running on it); stop it first, then try again'
+    write_result({'target': target, 'ok': ok, 'detail': detail,
+                  'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
+
+
+if __name__ == '__main__':
+    main()

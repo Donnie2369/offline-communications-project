@@ -1,0 +1,139 @@
+{# Recovery Kit card (2026-10-15).  Data from recovery_view.summary(). #}
+{# 13 Dec 2026: refreshes itself while something downloads (every 10 s) or a request waits, so the bar moves #}
+{% set every = 10 if (kit.running or kit.pending_request) else 0 %}
+<div class="card mb-4" id="recoveryCard" data-fold="recovery" data-refresh="recovery" data-refresh-every="{{ every }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-life-preserver"></i> Download Ready Operating Systems</strong>
+    <span class="d-flex gap-2 align-items-center">
+      <a title="Open the Recovery Kit page (new tab)" class="btn btn-sm btn-outline-primary" href="/recovery/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open the kit</a>
+      {% if can_control and kit.available %}
+        {% if kit.paused %}
+        <form method="POST" action="{{ url_for('recovery.resume') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Carry on with the Recovery Kit downloads" type="submit" class="btn btn-sm btn-primary"><i class="bi bi-play-fill"></i> Resume</button></form>
+        {% else %}
+        <form method="POST" action="{{ url_for('recovery.pause') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Pause the Recovery Kit downloads; they can be resumed later" type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-pause-fill"></i> Pause</button></form>
+        {% endif %}
+      {% endif %}
+      {% if is_admin %}
+      <form method="POST" action="{{ url_for('recovery.check_now') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+        <button title="Look now for newer operating system downloads (needs internet)" type="submit" class="btn btn-sm btn-primary" {% if kit.pending_request %}disabled{% endif %}>
+          <i class="bi bi-arrow-repeat"></i> {% if kit.pending_request %}Check asked for{% else %}Check for updates now{% endif %}</button>
+      </form>
+      {% endif %}
+    </span>
+  </div>
+  <div class="card-body fold-body">
+    <p class="text-muted mb-2">
+      Download-ready copies of operating systems, rescue tools, firmware, drivers, utilities, manuals and
+      software mirrors, to rebuild computers and networks with no internet. Every file is checked against the
+      maker's checksum where the maker gives one. Open to everyone on every network, read only, at
+      <code>/recovery/</code>.
+    </p>
+    {% if not kit.available %}
+    <p class="text-warning mb-0"><i class="bi bi-exclamation-triangle"></i>
+      The Recovery Kit helper has not reported in yet. It runs as its own service (<code>recovery_helper</code>);
+      once started it fills the kit over the next hours or days.</p>
+    {% else %}
+    {% if not kit.alive %}
+    <p class="text-warning"><i class="bi bi-exclamation-triangle"></i>
+      The helper has not reported since {{ kit.updated|ktime }}. It may be stopped.</p>
+    {% endif %}
+    <div class="row g-2 text-center mb-3">
+      <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="fs-4 lh-1">{{ kit.counts.ok }}</div><div class="small text-muted">in the kit</div></div></div>
+      <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="fs-4 lh-1 {% if kit.counts.failed %}text-danger{% endif %}">{{ kit.counts.failed }}</div><div class="small text-muted">with a problem</div></div></div>
+      <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="fs-4 lh-1">{{ kit.counts.manual }}</div><div class="small text-muted">to add by hand</div></div></div>
+      <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="fs-4 lh-1">{{ kit.kit_size or '?' }}</div><div class="small text-muted">kit size ({{ kit.free }} free, {{ kit.reserve }} kept in reserve)</div></div></div>
+    </div>
+    {% if kit.paused %}
+    <div class="alert alert-warning py-2 small"><i class="bi bi-pause-circle"></i>
+      <strong>Paused</strong> since {{ kit.paused_at|ktime }}{% if kit.paused_by %} by {{ kit.paused_by }}{% endif %}{% if kit.paused_all %} (Pause all downloads){% endif %}.
+      Files part-way through are kept and carry on from where they stopped.</div>
+    {% endif %}
+    <p class="small mb-2 d-flex flex-wrap align-items-center gap-2">
+      <span>{% if kit.running %}<span class="badge bg-primary">Working on</span> {{ kit.running }}.{% elif kit.paused %}Paused.{% else %}Idle.{% endif %}</span>
+      {% if kit.running and can_control %}
+      <form method="POST" action="{{ url_for('recovery.cancel') }}" class="m-0"
+            onsubmit="return confirm('Cancel this download? What has arrived of it is thrown away; it is tried again at its next check.')">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="item" value="{{ kit.running_id }}">
+        <button title="Stop this download; it is tried again at the next check" type="submit" class="btn btn-sm btn-outline-danger py-0" {% if kit.cancel_pending %}disabled{% endif %}>
+          <i class="bi bi-x-circle"></i> {% if kit.cancel_pending %}Cancelling…{% else %}Cancel this download{% endif %}</button>
+      </form>
+      {% endif %}
+      <span>
+      Last report {{ kit.updated|ktime }}.
+      {% if kit.counts.waiting %}<span class="text-warning">{{ kit.counts.waiting }} waiting (the line under each says why).</span>{% endif %}
+      {% if kit.counts.offline %}<span class="text-muted">{{ kit.counts.offline }} can't be checked for newer copies right now (no internet); the copies here are kept.</span>{% endif %}
+      </span>
+    </p>
+    {% if kit.fetching %}{% from '_progress_line.html' import progress_line %}
+    <div class="mb-2" id="recoveryFetching"><span class="small">Downloading <strong>{{ kit.fetching.name }}</strong></span>
+      {{ progress_line(kit.fetching, id='recoveryProgress', paused=kit.paused) }}</div>{% endif %}
+    {% for g in kit.groups %}
+    {# Every group starts closed (2026-10-16); a problem still shows as a red badge on its line. #}
+    <details class="mb-2">
+      <summary><strong>{{ g.title }}</strong>
+        <span class="text-muted small">({{ g['items']|length }})</span>
+        {% set bad = g['items']|selectattr('label', 'equalto', 'Problem')|list %}
+        {% if bad %}<span class="badge bg-danger ms-1">{{ bad|length }} problem{% if bad|length > 1 %}s{% endif %}</span>{% endif %}
+      </summary>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-1">
+          <tbody>
+            {% for it in g['items'] %}
+            <tr>
+              <td>{{ it.name }}
+                {% if it.error %}<div class="small {% if it.label == 'Problem' %}text-danger{% else %}text-muted{% endif %}">{{ it.plain }}</div>
+                <details class="small text-muted" style="font-size:.75rem"><summary>more</summary>Message: {{ it.error }}</details>
+                {% elif it.note %}<div class="small text-muted">{{ it.note }}</div>{% endif %}</td>
+              <td class="small text-nowrap">{{ it.version }}</td>
+              <td class="small text-nowrap">{{ it.size }}</td>
+              <td class="text-nowrap"><span class="badge {{ it.badge }}">{{ it.label }}</span></td>
+              <td class="text-end text-nowrap">
+                {% set dl = it.downloads %}
+                {% if dl.files|length == 1 %}
+                <a class="btn btn-sm btn-outline-success py-0 me-2" href="{{ dl.files[0].href }}" download
+                   title="Download {{ dl.files[0].name }}{% if dl.files[0].size %} ({{ dl.files[0].size }}){% endif %}"><i class="bi bi-download"></i> Download</a>
+                {% elif dl.files %}
+                <details class="d-inline-block text-start me-2 recovery-files">
+                  <summary class="btn btn-sm btn-outline-success py-0" title="Choose a file to download"><i class="bi bi-download"></i> Download ({{ dl.files|length }})</summary>
+                  <ul class="list-unstyled small mb-0 mt-1">
+                    {% for f in dl.files %}<li><a href="{{ f.href }}" download title="Download {{ f.name }}">{{ f.name }}</a>{% if f.size %} <span class="text-muted">{{ f.size }}</span>{% endif %}</li>{% endfor %}
+                    <li><a href="{{ dl.folder }}" target="_blank" rel="noopener" title="Open the folder, with older copies and the checksums">Folder and checksums</a></li>
+                  </ul>
+                </details>
+                {% elif dl.folder %}
+                <a class="btn btn-sm btn-outline-success py-0 me-2" href="{{ dl.folder }}" target="_blank" rel="noopener" title="Open this mirror's folder (new tab)"><i class="bi bi-folder2-open"></i> Open folder</a>
+                {% endif %}
+                {% if is_admin %}
+                <form method="POST" action="{{ url_for('recovery.check_now') }}" class="m-0 d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+                  <input type="hidden" name="item" value="{{ it.id }}">
+                  <button type="submit" class="btn btn-link btn-sm p-0 align-baseline" title="Check this one now">Check</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endfor %}
+    <details class="mt-2">
+      <summary class="small"><i class="bi bi-question-circle"></i> What the problem messages mean</summary>
+      <div class="small mt-1">
+        <p class="mb-1">Each problem has a plain-words line in red; the original message is underneath in grey. The codes:</p>
+        <ul class="mb-1">{% for code, words in kit.codes %}<li><strong>{{ code }}</strong>: {{ words }}</li>{% endfor %}</ul>
+        <p class="mb-0 text-muted">A problem never touches the copies already in the kit: the last good version stays and can still be downloaded.
+          Failed items are tried again by themselves within a day.</p>
+      </div>
+    </details>
+    {% if kit.log %}
+    <details class="mt-2">
+      <summary class="small">Recent activity</summary>
+      <pre class="small bg-light p-2 mb-0" style="white-space: pre-wrap">{{ kit.log|join('\n') }}</pre>
+    </details>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>

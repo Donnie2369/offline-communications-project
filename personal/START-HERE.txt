@@ -1,0 +1,49 @@
+KJ6TTN OFFLINE LIBRARY - PERSONAL EDITION
+=========================================
+
+For one computer: the library (Wikipedia, medical, self-reliance and the other shelves), the info
+pages, the Recovery Kit and shared files, in your own web browser, with no internet. Only this
+computer can open it. Windows, Mac and Linux. Nothing is installed: it runs from this folder,
+which can be on a USB drive.
+
+WHERE THE LIBRARY GOES (the data folder)
+  It can be in this folder (a "data" folder next to this file: a USB drive that holds both), or on a
+  big external drive (the library can be hundreds of GB). The program finds it again by itself,
+  whatever letter or name the drive gets, through the file KJ6TTN-DATA.txt at its top.
+
+FIRST TIME: FILL THE LIBRARY
+  1. On a station's Manager (System tab, "Share with a new server"), an admin makes a code.
+  2. Connect this computer to the station's own network (a cable, or the operators' Wi-Fi).
+  3. Double-click:
+       Windows:  Get or update the library (Windows).bat
+       Mac:      Get or update the library (Mac).command
+       Linux:    bash "Get or update the library (Linux).sh"
+  4. Answer: where the data goes, the station's address, the code, which shelves (it shows the size
+     of each and the free space), and whether to copy the Recovery Kit and the shared files.
+     It also brings the library program (kiwix-serve) for Windows, Mac and Linux, so this folder
+     works on any of them.
+  A copy that stops carries on where it left off: run it again. Run it again later to update:
+  only new or changed files are copied.
+
+EVERY DAY: USE IT
+  Double-click:
+       Windows:  Start (Windows).bat
+       Mac:      Start (Mac).command
+       Linux:    bash "Start (Linux).sh"
+  The browser opens at http://127.0.0.1:8400/ . Leave the small window open while you use it;
+  close it (or press Ctrl+C) to stop.
+
+THE FIRST TIME ON A NEW COMPUTER
+  Windows may say "Windows protected your PC": click "More info", then "Run anyway".
+  A Mac may say the program "cannot be opened": right-click the .command file and choose Open.
+  If the Mac still refuses (files downloaded from the internet are marked), open Terminal and run:
+      xattr -dr com.apple.quarantine "/path/to/this/folder"
+  Linux: if double-clicking does nothing, open a terminal in this folder and use the bash lines above.
+
+CHANGE WHERE THE DATA IS
+  Run the program with "where" (for example: bin\windows-amd64\kj6ttn-personal.exe where), or edit
+  personal-settings.json next to this file.
+
+NOT IN THE PERSONAL EDITION
+  Sending messages, Winlink, the weather radio, the translator and the Manager need a station
+  server and its operators.

@@ -1,0 +1,137 @@
+{# Install sticks (7 Dec 2026): handoff_view.install_stick_state; the USB helper copies (usb_handoff/install_stick.py).
+   PC (Intel or AMD) and Raspberry Pi, from the Recovery Kit's device folders. #}
+{% set names = {'pc': 'PC install stick', 'pi': 'Pi install stick'} %}
+{% set j = i.job %}{% set last = i.last %}
+{% set ready = [] %}{% for k in ('pc', 'pi') %}{% if i.sources[k].ok %}{% set _ = ready.append(k) %}{% endif %}{% endfor %}
+{% set u = i.upkeep %}{% set uf = u.files %}
+{# 13 Dec 2026: refreshes itself while the station makes the install files or a stick is being made #}
+{# 14 Dec 2026: also about every minute while the files aren't current, so a run that starts by itself shows #}
+{# 23 Dec 2026: and every 5 s while a Make request waits for the USB helper #}
+{% set every = 5 if (i.waiting and not j) else 20 if (uf.state == 'running' or u.pending or j) else (60 if (u.installed and not u.current) else 0) %}
+<div class="card mb-4" id="installStickCard" data-fold="installstick" data-refresh="installstick" data-refresh-every="{{ every }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-usb-drive"></i> Install sticks (new server, no internet)</strong>
+    {% if j or i.waiting %}<span class="badge bg-info text-dark">{% if j %}Working…{% else %}Starting…{% endif %}</span>
+    {% elif last.ok %}<span class="badge bg-success">Last one made</span>
+    {% elif last and last.ok is sameas false %}<span class="badge bg-warning text-dark">Last try stopped</span>{% endif %}
+  </div>
+  <div class="card-body small">
+    <p class="mb-2">Makes a stick that turns another computer into a server like this one, with no internet:
+      a <strong>PC install stick</strong> for an Intel or AMD computer with Ubuntu Server, or a <strong>Pi install stick</strong>
+      for a Raspberry Pi 5 with Ubuntu Server on its card. Steps: <strong>User Guide, "Build a new server in the field"</strong>.</p>
+
+    {% if not i.online %}
+    <div class="alert alert-warning py-2">The USB helper is not answering, so nothing can be copied right now.</div>
+    {% endif %}
+
+    <ul class="mb-2">
+      {% for k in ('pc', 'pi') %}{% set src = i.sources[k] %}
+      <li><strong>{{ names[k] }}:</strong>
+        {% if src.ok %}{{ src.files }} files, {{ '%.1f'|format(src.bytes / 1e9) }} GB, made
+          {{ (src.made or '')|replace('T', ' ')|replace('Z', ' UTC') }}{% if k == 'pc' and src.windows %} (with the Windows parts){% endif %}.
+          {% if src.fingerprint %}Fingerprint: <code>{{ src.fingerprint }}</code> (for a sealed kit's printed card).{% endif %}
+        {% else %}<span class="text-muted">not in this server's Recovery Kit yet.</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {# 13 Dec 2026 (owner: "it should automatically get it"): the station makes the install files by itself (host/upkeep) #}
+    {% set get_now %}
+      <form method="post" action="{{ url_for('handoff.install_files_action') }}" class="d-inline">
+        {{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="do" value="now">
+        <button class="btn btn-sm btn-outline-primary" title="Make the install files now. It takes {{ u.takes }}.">Get it now</button>
+      </form>{% endset %}
+    {% if uf.state == 'running' %}
+    <div class="alert alert-info py-2" id="installFilesWorking">
+      <b>Making the install files</b> for {{ uf.version }}: step {{ uf.step_no }} of {{ uf.steps }}, {{ uf.step_name }}
+      (since {{ uf.step_started_at|ktime }}).
+      {% if uf.detail %}<br><span class="text-muted">{{ uf.detail }}</span>{% endif %}
+      {% if uf.quiet %}<br>No news from it for a few minutes; it may be on a long step.{% endif %}
+      <br>In all it takes {{ u.takes }}. The station keeps working meanwhile.
+      <form method="post" action="{{ url_for('handoff.install_files_action') }}" class="d-inline ms-1">
+        {{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="do" value="stop">
+        <button class="btn btn-sm btn-outline-secondary py-0" title="Stop. What is made so far is kept.">Stop</button>
+      </form>
+    </div>
+    {% elif u.installed %}
+      {% if ready|length < 2 or uf.state in ('failed', 'stopped', 'interrupted', 'waiting') %}
+      <div class="alert {{ 'alert-warning' if uf.state == 'failed' else 'alert-secondary' }} py-2" id="installFilesState">
+        {% if uf.state == 'failed' %}<b>The last try did not finish:</b> {{ uf.detail }}. It tries again by itself within
+          6 hours while there is internet.<br>
+        {% elif uf.state == 'stopped' %}Stopped on the Manager. It starts again by itself within 6 hours.<br>
+        {% elif uf.state == 'interrupted' %}{{ uf.detail }}<br>
+        {% elif uf.state == 'waiting' and uf.why %}Not started yet: {{ uf.why }}.<br>{% endif %}
+        {% if u.pending %}Asked: it starts within a minute.{% else %}
+        This station makes the install files by itself while it has internet, after each update. It takes {{ u.takes }}.
+        {{ get_now }}{% endif %}
+        {% if u.pi %}<br><b>On a Raspberry Pi this takes several hours</b>, mostly the PC set. The station keeps working meanwhile.{% endif %}
+        {% if ready|length < 2 %}<br>With no internet, they come with <b>Copy from another station</b> from a station that has
+          them (an Everything code).{% endif %}
+      </div>
+      {% elif not u.current %}
+      <div class="alert alert-secondary py-2" id="installFilesOlder">
+        These install files were made {{ 'for ' ~ uf.version if uf.version else 'by hand' }}, not for this station's version
+        ({{ u.version }}). This station makes new ones by itself while it has internet. It takes {{ u.takes }}.
+        {% if u.pending %}Asked: it starts within a minute.{% else %}{{ get_now }}{% endif %}
+        {% if u.pi %}<br><b>On a Raspberry Pi this takes several hours</b>, mostly the PC set.{% endif %}
+      </div>
+      {% elif uf.state == 'ok' %}
+      <p class="text-muted mb-2" id="installFilesOk">Install files made for {{ uf.version }} on {{ uf.done_at|ktime }};
+        made again by themselves after each update.</p>
+      {% endif %}
+    {% elif ready|length < 2 %}
+    <div class="alert alert-secondary py-2" id="installFilesNoHelper">This station makes the install files by itself once its
+      helpers are up to date (the Updates card says if they aren't). With no internet, they come with
+      <b>Copy from another station</b> from a station that has them (an Everything code).</div>
+    {% endif %}
+
+    {% if j %}
+    {% set done = j.copied if j.phase != 'check' else j.checked %}
+    {% set of = j.need if j.phase != 'check' else j.check_total %}
+    {% set pct = ((done * 100 / of) if of else 100)|round(0)|int %}
+    <p class="mb-1">{{ names[j.kind or 'pc'] }} on stick {{ j.uuid }}:
+      {% if j.phase == 'naming' %}naming it KJ6TTN (do not pull it)…
+      {% elif j.phase == 'copy' %}copying {{ '%.1f'|format(done / 1e9) }} of {{ '%.1f'|format(of / 1e9) }} GB{% if j.file %} ({{ j.file }}){% endif %}…
+      {% else %}reading every file back from the stick to check it…{% endif %}</p>
+    <div class="progress mb-2" style="height: 1.2rem;"><div class="progress-bar" style="width: {{ pct }}%;">{{ pct }}%</div></div>
+    <form method="post" action="{{ url_for('handoff.install_stick_stop') }}" class="d-inline">
+      {{ csrf_field() if csrf_field is defined else '' }}
+      <button class="btn btn-sm btn-outline-secondary" title="Stop; what is on the stick stays, and Start carries on">Stop</button>
+    </form>
+    <a class="btn btn-sm btn-outline-primary" title="Show how far it has got" href="{{ url_for('manager', tab='system') }}#installStickCard">Refresh</a>
+    {% elif ready %}
+    {% if last %}
+    <div class="alert {{ 'alert-success' if last.ok else 'alert-warning' }} py-2">{{ names[last.kind or 'pc'] }}, stick {{ last.uuid }}: {{ last.detail }}.
+      {% if last.ok %} Safe to unplug once the USB card says so.{% endif %}</div>
+    {% elif i.result and i.result.ok is sameas false %}
+    <div class="alert alert-warning py-2">Stick {{ i.result.uuid }}: {{ i.result.detail }}.</div>
+    {% endif %}
+    <p class="mb-1">Plug a spare stick into this server, formatted exFAT (FAT32 can't hold the big files), with room for
+      the files above. It is named KJ6TTN. Nothing else on it is changed.</p>
+    {% if not i.sticks %}
+    <p class="text-muted mb-0">No stick is plugged in.</p>
+    {% else %}
+    <table class="table table-sm align-middle mb-0">
+      {% for s in i.sticks %}
+      <tr>
+        <td>{{ s.uuid }}</td><td>{{ s.gb }} GB, {{ s.free_gb }} GB free</td>
+        <td class="text-end">
+          {% if s.why %}<span class="text-muted">Not used: {{ s.why }}</span>
+          {% else %}
+          {% for k in ready %}
+          {% if s.free_gb < (i.sources[k].bytes / 1e9) %}<span class="text-muted ms-2">Too small for the {{ names[k] }}</span>
+          {% else %}
+          <form method="post" action="{{ url_for('handoff.install_stick_start') }}" class="d-inline ms-1">
+            {{ csrf_field() if csrf_field is defined else '' }}
+            <input type="hidden" name="uuid" value="{{ s.uuid }}"><input type="hidden" name="kind" value="{{ k }}">
+            <button class="btn btn-sm btn-primary" title="Name this stick KJ6TTN, copy the install files onto it and read every file back">Make the {{ names[k] }}</button>
+          </form>
+          {% endif %}
+          {% endfor %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>

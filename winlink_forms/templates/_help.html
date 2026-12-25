@@ -1,0 +1,149 @@
+{# The "?" beside each Manager card (2026-10-28): opens this server's own copy of the user guide at
+   that card's part, in a new tab, so the Manager page stays as it was.  One list below (CARD) says which part each
+   card opens: every card has an id and its own part of the guide, named like its title (22 Nov 2026).  A card
+   with no title bar gets its "?" beside [data-help-here] inside it, or [data-help-for="<card id>"] above it, or
+   in its corner.  Cards that refresh themselves get theirs back after
+   each refresh (_refresh.html calls window.kjHelp).  tests/test_guide_20261028.py checks every part exists. #}
+<style>
+  .kj-help { display: inline-flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem;
+             margin-left: .45rem; border-radius: 50%; border: 1px solid #8193ad; color: #1d3557; background: #fff;
+             font: 700 .8rem/1 system-ui, sans-serif; text-decoration: none; vertical-align: middle; flex: 0 0 auto; }
+  .kj-help:hover, .kj-help:focus-visible { background: #1d3557; color: #fff; outline: none; }
+  .kj-help.kj-corner { position: absolute; top: .5rem; right: .5rem; margin: 0; z-index: 1; }
+</style>
+<script>
+(function () {
+  var GUIDE = {{ url_for('guide.guide_page')|tojson }};
+  var CARD = {                      // card id -> its own part of the guide (22 Nov 2026: one part per card)
+    // General
+    stationCard: 'this-site', sendBy: 'send-messages-by', patCard: 'winlink-pat-card', callCard: 'call-sign',
+    handoff: 'usb-sticks-and-message-copies', copyCard: 'the-copy-of-every-message', siteTitleCard: 'website-title', logoCard: 'website-logo-and-group-name',
+    formsCard: 'winlink-standard-forms', repliesCard: 'replies',
+    // Public Messages, Served Agency Messages
+    welfareFormsCard: 'public-health-and-welfare-forms', 'rri-regions': 'rri-regions-and-liaison-addresses',
+    agencyFormsCard: 'served-agency-forms-card',
+    // Waiting to Send, Sent Messages
+    publicOutCard: 'messages-from-public-health-and-welfare-link', editsCard: 'edits', editsSentCard: 'edits',
+    historyCard: 'message-history', tripsCard: 'trips-by-usb-stick',
+    // Shelter Feed
+    feedCard: 'shelter-feed-card', websitePagesCard: 'website-pages', commsPlanCard: 'communications-plan', mediaCard: 'video-and-live',
+    // System
+    netwatchCard: 'system-health-and-wi-fi', timeCard: 'kit-clock', featuresCard: 'features', updateCard: 'updates',
+    powerCard: 'restart-or-shut-down-the-server', wifiSwitchCard: 'wi-fi-for-phones-on-or-off', bootstickCard: 'boot-sticks', installStickCard: 'build-a-new-server-in-the-field-no-internet', stationRecordCard: 'station-record-card',
+    certCard: 'website-certificate', tamperCard: 'tamper-check-program-files', hubCard: 'hub-checking-in-with-the-project-team',
+    helpCard: 'get-help', eventlogCard: 'event-recorder', networkAdmin: 'network-admin-pages', wifiSignsCard: 'wi-fi-signs-qr-codes', backupCard: 'backups',
+    shareCard: 'share-with-a-new-server', purgeCard: 'clear-out-old-records',
+    // Offline Resources
+    downloadsBar: 'downloads-now', libOverviewCard: 'library-overview', libDownloadCard: 'downloading', libRestartCard: 'restart-needed',
+    zimCard: 'make-a-zim-from-a-website-or-youtube-channel', copyFromCard: 'copy-from-another-station', documentsCard: 'add-a-document', speechCard: 'translator-listening-and-voices',
+    noaaCard: 'noaa-weather-radio', recoveryCard: 'download-ready-operating-systems', libOlderCard: 'older-copies-taking-up-space',
+    installedCard: 'kiwix-zims-installed', libSettingsCard: 'how-updates-are-handled', libLogCard: 'library-log',
+    // Users
+    usersCard: 'manager-users', addPersonCard: 'add-a-person', signinCard: 'sign-in-time-limits', agencySignin: 'served-agency-sign-in'
+  };
+  // Only for a card added later and not listed above (tests/test_guide_20261028.py fails until it is).
+  var TAB = { 'tab-general': 'general', 'tab-updates': 'shelter-feed', 'tab-public': 'public-messages',
+              'tab-agency': 'served-agency-messages', 'tab-waiting': 'waiting-to-send', 'tab-sent': 'sent-messages',
+              'tab-wiki': 'offline-resources', 'tab-system': 'system', 'tab-users': 'users' };
+  // What each card is for, shown when the pointer rests on its "?" (2026-10-29). Short, plain words.
+  var SAYS = {
+    stationCard: 'Where this station is and its call sign. Every outgoing message uses them. Set it first at a new site.',
+    patCard: 'Pat holds outgoing messages until a radio operator collects them over a Winlink peer-to-peer (P2P) connection. Its call sign and tactical call are set here.',
+    callCard: 'The call sign put on every radiogram, the ICS-309 and the stick\'s README. This kit has no Pat: messages leave on a USB stick.',
+    tripsCard: 'Each time messages went out on a USB stick: the hand-off slip, the ICS-309, and Mark sent or Mark confirmed when word comes back.',
+    speechCard: 'Extra files for the Translate page: a more accurate listening model and voices for Say it out loud. Optional.',
+    sendBy: 'How messages leave this station: by Pat (a radio operator here) or on a USB stick carried to one.',
+    handoff: 'Every copy of the messages: the full copy on this server (zip, whole event ICS-309) and the USB sticks plugged in, which port each is in and whether it can come out yet. New sticks are set up here.',
+    copyCard: 'Every message kept on this server, ready to load in Winlink Express, with the whole event ICS-309.',
+    commsPlanCard: 'The radios and frequencies this station monitors, as the public sees them on the website (ICS-205). Change it, hide it, or put back an earlier version.',
+    siteTitleCard: 'The big heading on the home page and the browser tab: your station\'s or shelter\'s name.',
+    logoCard: 'Your group\'s logo and name at the top left of the public pages: upload it, check how it looks, then use it.',
+    formsCard: 'The Winlink forms library on this server, and its updates.',
+    repliesCard: 'Planned: lets someone who sent a message come back and look for a reply, with the code on their receipt. Not built yet.',
+    welfareFormsCard: 'How public welfare messages are filed: precedence, single or batch, batch size, or off.',
+    agencyFormsCard: 'Choose which forms served agencies see.',
+    publicOutCard: 'Public messages waiting to go out, single or in batches. Press Build now to send a part-filled batch.',
+    editsCard: 'Who changed which message before it left, and what. The originals are kept.',
+    editsSentCard: 'Who changed which message before it left, and what. The originals are kept.',
+    feedCard: 'Post news and notices for the public. They show on the home page\'s Current Events.',
+    websitePagesCard: 'The words on the website\'s other pages: change a title or text, or hide a page. Admins only.',
+    mediaCard: 'Add a video for the shelter (from a phone or computer), or show a live stream.',
+    noaaCard: 'Live NOAA weather broadcasts for everyone on the network, from the radio dongle or the internet.',
+    'rri-regions': 'Where each state\'s public messages are forwarded, read from the installed form. Look only.',
+    historyCard: 'Every message sent, when, by whom and where it is now. Download one again to resend it.',
+    zimCard: 'Make a library book from a website or a YouTube channel (needs internet).',
+    documentsCard: 'Add a document (PDF and the like) to a Manuals section of the library.',
+    recoveryCard: 'Download ready-made operating systems for the Recovery Kit (needs internet).',
+    installedCard: 'The library books on this server, and their updates.',
+    downloadsBar: 'Every download on the server at a glance, with one Pause / Resume switch for all of them.',
+    libOverviewCard: 'How much disk the library uses and has free, Check for updates and Add new titles.',
+    libDownloadCard: 'The library book downloading now and the ones still to come. Pause, Resume or Cancel.',
+    libRestartCard: 'A shelf that has new books but must restart before readers see them.',
+    libOlderCard: 'Older copies of books left beside a newer one. Remove them to free disk space.',
+    libSettingsCard: 'When the library restarts a shelf after new books arrive, so readers are not cut off too often.',
+    libLogCard: 'What the library did lately: downloads, updates and problems.',
+    netwatchCard: 'Each service and page, checked every minute: OK, WARN or FAIL, with the Wi-Fi.',
+    timeCard: 'Whether the server\'s clock can be trusted. Message times come from it.',
+    featuresCard: 'What this station offers visitors: public messages, served agency forms, or both, and the communications plan. Admins only.',
+    certCard: 'Days left on the sign-in pages\' certificate, and Renew now.',
+    tamperCard: 'Program files changed since the last approved check.',
+    hubCard: 'Whether this station has joined the project hub, which updates it takes, and its daily check-in.',
+    eventlogCard: 'Counts devices, use and temperature during an event (no names), then makes a report.',
+    networkAdmin: 'This server\'s own list of network equipment, with links to their setup pages. Each asks for its own login.',
+    wifiSignsCard: 'Printable signs with QR codes that join this station\'s Wi-Fi and open its pages: one for a door, or eight small cards.',
+    powerCard: 'Restart the server, or shut it down safely before unplugging it. Admins only.',
+    wifiSwitchCard: 'Turn this computer\'s own Wi-Fi for phones on or off. Admins only.',
+    bootstickCard: 'Make a boot stick from this server\'s own version, on a spare USB stick. Admins only.',
+    installStickCard: 'Copy the PC or Pi install files onto a spare stick, to build another server with no internet. Admins only.',
+    stationRecordCard: 'A one-page sheet for this station, with lines for the passwords and codes, written by hand. Admins only.',
+    updateCard: 'A newer version from the project hub: what is new and fixed, and Install now. Admins only.',
+    helpCard: 'Tell the project team what is wrong, with the station\'s report if you like. It waits for the internet if there is none.',
+    backupCard: 'System backup (settings, keep private) and Data backup (the library, to USB drives).',
+    shareCard: 'A code that lets a new server copy this station\'s library and programs over the network.',
+    copyFromCard: 'Choose books, folders and programs to copy from another station on this network, to fit this drive.',
+    purgeCard: 'Optionally delete old sent messages and logs after a set time, or clear Waiting to Send after a drill. Nothing goes without your OK.',
+    usersCard: 'Everyone who can sign in to the Manager: change details, set a password, turn an account off.',
+    addPersonCard: 'Make a Manager account: operator (day-to-day) or admin (also settings).',
+    signinCard: 'How long a computer stays signed in when no one is using it. Admins only.',
+    agencySignin: 'How agency staff sign in to send forms (name, agency and ID, no password), and the list of agencies.'
+  };
+  function says(card) {
+    return (card.id && SAYS[card.id]) || 'What is this?';
+  }
+  function part(card) {
+    if (card.id && CARD[card.id]) return CARD[card.id];
+    var pane = card.closest('.tab-pane');
+    return pane && TAB[pane.id] ? TAB[pane.id] : 'the-manager';
+  }
+  function button(card, title) {
+    var a = document.createElement('a');
+    a.className = 'kj-help'; a.textContent = '?'; a.href = GUIDE + '#' + part(card); a.target = '_blank'; a.rel = 'noopener';
+    a.title = says(card) + ' Click for more in the user guide (opens in a new tab).';
+    a.setAttribute('aria-label', 'Help with ' + title + ': opens the user guide');
+    a.addEventListener('click', function (e) { e.stopPropagation(); });   // never folds the card it sits on
+    return a;
+  }
+  window.kjHelp = function () {
+    document.querySelectorAll('.tab-pane .card.mb-4').forEach(function (card) {
+      var head = card.querySelector(':scope > .card-header');
+      if (head) {
+        if (head.querySelector(':scope .kj-help')) return;
+        var strong = head.querySelector('strong');
+        var title = (strong || head).textContent.replace(/\s+/g, ' ').trim();
+        if (strong) strong.appendChild(button(card, title)); else head.appendChild(button(card, title));   // inside the title, so it stays right after it
+        return;
+      }
+      // A card with no title bar (22 Nov 2026): the "?" goes beside its first words, or the heading above it, or its corner.
+      if (!card.id || !CARD[card.id]) return;
+      var t = card.getAttribute('data-help-title') || 'this card';
+      var here = card.querySelector('[data-help-here]') || document.querySelector('[data-help-for="' + card.id + '"]');
+      if (here) {
+        if (!here.querySelector('.kj-help')) here.appendChild(button(card, t));
+      } else if (!card.querySelector(':scope > .kj-help')) {
+        var a = button(card, t); a.classList.add('kj-corner'); card.appendChild(a);
+      }
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.kjHelp); else window.kjHelp();
+})();
+</script>

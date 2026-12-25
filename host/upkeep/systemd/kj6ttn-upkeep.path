@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN upkeep: start at once when an admin asks on the Manager (Install sticks card)
+
+[Path]
+PathExistsGlob=@DATA@/forms/submissions/manager/upkeep/requests/*.json
+Unit=kj6ttn-upkeep.service
+
+[Install]
+WantedBy=multi-user.target

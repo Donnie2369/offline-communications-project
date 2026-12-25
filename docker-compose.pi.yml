@@ -1,0 +1,18 @@
+# Raspberry Pi additions (2026-10-22; NOT YET TRIED ON A PI).  Use with the kit file on a Pi kit:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.kit.yml:docker-compose.pi.yml   (in .env)
+# A Pi 5 (8 GB) has about the processor power of the gobox's N150 for this work, but less memory headroom
+# and an SD card or USB drive instead of an NVMe drive, so the heavy extras are off and the web programs
+# start fewer workers.  See docs/PI-EDITION.md.
+services:
+  # Fewer web workers (each is a Python process of about 80-120 MB).
+  forms:
+    command: ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--threads", "4", "--timeout", "120", "app:app"]
+  forms_public:
+    command: ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--threads", "4", "--timeout", "120", "app:app"]
+  # Captions and translation take two cores each while working: off on a Pi (start by hand if wanted).
+  translate:
+    profiles: ["translator"]
+  # Video conversion: one core, so the website stays quick while a video is made.
+  media:
+    environment:
+      - MEDIA_THREADS=1

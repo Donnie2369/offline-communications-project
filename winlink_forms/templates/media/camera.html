@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+<script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live camera</title>
+<style>
+  :root { --bg: #111; --fg: #f5f5f5; --muted: #aaa; --red: #d62828; --ok: #2a9d8f; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px system-ui, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 12px 16px; }
+  video { width: 100%; max-height: 60vh; background: #000; border-radius: 6px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  select, button { font: inherit; padding: 8px 12px; border-radius: 6px; border: 1px solid #555; background: #222; color: var(--fg); }
+  button.go { background: var(--red); border-color: var(--red); font-weight: 700; }
+  button.stop { background: #fff; color: #000; font-weight: 700; }
+  .state { font-weight: 700; }
+  .on { color: var(--red); } .ok { color: var(--ok); } .muted { color: var(--muted); font-size: 14px; }
+  a { color: #9ecbff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar" style="justify-content:space-between">
+    <div><strong>Live{% if ctl.title %}: {{ ctl.title }}{% endif %}</strong></div>
+    <a href="{{ back_url }}">Back to the Manager</a>
+  </div>
+  <video id="preview" autoplay muted playsinline></video>
+  <div class="bar">
+    <select id="cam" aria-label="Camera"></select>
+    <select id="mic" aria-label="Microphone"></select>
+    <button title="Start sending this camera live to Current Events" class="go" id="start" disabled>Start live</button>
+    <button title="Stop the live video" class="stop" id="stop" hidden>Stop live</button>
+  </div>
+  <div><span class="state" id="state">Getting the camera…</span> <span class="muted" id="detail"></span></div>
+  <p class="muted">Keep this page open and the screen on while live. Viewers see it on Current Events about 10 seconds behind.
+    If the Wi-Fi drops for a moment, the pieces are sent again when it is back.</p>
+</div>
+<script>
+(function () {
+  var chunkUrl = {{ chunk_url|tojson }}, stopUrl = {{ stop_url|tojson }}, stateUrl = {{ state_url|tojson }};
+  var video = document.getElementById('preview'), camSel = document.getElementById('cam'), micSel = document.getElementById('mic');
+  var startBtn = document.getElementById('start'), stopBtn = document.getElementById('stop');
+  var stateEl = document.getElementById('state'), detail = document.getElementById('detail');
+  var stream = null, rec = null, n = 0, queue = [], sending = false, live = false, ended = false, wake = null;
+
+  function say(text, cls, more) { stateEl.textContent = text; stateEl.className = 'state ' + (cls || ''); detail.textContent = more || ''; }
+
+  if (!window.isSecureContext || !navigator.mediaDevices || !window.MediaRecorder) {
+    say('This browser cannot send its camera from here.', 'on',
+        !window.isSecureContext ? 'Open the Manager with https://kj6ttn.com (not an IP address) and try again.'
+                                : 'Use Safari on an iPhone or iPad, or Chrome or Edge on Android, Windows or a Mac.');
+    return;
+  }
+
+  async function open() {
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); }
+    var want = {video: camSel.value ? {deviceId: {exact: camSel.value}, width: {ideal: 1280}, height: {ideal: 720}}
+                                    : {facingMode: 'environment', width: {ideal: 1280}, height: {ideal: 720}},
+                audio: micSel.value ? {deviceId: {exact: micSel.value}, echoCancellation: false} : true};
+    stream = await navigator.mediaDevices.getUserMedia(want);
+    video.srcObject = stream;
+  }
+  async function list() {
+    var devs = await navigator.mediaDevices.enumerateDevices();
+    var cams = devs.filter(function (d) { return d.kind === 'videoinput'; });
+    var mics = devs.filter(function (d) { return d.kind === 'audioinput'; });
+    var curCam = stream && stream.getVideoTracks()[0] ? stream.getVideoTracks()[0].getSettings().deviceId : '';
+    var curMic = stream && stream.getAudioTracks()[0] ? stream.getAudioTracks()[0].getSettings().deviceId : '';
+    camSel.innerHTML = ''; micSel.innerHTML = '';
+    cams.forEach(function (d, i) { var o = new Option(d.label || ('Camera ' + (i + 1)), d.deviceId); o.selected = d.deviceId === curCam; camSel.add(o); });
+    mics.forEach(function (d, i) { var o = new Option(d.label || ('Microphone ' + (i + 1)), d.deviceId); o.selected = d.deviceId === curMic; micSel.add(o); });
+  }
+  camSel.onchange = micSel.onchange = function () { if (!live) open().catch(function (e) { say('Camera problem: ' + e.message, 'on'); }); };
+
+  function pickType() {
+    var types = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=h264,opus', 'video/webm', 'video/mp4;codecs=avc1,mp4a', 'video/mp4'];
+    for (var i = 0; i < types.length; i++) { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) return types[i]; }
+    return '';
+  }
+  async function pump() {
+    if (sending) return;
+    sending = true;
+    while (queue.length) {
+      var item = queue[0], r = null;
+      try { r = await fetch(chunkUrl + '?n=' + item.n, {method: 'POST', body: item.blob, credentials: 'same-origin',
+                                                         headers: {'Content-Type': 'application/octet-stream'}}); }
+      catch (e) { r = null; }
+      if (r && r.ok) { queue.shift(); detail.textContent = queue.length > 3 ? (queue.length + ' seconds waiting to send (slow Wi-Fi)') : ''; continue; }
+      if (r && r.status === 410) { queue = []; finish('The live was stopped from the Manager.'); break; }
+      if (r && r.status === 409) { var j = await r.json().catch(function () { return {}; });
+        while (queue.length && queue[0].n < (j.next || 0)) queue.shift(); continue; }
+      if (r && r.status === 401) { say('Logged out', 'on', 'Log in to the Manager again in another tab; this page keeps the pieces meanwhile.'); }
+      else { detail.textContent = 'Wi-Fi problem; sending again…'; }
+      await new Promise(function (res) { setTimeout(res, 2000); });
+    }
+    sending = false;
+  }
+  function finish(text) {
+    live = false; ended = true;
+    if (rec && rec.state !== 'inactive') { try { rec.stop(); } catch (e) {} }
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    if (wake) { try { wake.release(); } catch (e) {} }
+    stopBtn.hidden = true; startBtn.hidden = true;
+    say('Ended.', 'ok', text || '');
+  }
+  startBtn.onclick = async function () {
+    var type = pickType();
+    try { rec = new MediaRecorder(stream, type ? {mimeType: type, videoBitsPerSecond: 2500000, audioBitsPerSecond: 128000} : {}); }
+    catch (e) { say('Cannot record here: ' + e.message, 'on'); return; }
+    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) { queue.push({n: n++, blob: ev.data}); pump(); } };
+    rec.start(1000);
+    live = true;
+    startBtn.hidden = true; stopBtn.hidden = false; camSel.disabled = micSel.disabled = true;
+    say('● LIVE', 'on');
+    try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  };
+  stopBtn.onclick = async function () {
+    if (!confirm('Stop the live?')) return;
+    stopBtn.disabled = true;
+    say('Stopping…', '', 'Sending the last pieces');
+    if (rec && rec.state !== 'inactive') rec.stop();
+    await new Promise(function (res) { setTimeout(res, 1200); });
+    var t0 = Date.now();
+    while (queue.length && Date.now() - t0 < 60000) { await pump(); await new Promise(function (res) { setTimeout(res, 500); }); }
+    var r = await fetch(stopUrl, {method: 'POST', credentials: 'same-origin', headers: {'Accept': 'application/json'}}).catch(function () { return null; });
+    var j = r ? await r.json().catch(function () { return {}; }) : {};
+    finish(j.message || '');
+  };
+  setInterval(function () {
+    if (!live) return;
+    fetch(stateUrl, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.control === 'stop' || j.control === 'stopped') { finish('The live was stopped from the Manager.'); }
+      else if (j.state === 'live') { stateEl.textContent = '● LIVE, viewers can see it'; }
+      else if (j.state === 'error') { say('Problem on the server', 'on', j.error); }
+    }).catch(function () {});
+  }, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (live && document.visibilityState === 'hidden') detail.textContent = 'Keep this page in front: some phones pause the camera otherwise.';
+  });
+
+  open().then(list).then(function () { startBtn.disabled = false; say('Ready. Check the picture, then press Start live.', 'ok'); })
+        .catch(function (e) { say('No camera: ' + e.message, 'on', 'Allow the camera and microphone for this site, then reload.'); });
+})();
+</script>
+</body>
+</html>

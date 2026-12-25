@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Translate</title>
+<meta name="description" content="Translate typed text between languages, or listen to speech or a radio and read it in English. Works with no internet.">
+<style>
+  /* Same palette as the other info pages (2026-10-19). */
+  :root { --bg: #eef1ee; --panel: #ffffff; --ink: #1d2832; --soft: #56646d; --line: #d5dbd7;
+    --teal: #1d5c66; --teal-soft: #dbe9ea; --lamp: #e3a21a; --ok: #2f7d4f; --warn: #a86b00; --bad: #b3261e; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+      --teal: #7cc4cc; --teal-soft: #213840; --lamp: #f0b43a; --ok: #6fcf97; --warn: #f0b43a; --bad: #ff8a80; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; padding-bottom: 64px; }
+  a { color: var(--teal); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+  header.top { padding: 22px 0 4px; }
+  .home { font-size: 15px; text-decoration: none; display: inline-block; padding: 6px 0; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 4px; font-weight: 750; }
+  .lede { color: var(--soft); margin: 0 0 16px; }
+  h2 { font-size: 20px; margin: 0 0 10px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; margin: 0 0 16px; }
+  label { font-size: 14px; color: var(--soft); font-weight: 600; display: block; margin: 0 0 4px; }
+  select, textarea, button { font: inherit; }
+  select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); max-width: 100%; }
+  textarea { width: 100%; min-height: 110px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); resize: vertical; }
+  .row { margin: 0 0 10px; }
+  .row .col { display: inline-block; vertical-align: bottom; margin: 0 10px 8px 0; }
+  button { padding: 10px 18px; border-radius: 12px; border: 0; background: var(--teal); color: #fff; font-weight: 700; cursor: pointer; }
+  button.alt { background: var(--teal-soft); color: var(--ink); }
+  button.stop { background: var(--bad); }
+  button[disabled] { opacity: .5; cursor: default; }
+  .out { white-space: pre-wrap; background: var(--teal-soft); border-radius: 10px; padding: 12px 14px; min-height: 48px; margin: 10px 0 0; }
+  .out:empty::before { content: attr(data-empty); color: var(--soft); }
+  .note { font-size: 14.5px; color: var(--soft); margin: 8px 0 0; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .live { font-size: 15px; margin: 8px 0 0; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; background: var(--bad); margin-right: 6px; vertical-align: middle; }
+  #lines p { margin: 0 0 8px; }
+  #lines p small { color: var(--soft); display: block; }
+  .tick { display: flex; gap: 8px; align-items: center; font-size: 15px; color: var(--ink); font-weight: 400; margin: 2px 0 12px; }
+  .tick input { width: 20px; height: 20px; }
+  .say { padding: 4px 10px; font-size: 14px; margin: 6px 6px 0 0; }
+  #lines p .who { color: var(--soft); font-size: 13px; }
+</style>
+<link rel="icon" href="/info/look/favicon.png">
+<link rel="stylesheet" href="/info/look/station.css">
+<script src="/info/look/station.js"></script>
+</head>
+<body class="st-page">
+<!-- station-look -->
+<div class="st-wrap">
+  <nav class="st-menu" aria-label="Menu" data-st-auto>
+    <h2>Menu</h2>
+    <a href="/info/">Information resources</a>
+    <a href="/forms/login">Staff sign-in</a>
+  </nav>
+  <main class="st-main"><div class="st-inner">
+    <button class="st-toggle" type="button" aria-label="Menu" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <header class="st-header">
+      <a class="st-brand" href="/"><svg viewBox="0 0 132 132" role="img" aria-label="Civil defense badge"><circle cx="66" cy="66" r="65" fill="#003080"/><path d="M66,5 L118,95 L14,95 Z" fill="#ffffff"/><circle cx="66" cy="67" r="22" fill="none" stroke="#c8000c" stroke-width="9.5"/><clipPath id="stCD"><circle cx="66" cy="67" r="26.75"/></clipPath><rect x="61" y="39" width="4.6" height="56" fill="#ffffff"/><rect x="65.6" y="39" width="9" height="56" fill="#c8000c" clip-path="url(#stCD)"/></svg> Communication Center</a>
+      <p class="st-site" data-st-title>Shelter information</p>
+    </header>
+
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="/info/">&larr; Information</a>
+    <h1>Translate</h1>
+    <p class="lede">Type something to translate it, or let your phone listen to someone talking (or a radio) and read it in English. It all runs on this server, with no internet.</p>
+  </header>
+
+  <section class="panel" id="textPanel">
+    <h2>Type to translate</h2>
+    <div class="row">
+      <div class="col"><label for="from">From</label><select id="from"></select></div>
+      <div class="col"><button class="alt" id="swap" type="button" title="Swap languages">&#8646;</button></div>
+      <div class="col"><label for="to">To</label><select id="to"></select></div>
+    </div>
+    <textarea id="src" maxlength="2000" placeholder="Type or paste here"></textarea>
+    <div class="row" style="margin-top:8px"><button id="go" type="button">Translate</button></div>
+    <div class="out" id="result" data-empty="The translation appears here."></div>
+    <div class="row" style="margin-top:6px">
+      <button class="alt say" id="sayResult" type="button" hidden title="Read the translation aloud">&#128266; Say it out loud</button>
+      <span id="voiceCol" hidden><label for="voice" style="display:inline;margin-right:6px">Voice</label>
+        <select id="voice"><option value="female">Female</option><option value="male">Male</option></select></span>
+    </div>
+    <p class="note" id="textNote">Typing works for the languages in the lists. For any other language, use Listen below: it understands about 99 languages, Tagalog and Armenian among them.</p>
+  </section>
+
+  <section class="panel" id="listenPanel">
+    <h2>Listen and translate</h2>
+    <p class="note" style="margin-top:0">Hold your phone near the person speaking or the radio's speaker. After each pause the server writes what it heard, in English. It understands about 99 languages. Nothing is recorded or kept.</p>
+    <div class="row">
+      <div class="col"><label for="also">Also show it in</label><select id="also"><option value="">(English only)</option></select></div>
+      <div class="col" id="qualityCol" hidden><label for="quality">Listening</label>
+        <select id="quality"><option value="">Faster</option><option value="better">More accurate (slower)</option></select></div>
+    </div>
+    <label class="tick"><input type="checkbox" id="orig"> Also show the words in the speaker's own language (takes longer)</label>
+    <p class="note" id="micHelp" hidden style="border:2px solid #b45309;border-radius:8px;padding:10px;font-size:1.05rem"></p>
+    <button id="listen" type="button">Start listening</button>
+    <p class="live" id="live"></p>
+    <div class="out" id="lines" data-empty="What was said appears here, newest at the top."></div>
+    <p class="note" id="listenNote"></p>
+  </section>
+  <p class="note">Translations by machine: good for the gist, not for medical or legal wording. Ask a radio operator if something matters.
+    "Say it out loud" uses the server's voices for English (a female and a male one), and this phone's own voice
+    for every other language.</p>
+</div>
+<script>
+(function () {
+  var NAMES = { auto: 'Detect the language', en: 'English', es: 'Spanish', zh: 'Chinese', ko: 'Korean', vi: 'Vietnamese',
+    tl: 'Tagalog', hy: 'Armenian', ru: 'Russian', ar: 'Arabic', fa: 'Farsi (Persian)', ja: 'Japanese', fr: 'French' };
+  // The phone's voice for each language (2026-10-25): what speechSynthesis calls it.
+  var LOCALE = { en: 'en-US', es: 'es-US', zh: 'zh-CN', ko: 'ko-KR', vi: 'vi-VN', tl: 'fil-PH', hy: 'hy-AM', ru: 'ru-RU',
+    ar: 'ar-SA', fa: 'fa-IR', ja: 'ja-JP', fr: 'fr-FR' };
+  var $ = function (id) { return document.getElementById(id); };
+  var langs = [];
+
+  function fill(sel, list, withAuto, first) {
+    sel.innerHTML = first || '';
+    if (withAuto) { sel.appendChild(new Option(NAMES.auto, 'auto')); }
+    for (var i = 0; i < list.length; i++) { sel.appendChild(new Option(list[i].name || NAMES[list[i].code] || list[i].code, list[i].code)); }
+  }
+
+  // ---- saying it out loud (the phone's own voices; no server, no internet) ----
+  // 5 Nov 2026: the phone's voices rarely say if they are female or male; their names often do.
+  var MALE = /\bmale\b|\bman\b|david|mark|guy|james|george|daniel|alex|thomas|jorge|diego|pablo|juan|carlos|kangkang|yunxi|yunyang|yunjian|liang|dmitri|pavel|hamed|naayf|an\b|minh|hoang|takumi|keita|ichiro|injoon|hyunsu|paul|henri|antonio/i;
+  var FEMALE = /female|woman|zira|hazel|susan|samantha|victoria|karen|moira|tessa|helena|laura|sabina|monica|paulina|huihui|yaoyao|xiaoxiao|ting-ting|tingting|mei-jia|sin-ji|irina|milena|hoda|zeina|dariush|linh|hoaimy|haruka|ayumi|kyoko|heami|yuna|julie|amelie|hortense|elena|lucia|marisol|siri/i;
+  function voiceFor(lang, gender) {
+    if (!window.speechSynthesis) { return null; }
+    var want = (LOCALE[lang] || lang).toLowerCase(), short = want.split('-')[0], vs = speechSynthesis.getVoices() || [];
+    var exact = [], near = [];
+    for (var i = 0; i < vs.length; i++) {
+      var l = String(vs[i].lang || '').toLowerCase().replace('_', '-');
+      if (l === want) { exact.push(vs[i]); } else if (l.split('-')[0] === short) { near.push(vs[i]); }
+    }
+    var all = exact.concat(near);
+    if (!all.length) { return null; }
+    var re = gender === 'male' ? MALE : FEMALE, other = gender === 'male' ? FEMALE : MALE;
+    for (var j = 0; j < all.length; j++) { if (re.test(all[j].name) && !(gender === 'male' && FEMALE.test(all[j].name))) { return all[j]; } }
+    for (var k = 0; k < all.length; k++) { if (!other.test(all[k].name)) { return all[k]; } }
+    return all[0];
+  }
+  // Voices on the server (2026-10-25): one female and one male per language where they exist.
+  var serverVoices = {}, player = null;
+  var SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  function base(l) { return String(l || '').split('-')[0].split('_')[0].toLowerCase(); }
+  function say(text, lang, noteEl) {
+    var b = base(lang), have = serverVoices[b], want = $('voice').value || 'female';
+    if (!(have && have.length && window.Audio && window.fetch && window.URL && URL.createObjectURL)) { phoneSay(text, lang, noteEl); return; }
+    if (!player) { player = new Audio(); }
+    try { player.src = SILENT; var p0 = player.play(); if (p0 && p0.catch) { p0.catch(function () {}); } } catch (e) {}  // unlocks sound on the tap (iPhone)
+    if (have.indexOf(want) < 0) {
+      noteEl.textContent = 'There is no ' + want + ' ' + (NAMES[b] || b) + ' voice on the server, so the ' + have[0] + ' one is used.';
+    }
+    fetch('/translate/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, lang: b, voice: want }) })
+      .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.blob(); })
+      .then(function (bl) {
+        player.src = URL.createObjectURL(bl);
+        var p1 = player.play();
+        if (p1 && p1.catch) { p1.catch(function () { noteEl.textContent = 'Tap "Say it out loud" again to hear it.'; }); }
+      })
+      .catch(function () { phoneSay(text, lang, noteEl); });
+  }
+  function phoneSay(text, lang, noteEl) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      noteEl.textContent = 'This phone cannot read text aloud.'; return;
+    }
+    var want = $('voice').value || 'female';
+    var u = new SpeechSynthesisUtterance(text), v = voiceFor(lang, want);
+    u.lang = LOCALE[lang] || lang;
+    if (v) {
+      u.voice = v;
+      var isWanted = (want === 'male' ? MALE : FEMALE).test(v.name) && !(want === 'male' && FEMALE.test(v.name));
+      noteEl.textContent = 'This uses your phone\'s own ' + (NAMES[lang] || lang) + ' voice (' + v.name + ').' +
+        (isWanted ? '' : ' Your phone may not have a ' + want + ' ' + (NAMES[lang] || lang) + ' voice; the server has Female and Male voices for English only.');
+    }
+    else { noteEl.textContent = 'This phone has no ' + (NAMES[lang] || lang) + ' voice, so it may not read it aloud. Show the screen instead.'; }
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }
+  function sayButton(text, lang, noteEl) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'alt say'; b.title = 'Read this aloud';
+    b.textContent = '\uD83D\uDD0A ' + (NAMES[lang] || lang);
+    b.onclick = function () { say(text, lang, noteEl); };
+    return b;
+  }
+  if (window.speechSynthesis && speechSynthesis.getVoices) { speechSynthesis.getVoices(); }   // some phones load voices late
+  try { var kept = localStorage.getItem('kj-voice'); if (kept === 'male' || kept === 'female') { $('voice').value = kept; } } catch (e) {}
+  $('voice').onchange = function () { try { localStorage.setItem('kj-voice', $('voice').value); } catch (e) {} };
+
+  function status() {
+    fetch('/translate/api/status', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {
+      langs = s.languages || [];
+      if (!langs.length) {
+        $('textNote').innerHTML = '<span class="warn">The text translator is not switched on yet.</span> Listening still works.';
+        $('go').disabled = true;
+      } else {
+        fill($('from'), langs, true); fill($('to'), langs, false);
+        $('from').value = 'auto'; $('to').value = 'en';
+        fill($('also'), langs.filter(function (l) { return l.code !== 'en'; }), false, '<option value="">(English only)</option>');
+      }
+      if (s.better) { $('qualityCol').hidden = false; }
+      serverVoices = s.voices || {};
+      for (var k in serverVoices) { if (serverVoices.hasOwnProperty(k)) { $('voiceCol').hidden = false; break; } }
+      if (!s.listen) { $('listenNote').innerHTML = '<span class="warn">Listening is not ready yet: the speech model is not on the server.</span>'; $('listen').disabled = true; }
+    }).catch(function () { $('textNote').innerHTML = '<span class="bad">The translator service is not answering.</span>'; });
+  }
+
+  $('swap').onclick = function () {
+    var f = $('from').value, t = $('to').value;
+    if (f === 'auto') { return; }
+    $('from').value = t; $('to').value = f;
+  };
+  // 5 Nov 2026: "Say it out loud" translates first when the text or languages changed since the last translation.
+  var last = null;   // {q, from, to, text}
+  function translate(then) {
+    var q = $('src').value;
+    if (!q.replace(/\s/g, '')) { return; }
+    var from = $('from').value, target = $('to').value;
+    if (last && last.q === q && last.from === from && last.to === target && last.text) { if (then) { then(last.text, target); } return; }
+    $('go').disabled = true; $('result').textContent = 'Translating...';
+    fetch('/translate/api/text', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: q, source: from, target: target }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        $('result').textContent = d.text || d.error || '';
+        last = d.text ? { q: q, from: from, to: target, text: d.text } : null;
+        if (d.text && then) { then(d.text, target); }
+      }).catch(function () { $('result').textContent = 'Could not reach the translator.'; })
+      .then(function () { $('go').disabled = false; });
+  }
+  $('go').onclick = function () { translate(null); };
+  $('sayResult').onclick = function () { translate(function (text, target) { say(text, target, $('textNote')); }); };
+  $('src').oninput = function () { $('sayResult').hidden = !$('src').value.replace(/\s/g, ''); };
+
+  // ---- listening: clips end at a pause (2026-10-25), so words are not cut in half ----
+  var stream = null, recorder = null, on = false, timer = null, ctx = null, analyser = null, buf = null, poll = null;
+  var MIN_MS = 4000, MAX_MS = 12000, QUIET_MS = 700, FALLBACK_MS = 8000;
+  var clipStart = 0, lastLoud = 0, voiced = false, floor = 0.01, waiting = 0;
+  function mime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) { return ''; }
+    var c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    for (var i = 0; i < c.length; i++) { if (MediaRecorder.isTypeSupported(c[i])) { return c[i]; } }
+    return '';
+  }
+  function small(text, cls) { var s = document.createElement('small'); s.textContent = text; if (cls) { s.className = cls; } return s; }
+  function addLine(d, to) {
+    var p = document.createElement('p'), note = $('listenNote');
+    p.appendChild(document.createTextNode(d.text));
+    if (d.translated) { p.appendChild(small(d.translated)); }
+    if (d.original) { p.appendChild(small('said: ' + d.original)); }
+    if (d.heard) { p.appendChild(small('heard: ' + (NAMES[d.heard] || d.heard) + (d.model === 'better' ? ' (more accurate)' : ''), 'who')); }
+    p.appendChild(sayButton(d.text, 'en', note));
+    if (d.translated && to) { p.appendChild(sayButton(d.translated, to, note)); }
+    $('lines').insertBefore(p, $('lines').firstChild);
+  }
+  function send(blob) {
+    if (!blob || blob.size < 2000) { return; }
+    var to = $('also').value, q = [];
+    if (to) { q.push('to=' + encodeURIComponent(to)); }
+    if ($('orig').checked) { q.push('orig=1'); }
+    if ($('quality').value) { q.push('q=' + $('quality').value); }
+    waiting++; showLive();
+    fetch('/translate/api/listen' + (q.length ? '?' + q.join('&') : ''), { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d.error) { $('listenNote').textContent = d.error; return; }
+        $('listenNote').textContent = '';
+        if (d.text) { addLine(d, to); }
+      }).catch(function () { $('listenNote').textContent = 'Could not reach the server; still listening.'; })
+      .then(function () { waiting--; showLive(); });
+  }
+  function showLive() {
+    if (!on) { $('live').textContent = ''; return; }
+    $('live').innerHTML = '<span class="dot"></span>Listening' + (waiting ? '&hellip; working on what was just said' : '&hellip; text appears after each pause') + '.';
+  }
+  function level() {
+    analyser.getByteTimeDomainData(buf);
+    var sum = 0;
+    for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+    return Math.sqrt(sum / buf.length);
+  }
+  function watch() {
+    if (!recorder || recorder.state !== 'recording') { return; }
+    var now = Date.now(), r = level();
+    floor = r < floor ? r : floor * 0.995 + r * 0.005;            // the background (radio hiss) level
+    if (r > Math.max(0.015, floor * 2.2)) { lastLoud = now; voiced = true; }
+    var len = now - clipStart;
+    if (len >= MAX_MS || (len >= MIN_MS && voiced && now - lastLoud >= QUIET_MS)) { recorder.stop(); }
+  }
+  function clip() {
+    if (!on) { return; }
+    var type = mime(), chunks = [];
+    try { recorder = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); }
+    catch (e) { stopAll('This browser cannot record sound.'); return; }
+    voiced = !analyser;                                             // without the level meter, send every clip
+    clipStart = Date.now(); lastLoud = clipStart;
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) { chunks.push(e.data); } };
+    recorder.onstop = function () {
+      if (voiced) { send(new Blob(chunks, { type: recorder.mimeType || type })); }   // silence is not sent
+      clip();
+    };
+    recorder.start();
+    if (!analyser) { timer = setTimeout(function () { if (recorder && recorder.state === 'recording') { recorder.stop(); } }, FALLBACK_MS); }
+  }
+  function stopAll(msg) {
+    on = false; clearTimeout(timer); clearInterval(poll); poll = null;
+    try { if (recorder && recorder.state === 'recording') { recorder.onstop = function () {}; recorder.stop(); } } catch (e) {}
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    try { if (ctx && ctx.close) { ctx.close(); } } catch (e) {}
+    ctx = null; analyser = null;
+    $('listen').textContent = 'Start listening'; $('listen').className = ''; showLive();
+    if (msg) { $('listenNote').textContent = msg; }
+  }
+  $('listen').onclick = function () {
+    if (on) { stopAll(''); return; }
+    if (!window.isSecureContext) {
+      $('listenNote').innerHTML = 'Phones only allow the microphone in the browser on the secure page. ' + OPEN_LINK;
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      $('listenNote').innerHTML = 'This window cannot use the microphone. ' + OPEN_LINK + ' Typing still works here.';
+      return;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    try { if (AC) { ctx = new AC(); } } catch (e) { ctx = null; }       // made on the tap, so phones allow it
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } }).then(function (s) {
+      stream = s; on = true; floor = 0.01;
+      try {
+        if (ctx) {
+          analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+          buf = new Uint8Array(analyser.fftSize);
+          ctx.createMediaStreamSource(s).connect(analyser);
+          if (ctx.resume) { ctx.resume(); }
+          poll = setInterval(watch, 100);
+        }
+      } catch (e) { analyser = null; }
+      $('listen').textContent = 'Stop listening'; $('listen').className = 'stop';
+      showLive();
+      clip();
+    }).catch(function () { $('listenNote').textContent = 'The microphone was not allowed. Allow it in the browser and try again.'; });
+  };
+  // 15 Nov 2026 park test: Samsung's "Sign in to network" window (and the plain http page) cannot use the
+  // microphone. Say so before anyone presses Start listening, with a big way out to the phone's own browser.
+  var OPEN_LINK = '<a href="https://kj6ttn.com/info/translate/" target="_blank" rel="noopener" ' +
+    'style="display:inline-block;margin:6px 0;padding:10px 16px;border-radius:8px;background:#12306b;color:#fff;' +
+    'font-weight:700;text-decoration:none">Open in your browser</a>';
+  (function () {
+    var noMic = !window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
+      !window.MediaRecorder;
+    if (noMic) {
+      $('micHelp').innerHTML = '<strong>To use the microphone,</strong> open this page in your phone\u2019s browser ' +
+        '(Chrome, Samsung Internet or Safari). This window does not allow the microphone.<br>' + OPEN_LINK +
+        '<br>Typing to translate works here.';
+      $('micHelp').hidden = false;
+    }
+  })();
+  status();
+})();
+</script>
+    <footer class="st-foot"><a href="/info/source/">Source code and licence</a></footer>
+  </div></main>
+</div>
+</body>
+</html>

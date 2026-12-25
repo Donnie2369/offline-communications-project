@@ -1,0 +1,344 @@
+{# Backups card (2026-10-15). Data from backup_view.summary(). #}
+<div class="card mb-4" id="backupCard" data-fold="backups">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-archive"></i> Backups</strong>
+    {% if bk.working %}<span class="badge bg-primary">Making a backup</span>
+    {% elif bk.backups %}<span class="badge bg-success">Last: {{ bk.backups[0].made|ktime }}</span>
+    {% else %}<span class="badge bg-warning text-dark">No backup yet</span>{% endif %}
+  </div>
+  <div class="card-body fold-body">
+    {% if not is_admin %}
+    <p class="text-muted mb-0">Backups hold passwords, so only an admin can make or download them.</p>
+    {% else %}
+    {# Two choices side by side (2026-10-16). #}
+    <div class="row g-2 mb-3">
+      <div class="col-md-6">
+        <div class="border rounded p-2 h-100">
+          <form method="POST" action="{{ url_for('backup.make_system') }}" class="mb-1">{{ csrf_field() if csrf_field is defined else '' }}
+            <button title="Back up the server settings and program files now" class="btn btn-primary btn-sm w-100" {% if bk.working or bk.pending %}disabled{% endif %}>
+              <i class="bi bi-gear"></i> System backup</button>
+          </form>
+          <div class="small text-muted" title="Settings, saved messages and records, Pat, the website pages, the code and how every service is run. Download it to a laptop or stick.">System files only (a few hundred MB): settings, messages, Pat, Grav, code.</div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="border rounded p-2 h-100" id="dataBackup">
+{% include 'backup/_data_box.html' %}
+        </div>
+      </div>
+    </div>
+
+<div id="backupDrives">
+{% include 'backup/_drives.html' %}
+</div>
+
+    {# Tightened (2026-10-18 22:34): explanations fold away, buttons and state stay in view. #}
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-1">
+      <h6 class="mb-0">System backups</h6>
+      <span class="small text-warning-emphasis"><i class="bi bi-shield-exclamation"></i> No passphrase: keep copies where only you can get at them.</span>
+    </div>
+    <details class="small text-muted mb-2"><summary>About system backups</summary>
+      Enough to rebuild this server on a new computer. The library, File Browser's files and the Recovery Kit are
+      not in it but are listed by name, so they can be copied back from the data backup or downloaded again.
+      Inside is <code>RESTORE.txt</code> with the steps. The file has no passphrase, so it holds the passwords in
+      readable form. Keep the copies somewhere only you can get at (not a shared stick).
+    </details>
+    {% if not bk.available %}
+    <p class="text-warning small"><i class="bi bi-exclamation-triangle"></i> The backup helper has not started yet.</p>
+    {% elif not bk.alive %}
+    <p class="text-warning small"><i class="bi bi-exclamation-triangle"></i> The backup helper last reported {{ bk.updated|ktime }}; it may be stopped.</p>
+    {% endif %}
+    {% if bk.working or bk.pending %}
+    <p class="small"><span class="spinner-border spinner-border-sm text-primary"></span>
+      {% if bk.working %}Working: {{ bk.step }}{% else %}Waiting for the helper to start{% endif %}. Reload the page in a minute.</p>
+    {% endif %}
+    {% if bk.error %}<div class="alert alert-danger py-2 small">The last try failed: {{ bk.error }}</div>{% endif %}
+    <p class="small text-muted mb-2">The last 5 are kept here{% if bk.free %}; {{ bk.free }} free{% endif %}.</p>
+    {% if bk.backups %}
+    {# One line (2026-10-18): the newest backup, and the older ones in a drop-down. #}
+    {% set b = bk.backups[0] %}
+    <div class="d-flex flex-wrap align-items-center gap-2 border rounded p-2 small mb-2" id="sysBackupNewest">
+      <span><strong>Newest:</strong> {{ b.made|ktime }}{% if b.by %} <span class="text-muted">by {{ b.by }}</span>{% endif %}</span>
+      <span class="text-muted">&middot; {{ b.size }} &middot;</span>
+      {% if b.warnings or b.missing %}
+      <details class="d-inline"><summary class="d-inline">{{ b.warnings|length }} warning{% if b.warnings|length != 1 %}s{% endif %}{% if b.missing %}, {{ b.missing|length }} not on this server{% endif %}</summary>
+        <ul class="mb-0">{% for w in b.warnings %}<li>{{ w }}</li>{% endfor %}
+          {% for m in b.missing %}<li class="text-muted">Not on this server: {{ m }}</li>{% endfor %}</ul>
+      </details>
+      {% else %}<span class="text-success">Complete</span>{% endif %}
+      <a title="Download this backup to this computer" class="btn btn-outline-secondary btn-sm ms-auto" href="{{ url_for('backup.download', name=b.name) }}"><i class="bi bi-download"></i> Download</a>
+    </div>
+    {% if bk.backups|length > 1 %}
+    <form method="GET" action="{{ url_for('backup.download_pick') }}" class="d-flex flex-wrap align-items-center gap-2 small mb-3" id="sysBackupOlder">
+      <label for="sysBackupPick" class="text-muted mb-0">Older ({{ bk.backups|length - 1 }}):</label>
+      <select class="form-select form-select-sm w-auto" name="name" id="sysBackupPick">
+        {% for o in bk.backups[1:] %}
+        <option value="{{ o.name }}" class="ktime" data-utc="{{ o.made|kiso }}">{{ o.made|kplain }} &middot; {{ o.size }} &middot; {% if o.warnings or o.missing %}{{ o.warnings|length }} warning{% if o.warnings|length != 1 %}s{% endif %}{% if o.missing %}, {{ o.missing|length }} not on this server{% endif %}{% else %}complete{% endif %}</option>
+        {% endfor %}
+      </select>
+      <button title="Download this backup to this computer" class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-download"></i> Download</button>
+    </form>
+    {% else %}<div class="mb-3"></div>{% endif %}
+    {% endif %}
+
+    {% set bx = bk.boxes %}
+    <details id="deviceSettings" class="mb-2" {% if bk.device_last or (bx.stale) %}open{% endif %}>
+    <summary><h6 class="d-inline">Network device settings</h6>
+      <span class="small text-muted">{% if bx.rows %}{{ bx.count }} box{{ 'es' if bx.count != 1 }} saved{% if bx.newest %}, newest {{ bx.newest }}{% endif %}{% else %}none saved yet{% endif %}</span>
+      {% if bx.stale %}<span class="badge bg-warning text-dark ms-1">{{ bx.stale }} to save again</span>{% endif %}</summary>
+    <p class="small text-muted mb-2 mt-1">
+      The networks, Wi-Fi, firewall and speed rules live on the network boxes themselves (UniFi gateway, AREDN node,
+      MikroTik router, switches, phones, the Winlink gateway PC). Download each one's settings file from the box and
+      add it here; it goes into the next system backup. The newest {{ bk.device_keep }} of each box are kept. These files hold network passwords.
+    </p>
+    <form method="POST" action="{{ url_for('backup.add_device') }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-2" id="deviceForm">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="col-sm-4 col-lg-3">
+        <label class="form-label small mb-1" for="devKind">Device</label>
+        <select class="form-select form-select-sm" name="kind" id="devKind">
+          {% for k, label, ends, where, how in bk.device_kinds %}
+          <option value="{{ k }}" data-ends="{{ ends }}" data-where="{{ where }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-4 col-lg-3">
+        <label class="form-label small mb-1" for="devName">Name <span class="text-muted" id="devNameHint">(optional)</span></label>
+        <input class="form-control form-control-sm" name="name" id="devName" maxlength="40" placeholder="e.g. Field kit switch" list="devNames" autocomplete="off">
+        <datalist id="devNames">{% for n in bk.boxes.names %}<option value="{{ n }}">{% endfor %}</datalist>
+      </div>
+      <div class="col-sm-4 col-lg-4">
+        <label class="form-label small mb-1" for="devFile">Settings file</label>
+        <input class="form-control form-control-sm" type="file" name="file" id="devFile">
+      </div>
+      <div class="col-lg-2"><button title="Add the settings file saved from a network device" class="btn btn-outline-primary btn-sm w-100" id="devSend"><i class="bi bi-upload"></i> Add file</button></div>
+      <div class="col-12 small text-muted" id="devWhere" aria-live="polite"></div>
+      <div class="col-12 d-none" id="devProgressBox">
+        <div class="progress" style="height: 1.25rem" role="progressbar" aria-label="Upload progress"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="devProgress">
+          <div class="progress-bar progress-bar-striped progress-bar-animated" id="devProgressBar" style="width: 0%">0 %</div>
+        </div>
+        <div class="small text-muted mt-1" id="devProgressText">Sending&hellip; keep this page open.</div>
+      </div>
+      <div class="col-12"><div class="alert d-none py-1 px-2 small mb-0" id="devMsg" role="status" aria-live="polite"></div></div>
+    </form>
+    <script>
+      (function () {
+        var form = document.getElementById('deviceForm');
+        var kind = document.getElementById('devKind'), file = document.getElementById('devFile');
+        var where = document.getElementById('devWhere'), hint = document.getElementById('devNameHint');
+        var nameBox = document.getElementById('devName'), send = document.getElementById('devSend');
+        var box = document.getElementById('devProgressBox'), bar = document.getElementById('devProgressBar');
+        var barWrap = document.getElementById('devProgress'), barText = document.getElementById('devProgressText');
+        var msg = document.getElementById('devMsg');
+        var MAX = {{ device_max|default(200000000) }}, WINLINK_MIN = {{ winlink_min|default(50000) }};
+        var SCRIPTS = ['.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.wsf', '.exe', '.msi', '.com', '.scr', '.lnk', '.url', '.reg'];
+        var PING = {{ url_for('manager', tab='system')|tojson }};
+        var busy = false;
+        function show() {
+          var o = kind.options[kind.selectedIndex];
+          var ends = o.getAttribute('data-ends');
+          if (ends === 'any file') { file.removeAttribute('accept'); } else { file.setAttribute('accept', ends.split(', ').join(',')); }
+          where.textContent = 'Accepted: ' + o.getAttribute('data-ends') + '. Where to get it: ' + o.getAttribute('data-where') + '.';
+          hint.textContent = (kind.value === 'other' || kind.value === 'grandstream') ? '(needed)' : '(optional)';
+        }
+        kind.addEventListener('change', show);
+        show();
+
+        function mb(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB'; }
+        function say(ok, text) {
+          msg.className = 'alert py-1 px-2 small mb-0 ' + (ok === true ? 'alert-success' : ok === false ? 'alert-danger' : 'alert-info');
+          msg.textContent = text;
+        }
+        function done() {
+          busy = false; send.disabled = false; box.classList.add('d-none');
+          window.removeEventListener('beforeunload', guard);
+        }
+        function guard(e) { if (busy) { e.preventDefault(); e.returnValue = ''; } }
+        function endsWithAny(n, list) { n = n.toLowerCase(); for (var i = 0; i < list.length; i++) { if (n.slice(-list[i].length) === list[i]) { return list[i]; } } return ''; }
+
+        // Checks that need nothing from the server: said here at once, nothing is sent.
+        function check(f) {
+          var o = kind.options[kind.selectedIndex], label = o.textContent.trim(), ends = o.getAttribute('data-ends');
+          if (!f) { return 'Choose the ' + label + ' settings file first.'; }
+          var s = endsWithAny(f.name, SCRIPTS);
+          if (s) {
+            return 'Not sent: "' + f.name + '" is a program, script or shortcut (' + s + '), not a settings backup. ' +
+                   'On the Winlink gateway, double-click C:\\RMS\\Backup Gateway.bat and add the "Winlink Gateway Backup ....zip" it puts on the Desktop.';
+          }
+          if (ends !== 'any file' && !endsWithAny(f.name, ends.split(', '))) {
+            return 'Not sent: wrong file type for ' + label + '. It takes ' + ends + '. "Other device" takes any file.';
+          }
+          if ((kind.value === 'other' || kind.value === 'grandstream') && !nameBox.value.trim()) {
+            return 'Not sent: give the device a name (for example "Phone GXP2140 main") so the file can be found later.';
+          }
+          if (f.size === 0) { return 'Not sent: "' + f.name + '" is empty (0 bytes).'; }
+          if (f.size > MAX) { return 'Not sent: "' + f.name + '" is ' + mb(f.size) + ', over the ' + mb(MAX) + ' limit.'; }
+          if (kind.value === 'winlink' && f.size < WINLINK_MIN) {
+            return 'Not sent: "' + f.name + '" is only ' + mb(f.size) + ', far too small for a Winlink gateway backup (normally many MB). ' +
+                   'It may be the backup script zipped by mistake. On the gateway, double-click C:\\RMS\\Backup Gateway.bat and add the zip it puts on the Desktop.';
+          }
+          return '';
+        }
+        // Can this computer read the file at all?  (Edge's "can't reach this page", ERR_ACCESS_DENIED, 2026-10-18.)
+        function readable(f) {
+          return new Promise(function (ok, bad) {
+            var r = new FileReader();
+            r.onload = function () { ok(); };
+            r.onerror = function () { bad(r.error); };
+            try { r.readAsArrayBuffer(f.slice(0, 65536)); } catch (e) { bad(e); }
+          });
+        }
+        var CANT_READ = 'Not sent: this computer could not read "%s". Usually a program still has it open (a backup still ' +
+                        'being made, or RMS/VARA writing to it), or it is stored only in OneDrive, not on this computer. ' +
+                        'Wait for the backup to finish, close programs using it, copy it to the Desktop, and try again.';
+
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (busy) { return; }
+          var f = file.files && file.files[0];
+          var problem = check(f);
+          if (problem) { say(false, problem); return; }
+          busy = true; send.disabled = true;
+          say(null, 'Checking the file\u2026');
+          readable(f).then(function () { upload(f); }, function () { done(); say(false, CANT_READ.replace('%s', f.name)); });
+        });
+
+        function upload(f) {
+          var xhr = new XMLHttpRequest();
+          var started = Date.now();
+          window.addEventListener('beforeunload', guard);
+          box.classList.remove('d-none'); bar.style.width = '0%'; bar.textContent = '0 %';
+          say(null, 'Sending "' + f.name + '" (' + mb(f.size) + ')\u2026');
+          xhr.upload.onprogress = function (ev) {
+            if (!ev.lengthComputable) { return; }
+            var pct = Math.floor(ev.loaded * 100 / ev.total);
+            bar.style.width = pct + '%'; bar.textContent = pct + ' %'; barWrap.setAttribute('aria-valuenow', pct);
+            var secs = (Date.now() - started) / 1000, left = '';
+            if (secs > 2 && ev.loaded > 0 && pct < 100) {
+              var rest = Math.round((ev.total - ev.loaded) * secs / ev.loaded);
+              left = ', about ' + (rest >= 90 ? Math.round(rest / 60) + ' min' : rest + ' s') + ' left';
+            }
+            barText.textContent = pct < 100 ? mb(ev.loaded) + ' of ' + mb(ev.total) + left + '. Keep this page open.'
+                                            : 'All sent. The server is checking and saving it\u2026';
+          };
+          xhr.onload = function () {
+            var data = null;
+            try { data = JSON.parse(xhr.responseText); } catch (err) { data = null; }
+            done();
+            if (xhr.status === 200 && data && typeof data.ok === 'boolean') {
+              say(data.ok, data.text + (data.ok ? ' Updating the list\u2026' : ''));
+              if (data.ok) { setTimeout(function () { window.location.href = PING + '#backupCard'; window.location.reload(); }, 1500); }
+            } else if (data && data.ok === false && (data.error || data.text)) {
+              say(false, data.error || data.text);   // e.g. 507: the space kept free for messages
+            } else if (xhr.status === 413) {
+              say(false, 'Not added: the server refused "' + f.name + '" as too big (' + mb(f.size) + '). Nothing was saved.');
+            } else if (xhr.status === 200) {
+              say(false, 'Not added: your Manager login seems to have timed out. Log in again, then add the file again.');
+            } else {
+              say(false, 'Not added: the server had a problem saving "' + f.name + '" (error ' + xhr.status + '). Nothing was ' +
+                         'saved. Try once more; if it happens again, note the time and check the Manager log.');
+            }
+          };
+          xhr.onerror = function () {
+            // Was it this computer (file locked/changed mid-send) or the server/network?  Ask the server.
+            fetch(PING, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
+              done();
+              say(false, 'Not added: the upload of "' + f.name + '" stopped partway, but the server is answering, so the ' +
+                         'problem is on this computer: the file probably changed or was locked while being sent, or it is ' +
+                         'in OneDrive. Copy it to the Desktop and try again. Nothing was saved.');
+            }, function () {
+              done();
+              say(false, 'Not added: the server cannot be reached right now (network down, or the server is restarting). ' +
+                         'Nothing was saved. Check the network, wait a minute, and try again.');
+            });
+          };
+          xhr.onabort = function () { done(); say(false, 'Upload cancelled. Nothing was saved.'); };
+          xhr.open('POST', form.action);
+          xhr.setRequestHeader('X-Requested-With', 'kj6ttn-upload');
+          xhr.send(new FormData(form));
+        }
+      })();
+    </script>
+    {% if bk.device_last %}
+    <div class="alert {{ 'alert-success' if bk.device_last.ok else 'alert-danger' }} py-1 px-2 small" id="deviceResult">
+      <i class="bi {{ 'bi-check-circle' if bk.device_last.ok else 'bi-x-circle' }}"></i> {{ bk.device_last.text }}
+      {% if bk.device_last.file %}<span class="text-muted">(you sent: {{ bk.device_last.file }}; {{ bk.device_last.at|ktime }})</span>{% endif %}
+    </div>
+    {% endif %}
+    {% set bx = bk.boxes %}
+    {% if bx.rows %}
+    {# One line per box, folded closed (2026-10-18). #}
+    <details class="mb-3" id="deviceList">
+      <summary class="small">{{ bx.count }} box{{ 'es' if bx.count != 1 }} saved{% if bx.newest %}, newest {{ bx.newest }}, oldest {{ bx.oldest }}{% endif %}
+        {% if bx.stale %}<span class="badge bg-warning text-dark ms-1">{{ bx.stale }} older than {{ bx.stale_days }} days: save {{ 'it' if bx.stale == 1 else 'them' }} again</span>{% endif %}</summary>
+      <div class="table-responsive">
+      <table class="table table-sm small align-middle mb-0 mt-1">
+        <thead><tr><th>Device</th><th>Name</th><th>Newest (<span class="ktzh">UTC</span>)</th><th>Size</th><th></th></tr></thead>
+        <tbody>
+          {% for g in bx.rows %}{% set d = g.newest %}
+          <tr class="{{ 'table-warning' if g.stale }}">
+            <td>{{ g.label }}</td>
+            <td>{{ g.name }}{% if d.old %} <span class="text-muted">(.unf, added before 2026-10-16)</span>{% endif %}
+              {% if g.renamable %}
+              <details class="d-inline ms-1"><summary class="d-inline text-muted small" title="Rename, or merge into another box of the same kind">rename</summary>
+                <form method="POST" action="{{ url_for('backup.rename_device') }}" class="d-flex gap-1 mt-1">{{ csrf_field() if csrf_field is defined else '' }}
+                  <input type="hidden" name="kind" value="{{ g.kind }}"><input type="hidden" name="old" value="{{ g.slug }}">
+                  <input class="form-control form-control-sm" name="new" value="{{ g.name }}" maxlength="40" list="devNames" aria-label="New name for {{ g.name }}">
+                  <button title="Save the new name" class="btn btn-sm btn-outline-primary" type="submit">Rename</button>
+                </form></details>
+              {% endif %}</td>
+            <td class="text-nowrap">{{ d.added|ktime }}{% if g.stale %} <span class="text-warning-emphasis">({{ g.age_days }} days)</span>{% endif %}</td>
+            <td>{{ d.size }}</td>
+            <td class="text-end text-nowrap">{% if not d.old %}<a href="{{ url_for('backup.device_download', kind=d.kind, name=d.file) }}">Download</a>{% endif %}
+              {% if g.older %}
+              <details class="d-inline-block text-start ms-2"><summary class="small text-muted">{{ g.older[:bk.device_keep - 1]|length }} older</summary>
+                <ul class="list-unstyled mb-0">{% for o in g.older[:bk.device_keep - 1] %}
+                  <li>{{ o.added }} &middot; {{ o.size }}{% if not o.old %} &middot; <a href="{{ url_for('backup.device_download', kind=o.kind, name=o.file) }}">Download</a>{% endif %}</li>{% endfor %}</ul>
+              </details>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {% else %}<p class="small text-warning mb-3">No network device settings file yet.</p>{% endif %}
+    </details>
+
+    {% endif %}
+  </div>
+{% if is_admin %}
+<script>
+/* Live updates (2026-10-20): the data backup box and the drives list refresh themselves,
+   every 5 s while a backup runs and every 20 s otherwise, without reloading the page. Open fold-outs
+   stay open; nothing is replaced while you are typing in it. */
+(function () {
+  var URL = {{ url_for('backup.live')|tojson }};
+  var ids = ['dataBackup', 'backupDrives'];
+  var working = {{ 'true' if (data.working or data.pending) else 'false' }};
+  function openState(el) { return Array.prototype.map.call(el.querySelectorAll('details'), function (d) { return d.open; }); }
+  function swap(id, html) {
+    var el = document.getElementById(id);
+    if (!el || html == null) return;
+    var a = document.activeElement;
+    if (a && el.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;   // being typed in
+    if (el.innerHTML === html) return;
+    var open = openState(el);
+    el.innerHTML = html;
+    el.querySelectorAll('details').forEach(function (d, i) { if (open[i]) d.open = true; });
+  }
+  function tick() {
+    if (document.hidden) { return setTimeout(tick, 5000); }
+    fetch(URL, {credentials: 'same-origin', headers: {'Accept': 'application/json'}, cache: 'no-store'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j) { swap('dataBackup', j.data_box); swap('backupDrives', j.drives); working = !!j.working;
+                 var b = document.getElementById('backupLiveNote'); if (b) b.textContent = 'Updated ' + new Date().toLocaleTimeString(); }
+      })
+      .catch(function () {})
+      .then(function () { setTimeout(tick, working ? 5000 : 20000); });
+  }
+  setTimeout(tick, working ? 5000 : 20000);
+})();
+</script>
+<div class="small text-muted text-end" id="backupLiveNote" title="This card updates itself; no need to reload the page"></div>
+{% endif %}
+</div>

@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='360' viewBox='0 0 760 360' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13'>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='24' y='26' font-size='14' font-weight='600' fill='#1f2328'>Installer: network, with no cable or no internet (Path 2 and Path 3)</text>
+<rect x='24' y='40' width='712' height='263' rx='6' fill='#2a2f4a' stroke='#8c959f'/><rect x='24' y='40' width='712' height='26' rx='6' fill='#e95420'/><rect x='24' y='58' width='712' height='8' fill='#e95420'/><text x='60' y='57' font-size='12.5' fill='#ffffff'>Network configuration</text><text x='716' y='57' text-anchor='end' font-size='11' fill='#ffffff'>[ Help ]</text>
+<text x='51' y='82' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>Configure at least one interface this server can use to talk to other machines.</text>
+<text x='65' y='116' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>NAME</text>
+<text x='138' y='116' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>TYPE</text>
+<text x='189' y='116' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>NOTES</text>
+<text x='51' y='133' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>[ <tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹LAN 1›</tspan></text>
+<text x='124' y='133' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>eth</text>
+<text x='175' y='133' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>not connected</text>
+<text x='445' y='133' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>▸ ]</text>
+<text x='80' y='150' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>disabled</text>
+<text x='153' y='150' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>autoconfiguration failed</text>
+<text x='51' y='167' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>[ <tspan fill='#ffcf5c' font-style='italic' font-weight='700'>‹Wi-Fi›</tspan></text>
+<text x='124' y='167' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>wlan</text>
+<text x='175' y='167' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>not connected</text>
+<text x='445' y='167' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>▸ ]</text>
+<text x='51' y='216' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>[ Create bond ▸ ]</text>
+<text x='260' y='262' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#ffffff' xml:space='preserve'>[ Continue without network ]</text>
+<text x='300' y='285' font-size='12' font-family='DejaVu Sans Mono, Consolas, monospace' fill='#f2f2f2' xml:space='preserve'>[ Back ]</text>
+<rect x='250' y='248' width='236' height='20' rx='4' fill='none' stroke='#f0a500' stroke-width='2.5'/>
+<text x='24' y='330' font-size='12.5' fill='#1f2328'>No address anywhere is expected offline. Choose Continue without network: Ubuntu installs from the stick alone.</text>
+<text x='736' y='352' text-anchor='end' font-size='10.5' fill='#59636e'>Recreated screen, not a photo</text>
+</svg>

@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h2 class="mb-1">Welfare traffic</h2>
+    <p class="text-muted mb-0">
+      Station {{ station or '(not configured)' }} &middot;
+      {% if delivery == 'smtp' %}
+      handing messages to BPQ at {{ bpq_target }}, which routes them itself.
+      {% else %}
+      one precedence per batch file{% if group_by in ('region', 'state') %}, split by {{ group_by }}{% endif %} &middot;
+      a full file of {{ batch_max }} is built at once; a part-filled one only when you press Build.
+      New messages are filed as <strong>{{ precedence }}</strong>.
+      {% endif %}
+      {% if delivery != 'smtp' %}
+      <br>Batch files are written to <code>{{ outbox_dir }}</code>{% if pat_route is defined and not pat_route %}, and each one goes on the next Message Transfer USB stick for the radio operator (it then leaves this list){% elif winlink_handoff %}, and each one is also placed in the Winlink outbox for an operator to collect{% elif delivery == 'folder' %} and stay there &mdash; nothing is sent anywhere{% endif %}.
+      {% endif %}
+    </p>
+  </div>
+  {% if delivery == 'smtp' %}
+  <form method="POST" action="{{ url_for('rri_batch.console_deliver') }}">{{ csrf_field() if csrf_field is defined else '' }}
+    <button title="Send the waiting messages to BPQ now" class="btn btn-outline-primary" type="submit">Send pending to BPQ now</button>
+  </form>
+  {% else %}
+  <form method="POST" action="{{ url_for('rri_batch.console_build_all') }}">{{ csrf_field() if csrf_field is defined else '' }}
+    <button title="Build batch files for every group now, without waiting for them to fill" class="btn btn-outline-primary" type="submit">Build everything now</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if outbox_missing %}
+<div class="alert alert-danger">
+  <strong>The outbox folder is missing:</strong> <code>{{ outbox_dir }}</code>.
+  No batch files can be written until it is back. Messages keep arriving and
+  wait in the queue; nothing is lost.
+</div>
+{% endif %}
+
+{% if delivery == 'batch' %}
+<div class="alert {% if checkin.stale %}alert-danger{% elif checkin.ever %}alert-light border{% else %}alert-secondary{% endif %} d-flex align-items-center">
+  <i class="bi {% if checkin.stale %}bi-exclamation-triangle-fill{% else %}bi-broadcast{% endif %} me-2"></i>
+  <div>
+    {% if not checkin.ever %}
+      <strong>The radio station has never checked in.</strong>
+      {% if checkin.waiting %}
+        {{ checkin.waiting }} batch(es) are waiting with nothing to collect them.
+        Check that the agent is running on the laptop and that its token matches.
+      {% else %}
+        Nothing is waiting yet, so this is only worth acting on once traffic starts.
+      {% endif %}
+    {% elif checkin.stale %}
+      <strong>The radio station has not collected for {{ checkin.minutes }} minutes</strong>
+      and {{ checkin.waiting }} batch(es) are waiting. The laptop is the end that
+      calls in, so this means it is off the network, asleep, or the agent stopped.
+    {% else %}
+      Radio station last checked in
+      {% if checkin.minutes < 1 %}just now{% else %}{{ checkin.minutes }} min ago{% endif %};
+      {{ checkin.collected or 0 }} batch(es) collected in total.
+      {% if checkin.waiting %}{{ checkin.waiting }} waiting.{% else %}Nothing waiting.{% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if delivery == 'batch' and not agent_configured %}
+<div class="alert alert-warning">
+  <strong>The radio station cannot collect batches.</strong>
+  RRI_AGENT_TOKEN is not set, so the pickup API is closed. Batches can still be
+  downloaded by hand from this page.
+</div>
+{% endif %}
+
+<!-- Waiting to be routed ------------------------------------------------ -->
+{% if review %}
+<div class="card mb-4 border-warning">
+  <div class="card-header bg-warning-subtle">
+    <strong>{{ review|length }} message(s) need a destination</strong>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0 align-middle">
+      <thead class="table-light">
+        <tr><th>#</th><th>Addressee</th><th>Given as</th><th>Problem</th><th style="width: 22rem;"></th></tr>
+      </thead>
+      <tbody>
+        {% for r in review %}
+        <tr>
+          <td>{{ r.seq }}</td>
+          <td>
+            {{ r.addressee.name }}<br>
+            <small class="text-muted">{{ r.addressee.city }}</small>
+          </td>
+          <td><code>{{ r.route.state or '?' }}</code> <code>{{ r.route.zip or '?' }}</code></td>
+          <td><small>{{ r.route.reason }}</small></td>
+          <td>
+            <form method="POST" action="{{ url_for('rri_batch.console_route', record_id=r.id) }}"
+                  class="d-flex gap-1">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="text" name="state" class="form-control form-control-sm"
+                     style="width: 5rem;" placeholder="ST" maxlength="2"
+                     oninput="this.value = this.value.toUpperCase()">
+              <input type="text" name="zip" class="form-control form-control-sm"
+                     style="width: 8rem;" placeholder="ZIP">
+              <button title="Route this message to the state and ZIP typed here" class="btn btn-sm btn-primary" type="submit">Route</button>
+            </form>
+            <form method="POST" action="{{ url_for('rri_batch.console_drop', record_id=r.id) }}"
+                  onsubmit="return confirm('Drop message {{ r.seq }}? It will not be sent.')">{{ csrf_field() if csrf_field is defined else '' }}
+              <button title="Drop this message: it will not be sent" class="btn btn-sm btn-link text-danger p-0 mt-1" type="submit">Drop</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Pending, by destination --------------------------------------------- -->
+<div class="card mb-4">
+  <div class="card-header">
+    <strong>{% if delivery == 'smtp' %}Waiting to go to BPQ{% else %}Waiting to be batched, by precedence{% endif %}</strong>
+    {% if delivery == 'smtp' %}
+    <span class="text-muted small ms-2">
+      Anything sitting here was not accepted by BPQ &mdash; check that BPQMail is
+      running with an SMTP port configured.
+    </span>
+    {% endif %}
+  </div>
+  {% if not groups %}
+  <div class="card-body text-muted">Nothing pending.</div>
+  {% else %}
+  <div class="card-body p-0">
+    {% for group, records in groups|dictsort %}
+    {% set info = group_info[group] %}
+    <div class="border-bottom p-3{% if info.level == 'red' %} bg-danger bg-opacity-25{% elif info.level == 'yellow' %} bg-warning bg-opacity-25{% endif %}">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+          <strong>{{ info.precedence or group }}</strong>
+          <span class="badge bg-secondary ms-1">{{ records|length }}</span>
+          {% if records|length >= batch_max %}
+          <span class="badge bg-success ms-1">ready</span>
+          {% endif %}
+          {% if info.waited %}
+          <span class="badge ms-1 {% if info.level == 'red' %}bg-danger{% elif info.level == 'yellow' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">
+            oldest waiting {{ info.waited }}</span>
+          {% endif %}
+          <div class="small text-muted">Regions: {{ info.regions|join(', ') }}</div>
+        </div>
+        {% if delivery != 'smtp' %}
+        <form method="POST" action="{{ url_for('rri_batch.console_build') }}">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="group" value="{{ group }}">
+          <button title="Build the batch file for this group now" class="btn btn-sm btn-outline-primary" type="submit">Build now</button>
+        </form>
+        {% endif %}
+      </div>
+      <table class="table table-sm mb-0">
+        <thead class="table-light">
+          <tr><th>#</th><th>Filed (<span class="ktzh">UTC</span>)</th><th>Addressee</th><th>Destination</th><th>Check</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+          <tr>
+            <td>{{ r.seq }}</td>
+            <td><small>{{ r.filed_utc|ktime }}</small></td>
+            <td>{{ r.addressee.name }}</td>
+            <td>
+              <small>{{ r.addressee.city }} {{ r.route.state }} {{ r.route.zip }}
+              {%- if r.route.zip_assumed %} <span class="text-warning">(assumed)</span>{% endif %}</small>
+            </td>
+            <td>{{ r.check }}</td>
+            <td class="text-end">
+              <form method="POST" action="{{ url_for('rri_batch.console_drop', record_id=r.id) }}"
+                    onsubmit="return confirm('Drop message {{ r.seq }}? It will not be sent.')">{{ csrf_field() if csrf_field is defined else '' }}
+                <button title="Drop this message: it will not be sent" class="btn btn-sm btn-link text-danger p-0" type="submit">Drop</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if delivery != 'smtp' %}
+<!-- The outbox ---------------------------------------------------------- -->
+<div class="card mb-5">
+  <div class="card-header">
+    <strong>{% if delivery == 'folder' %}Batch files in the outbox folder{% else %}Built and waiting for the radio station{% endif %}</strong>
+    <span class="badge bg-secondary ms-1">{{ outbox|length }}</span>
+  </div>
+  {% if not outbox %}
+  <div class="card-body text-muted">The outbox is empty.</div>
+  {% else %}
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0 align-middle">
+      <thead class="table-light">
+        <tr><th>Built (<span class="ktzh">UTC</span>)</th><th>Folder / file</th><th>Messages</th><th>Why</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for b in outbox %}
+        <tr>
+          <td><small>{{ b.built_utc|ktime }}</small></td>
+          <td>{{ b.precedence or b.group }}{% if b.regions %} <small class="text-muted">({{ b.regions|join(', ') }})</small>{% endif %}<br><small class="text-muted font-monospace">{{ b.filename }}</small></td>
+          <td>
+            {{ b.count }}
+            <small class="text-muted">
+              ({{ b.messages|map(attribute='seq')|join(', ') }})
+            </small>
+          </td>
+          <td><small class="text-muted">{{ b.reason }}</small></td>
+          <td class="text-end">
+            {# A download is a handoff: it is logged with the call sign of
+               whoever takes the file. #}
+            <form method="GET" action="{{ url_for('rri_batch.download_batch', batch_id=b.batch_id) }}"
+                  class="d-inline-flex gap-1 align-items-center">
+              <input type="text" name="callsign" class="form-control form-control-sm text-uppercase"
+                     style="width: 8.5rem" maxlength="13" placeholder="Your call sign"
+                     required aria-label="Your call sign">
+              <button title="Download this batch file; it counts as handed over to your call sign" type="submit" class="btn btn-sm btn-outline-secondary">Download</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer small text-muted">
+    {% if tracks_handoffs %}
+    A batch file leaves this list as soon as it is collected, whether over Winlink
+    or by a download here, so it is not handed over twice. It is kept under
+    Collected batch files below.
+    {% elif delivery == 'folder' %}
+    Files stay in the outbox folder until someone takes them out of it. A file
+    that has gone from the folder leaves this list.
+    {% else %}
+    Batches leave this list when the radio station confirms it has them. A laptop
+    that drops off mid-transfer never confirms, so nothing disappears unsent.
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if tracks_handoffs %}
+<div class="card mb-4">
+  <div class="card-header">
+    <strong>Collected batch files</strong>
+    <span class="badge bg-secondary ms-1">{{ collected|length }}</span>
+  </div>
+  {% if not collected %}
+  <div class="card-body text-muted">Nothing has been collected yet.</div>
+  {% else %}
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0 align-middle">
+      <thead class="table-light">
+        <tr><th>Collected (<span class="ktzh">UTC</span>)</th><th>Folder / file</th><th>Messages</th><th>How</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for b in collected %}
+        <tr>
+          <td><small>{{ b.sent_utc|ktime }}</small></td>
+          <td>{{ b.precedence or b.group }}<br><small class="text-muted font-monospace">{{ b.filename }}</small></td>
+          <td>
+            {{ b.count }}
+            <small class="text-muted">({{ b.messages|map(attribute='seq')|join(', ') }})</small>
+          </td>
+          <td><small>{{ b.sent_note or 'collected' }}</small></td>
+          <td class="text-end">
+            {% if b.has_file %}
+            <form method="GET" action="{{ url_for('rri_batch.download_collected_batch', batch_id=b.batch_id) }}"
+                  class="d-inline-flex gap-2 align-items-center">
+              <label class="small text-nowrap mb-0">
+                <input type="checkbox" class="form-check-input" name="confirm" value="1" required>
+                I need another copy
+              </label>
+              <input type="text" name="callsign" class="form-control form-control-sm text-uppercase"
+                     style="width: 8.5rem" maxlength="13" placeholder="Your call sign"
+                     required aria-label="Your call sign">
+              <button title="Download this batch file again" type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">Download again</button>
+            </form>
+            {% else %}
+            <small class="text-muted">file not kept</small>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer small text-muted">
+    These have already been handed over once. A second copy is logged as a second copy,
+    so only take one if the first was lost. Showing the latest {{ collected|length }}.
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

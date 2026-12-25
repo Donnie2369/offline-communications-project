@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+  .ics309 { background: #fff; color: #000; }
+  .ics309 table { width: 100%; border-collapse: collapse; }
+  .ics309 td, .ics309 th { border: 1px solid #000; padding: .3rem .45rem; vertical-align: top; }
+  .ics309 th { background: #e9ecef; font-weight: 600; text-align: left; }
+  .ics309 .label { display: block; font-size: .72rem; font-weight: 600; text-transform: uppercase; }
+  .ics309 .value { min-height: 1.3rem; }
+  .ics309 .title { font-size: 1.15rem; font-weight: 700; }
+  .ics309 .log td { font-size: .9rem; }
+  .ics309 .nowrap { white-space: nowrap; }
+  @media print {
+    .navbar, .alert, .d-print-none { display: none !important; }
+    body { background: #fff; }
+    .container { max-width: none; padding: 0; }
+    .ics309 .log thead { display: table-header-group; }
+    .ics309 .log tr { page-break-inside: avoid; }
+    .ics309 th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+
+<div class="container">
+
+  {# ------------------------------------------------- choices, not printed #}
+  <div class="card mb-4 d-print-none">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-printer"></i> ICS-309 Communications Log</strong>
+      {# The ICS-309 button lives on the Sent Messages tab (Message history) since 2026-10-29, so Back goes there (2026-11-01). #}
+      <a title="Back to the Sent Messages tab" class="btn btn-outline-secondary btn-sm" href="{{ url_for('manager', tab='sent') }}">
+        <i class="bi bi-arrow-left"></i> Back to Sent Messages
+      </a>
+    </div>
+    <div class="card-body">
+      {# 8 Nov 2026: Show opens Winlink's own ICS 309 form, filled in, when this station has it. #}
+      <form method="GET" action="{{ url_for('manager_ics309_form') if real_form else url_for('manager_ics309') }}">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="incident">Incident name</label>
+            <input type="text" class="form-control" id="incident" name="incident" maxlength="80"
+                   value="{{ header.incident }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="start">From (UTC)</label>
+            <input type="datetime-local" class="form-control" id="start" name="start" value="{{ header.start_input }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="end">To (UTC)</label>
+            <input type="datetime-local" class="form-control" id="end" name="end" value="{{ header.end_input }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="net">Radio net name or position</label>
+            <input type="text" class="form-control" id="net" name="net" maxlength="80" value="{{ header.net }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="operator">Radio operator name</label>
+            <input type="text" class="form-control" id="operator" name="operator" maxlength="80"
+                   value="{{ header.operator }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="prepared_by">Prepared by</label>
+            <input type="text" class="form-control" id="prepared_by" name="prepared_by" maxlength="80"
+                   value="{{ header.prepared_by }}" placeholder="Name and call sign">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label d-block">Lines to include</label>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="detail" id="detailAll" value="all"
+                     {% if header.detail == 'all' %}checked{% endif %}>
+              <label class="form-check-label" for="detailAll">Every step</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="detail" id="detailHandoff" value="handoff"
+                     {% if header.detail == 'handoff' %}checked{% endif %}>
+              <label class="form-check-label" for="detailHandoff">Only when a message changed hands</label>
+            </div>
+          </div>
+          <div class="col-md-4 d-flex align-items-end justify-content-end gap-2">
+            <button title="{{ 'Open the Winlink ICS 309 form filled in with these choices' if real_form else 'Show the log with these choices' }}" type="submit" class="btn btn-primary">Show</button>
+            {% if not real_form %}
+            <button title="Print the ICS-309" type="button" class="btn btn-outline-primary" onclick="window.print()">
+              <i class="bi bi-printer"></i> Print
+            </button>
+            {% endif %}
+            <a title="Download the ICS-309 as a spreadsheet" class="btn btn-outline-secondary"
+               href="{{ url_for('manager_ics309_csv') }}{% if csv_query %}?{{ csv_query }}{% endif %}">
+              <i class="bi bi-download"></i> Spreadsheet
+            </a>
+          </div>
+        </div>
+        <div class="form-text mt-2">
+          {% if real_form %}
+          Change anything above and press Show: it opens the Winlink ICS 309 form, filled in, 30 lines a page.
+          Print there gives a paper copy, or a PDF if you choose "Save as PDF" as the printer.
+          {% else %}
+          Change anything above and press Show. Print gives a paper copy, or a PDF if you choose
+          "Save as PDF" as the printer.
+          {% endif %}
+          The call sign and location come from Station on duty.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if real_form %}
+  {# ------------------------------- the real Winlink ICS 309 form (8 Nov 2026) #}
+  <div class="card mb-4" id="ics309RealForm">
+    <div class="card-body">
+      <p class="mb-2">These choices give <strong>{{ rows|length }}</strong> entr{{ 'y' if rows|length == 1 else 'ies' }}
+        on <strong>{{ form_pages }}</strong> page{{ '' if form_pages == 1 else 's' }} of the Winlink ICS 309 form.</p>
+      {% for n in range(1, form_pages + 1) %}
+      <a class="btn btn-outline-primary btn-sm mb-1" title="Open page {{ n }} of {{ form_pages }} of the ICS 309 form"
+         href="{{ url_for('manager_ics309_form') }}?{{ form_query }}{% if form_query %}&amp;{% endif %}page={{ n }}">
+        Page {{ n }} of {{ form_pages }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="ics309 mb-5">
+    {# Every message number in the period, and where it is (2026-10-17). #}
+    {% include '_numbers_309.html' %}
+  </div>
+  {% else %}
+  {% if no_form_why %}
+  <div class="alert alert-secondary d-print-none" id="ics309NoForm">{{ no_form_why }} This is the server's own copy of the ICS-309 instead.</div>
+  {% endif %}
+  {# ------------------------------------------------------------ the form #}
+  <div class="ics309 mb-5">
+    <table>
+      <tr>
+        <td style="width: 34%" rowspan="2">
+          <span class="title">COMMUNICATIONS LOG</span><br>ICS 309
+        </td>
+        <td style="width: 33%">
+          <span class="label">1. Incident name</span>
+          <div class="value">{{ header.incident }}</div>
+        </td>
+        <td style="width: 33%">
+          <span class="label">2. Operational period (UTC)</span>
+          <div class="value">From {{ header.start }}<br>To {{ header.end }}</div>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <span class="label">3. Radio net name or position</span>
+          <div class="value">{{ header.net }}</div>
+        </td>
+        <td>
+          <span class="label">4. Radio operator (name, call sign)</span>
+          <div class="value">{{ header.operator }}{% if header.operator and header.station %}, {% endif %}{{ header.station }}{% if header.tactical %} ({{ header.tactical }}){% endif %}
+            {% if header.place %}<br>{{ header.place }}{% endif %}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table class="log" style="margin-top: -1px">
+      <thead>
+        <tr>
+          <th colspan="6"><span class="label mb-0">5. Communications log</span></th>
+        </tr>
+        <tr>
+          <th style="width: 7.5rem" rowspan="2">Time (UTC)</th>
+          <th colspan="2">From</th>
+          <th colspan="2">To</th>
+          <th rowspan="2">Message</th>
+        </tr>
+        <tr>
+          <th style="width: 8rem">Call sign / ID</th>
+          <th style="width: 4rem">Msg #</th>
+          <th style="width: 8rem">Call sign / ID</th>
+          <th style="width: 4rem">Msg #</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set ns = namespace(date='') %}
+        {% for row in rows %}
+        <tr>
+          <td class="nowrap">{% if row.date != ns.date %}<span class="label">{{ row.date }}</span>{% set ns.date = row.date %}{% endif %}{{ row.time }}</td>
+          <td>{{ row.from_id }}</td>
+          <td>{{ row.from_msg }}</td>
+          <td>{{ row.to_id }}</td>
+          <td>{{ row.to_msg }}</td>
+          <td>{{ row.message }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center" style="padding: 1.5rem">
+            Nothing was logged in this period.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <table style="margin-top: -1px">
+      <tr>
+        <td style="width: 50%">
+          <span class="label">6. Prepared by (name, call sign)</span>
+          <div class="value">{{ header.prepared_by }}</div>
+        </td>
+        <td style="width: 30%">
+          <span class="label">7. Date and time prepared (UTC)</span>
+          <div class="value">{{ header.prepared_at }}</div>
+        </td>
+        <td style="width: 20%">
+          <span class="label">8. Entries</span>
+          <div class="value">{{ rows|length }}</div>
+        </td>
+      </tr>
+    </table>
+    {# Every message number in the period, and where it is (2026-10-17). #}
+    {% include '_numbers_309.html' %}
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

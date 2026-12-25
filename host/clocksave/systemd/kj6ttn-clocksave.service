@@ -1,0 +1,6 @@
+[Unit]
+Description=KJ6TTN: save the time to disk (no clock battery)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/kj6ttn/kj6ttn-clocksave save

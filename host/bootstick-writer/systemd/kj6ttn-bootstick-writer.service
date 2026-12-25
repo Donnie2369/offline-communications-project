@@ -1,0 +1,15 @@
+[Unit]
+Description=KJ6TTN boot stick writer (asked on the Manager's System tab)
+
+[Service]
+Type=oneshot
+Environment=KJ6TTN_DATA=@DATA@
+TimeoutStartSec=60min
+ExecStart=/usr/bin/python3 /usr/local/lib/kj6ttn/kj6ttn-bootstick-writer
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+# 17 Nov 2026 (review): everything read-only except its own folder (it writes sticks through /dev, and
+# releases a stick from the server's USB opening with systemd-umount, which asks systemd itself).
+ProtectSystem=strict
+ReadWritePaths=-@DATA@/forms/submissions/manager/bootstick -/run/mount

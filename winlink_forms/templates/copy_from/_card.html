@@ -1,0 +1,228 @@
+{# Copy from another station (24 Nov 2026): copy_view.py draws it, copy_helper.py does the work.
+   A section's tick ticks everything in it; each item can be ticked alone.  "Show" groups by section or lists
+   largest first.  The chosen total is held against the room on this drive and Copy stays off until it fits. #}
+{% from '_progress_line.html' import progress_line %}
+<div class="card mb-4" id="copyFromCard" data-fold="copyfrom" data-refresh="copyfrom" data-refresh-every="{{ 5 if busy else 0 }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-arrow-left-right"></i> Copy from another station</strong>
+    <span class="small text-muted">library, files, Recovery Kit and programs, over the network</span>
+  </div>
+  <div class="card-body fold-body small">
+    {% if waiting and st.state not in ('looking', 'copying') %}<p class="text-info mb-2"><i class="bi bi-hourglass-split"></i> Starting… waiting for the copy helper to pick it up (a few seconds).</p>{% endif %}
+    {% if not online %}
+    <div class="alert alert-warning py-2 small mb-2" id="copyFromHelperOff">The copy helper isn't running, so nothing
+      can be looked at or copied yet. After an update, run this once at the server:
+      <code>cd ~/docker/auxcomm &amp;&amp; docker compose up -d copy_helper</code></div>
+    {% endif %}
+
+    {% if st.state == 'looking' %}
+    <div class="kj-working mb-2"><span class="kj-bar"></span> Looking: {{ st.step or 'asking the other station' }}<span class="kj-elapsed"></span></div>
+    {% elif st.state == 'copying' %}
+    <p class="mb-1">Copying from <b>{{ st.station }}</b>{% if st.current %}: <span class="text-break">{{ st.current }}</span>{% endif %}</p>
+    {{ progress_line(progress, id='copyFromProgress') }}
+    {% if st.retry %}<p class="text-muted mb-1">{{ st.retry }}</p>{% endif %}
+    <form method="POST" action="{{ url_for('copy_from.stop_copy') }}" class="mt-1">{{ csrf_field() if csrf_field is defined else '' }}
+      <button class="btn btn-sm btn-outline-danger" title="Stop after the current block; what arrived is kept">Stop</button>
+    </form>
+    {% elif st.state == 'error' %}
+    <div class="alert alert-danger py-2 small mb-2" id="copyFromError">{{ st.error }}</div>
+    {% elif st.state in ('done', 'partly', 'stopped') %}
+    <div class="alert {{ 'alert-success' if st.state == 'done' else 'alert-warning' }} py-2 small mb-2" id="copyFromResult">
+      {% if st.state == 'done' %}Copied {{ human(st.total) }} ({{ st.files_total }} file{{ '' if st.files_total == 1 else 's' }}) from {{ st.station }}. New library books are on show within a minute.
+      {% elif st.state == 'partly' and st.missing %}Copied {{ human(st.done) }} of {{ human(st.total) }}; {{ st.missing }} file{{ '' if st.missing == 1 else 's' }} didn't arrive. Press Copy again to carry on: only what is missing is copied.
+      {% if st.missing_files %}<details class="mt-1" id="copyFromMissing"><summary>Which file{{ '' if st.missing == 1 else 's' }}</summary>
+        <ul class="mb-0 mt-1">{% for f in st.missing_files %}<li class="text-break">{{ f }}</li>{% endfor %}{% if st.missing > st.missing_files|length %}<li>... and {{ st.missing - st.missing_files|length }} more</li>{% endif %}</ul>
+        <div class="text-muted mt-1">If the same files fail every time, the other station may not be able to read them: see the user guide, Troubleshooting, "Copying between stations".</div></details>{% endif %}
+      {% elif st.state == 'partly' %}Copied {{ human(st.done) }} ({{ st.files_done }} file{{ '' if st.files_done == 1 else 's' }}) from {{ st.station }}; some books were left alone (below).
+      {% else %}Stopped after {{ human(st.done) }} of {{ human(st.total) }}. {{ st.note or 'Press Copy to carry on from there.' }}{% endif %}
+    </div>
+    {% endif %}
+    {% if st.held and st.state not in ('looking',) %}
+    <div class="alert alert-warning py-2 small mb-2" id="copyFromHeld">
+      <b>Left alone: this station is downloading {{ 'this book' if st.held|length == 1 else 'these books' }} itself.</b>
+      Two programs writing one book damage it. To copy {{ 'it' if st.held|length == 1 else 'them' }} from the other
+      station instead, cancel the download first (Offline Resources, the Downloading card, <b>Cancel</b>: it takes the whole
+      download list off), then press Copy again.
+      Or let the download finish.
+      <ul class="mb-0 mt-1">{% for f in st.held %}<li class="text-break">{{ f }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    {% if not has_items %}
+    <p class="mb-2">Bring books, files and programs from another station on this network: a bigger station to a smaller
+      one, or to top up with what it added since. You choose what to copy, so a smaller drive takes only what fits.</p>
+    {% endif %}
+
+    {% if st.state not in ('looking', 'copying') %}
+    <details {% if not has_items %}open{% endif %} class="mb-2">
+      <summary>{% if has_items %}Look at another station, or with a new code{% else %}Look at the other station{% endif %}</summary>
+      <form method="POST" action="{{ url_for('copy_from.look') }}" class="mt-2" autocomplete="off">{{ csrf_field() if csrf_field is defined else '' }}
+        <p class="text-muted mb-2">On the <b>other</b> station: System tab, <b>Share with a new server</b>, <b>Make a code</b>; that card
+          also shows its <b>link address</b> (169.254...). Connect the two stations' <b>LAN 1 (internet) ports</b>: a cable straight
+          between them, a switch, or the home network. It works with no internet. Not Wi-Fi, and not the other station's kit network.</p>
+        <div class="row g-2 mb-2">
+          <div class="col-sm-6"><input class="form-control form-control-sm" name="address" required
+            value="{{ cat.address|replace('https://', '') if cat.address else '' }}"
+            placeholder="its link address from its Share card, e.g. 169.254.37.120" aria-label="The other station's address"></div>
+          <div class="col-sm-6"><input class="form-control form-control-sm" name="code" autocomplete="off" spellcheck="false"
+            placeholder="{% if has_secret %}code saved (type a new one to change){% else %}the 12-letter code{% endif %}"
+            aria-label="Share code from the other station"></div>
+        </div>
+        <button class="btn btn-sm btn-primary" title="Ask the other station what it has; nothing is copied yet">Look</button>
+        <span class="text-muted ms-2">Nothing is copied until you choose and press Copy.</span>
+      </form>
+    </details>
+    {% endif %}
+
+    {% if has_items %}
+    <hr class="my-2">
+    <p class="mb-2"><b>{{ cat.station }}</b>{% if cat.place %} ({{ cat.place }}){% endif %} at {{ cat.address|replace('https://', '') }},
+      looked {{ cat.looked_at|replace('T', ' ')|replace('Z', ' UTC') }}{% if cat.expires %}; its code works until {{ cat.expires|replace('T', ' ')|replace('Z', ' UTC') }}{% endif %}.</p>
+    {% if cat.left_out %}
+    <details class="mb-2 small" id="copyFromLeftOut">
+      <summary class="text-muted">Kept on {{ cat.station }}: {{ cat.left_out|length }} file{{ '' if cat.left_out|length == 1 else 's' }} it doesn't offer, and why</summary>
+      <ul class="mb-0 mt-1">{% for f in cat.left_out[:50] %}<li class="text-break">{{ f.path }}: {{ f.why }}</li>{% endfor %}
+      {% if cat.left_out|length > 50 %}<li>... and {{ cat.left_out|length - 50 }} more</li>{% endif %}</ul>
+    </details>
+    {% endif %}
+    <form method="POST" action="{{ url_for('copy_from.copy') }}" id="copyFromForm">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+        <label class="form-check mb-0"><input class="form-check-input cf-all" type="checkbox" data-no-dirty {% if busy %}disabled{% endif %}>
+          <span class="form-check-label fw-semibold">Everything not here yet</span></label>
+        <label class="d-flex align-items-center gap-1 mb-0">Show
+          <select class="form-select form-select-sm w-auto" id="copyFromSort" data-no-dirty aria-label="How to list them">
+            <option value="section">by section and type</option>
+            <option value="size">largest first</option>
+          </select></label>
+      </div>
+      <div class="table-responsive" style="max-height: 28rem; overflow-y: auto">
+        <table class="table table-sm align-middle mb-0" id="copyFromList">
+          <tbody>
+            {% for sec in sections %}
+            <tr class="cf-head table-light" data-section="{{ sec.id }}">
+              <td style="width:2rem"><input class="form-check-input cf-group" type="checkbox" data-no-dirty data-group="{{ sec.id }}"
+                aria-label="Tick everything in {{ sec.label }}" {% if busy %}disabled{% endif %}></td>
+              <td class="fw-semibold" colspan="2">{{ sec.label }}</td>
+              <td class="text-end text-nowrap cf-sec-size"></td>
+            </tr>
+            {% for it in sec['items'] %}
+            <tr class="cf-row{% if not it.to_copy %} text-muted{% endif %}" data-section="{{ sec.id }}" data-size="{{ it.to_copy }}"
+                data-auto="{{ sec.auto }}" data-order="{{ loop.index0 }}">
+              <td>{% if it.to_copy %}<input class="form-check-input cf-pick" type="checkbox" data-no-dirty name="pick" value="{{ it.id }}"
+                   data-group="{{ sec.id }}"{% if it.own %} data-own="1"{% endif %} aria-label="Copy {{ it.title }}" {% if it.id in picks %}checked{% endif %} {% if busy %}disabled{% endif %}>{% else %}<i class="bi bi-check2 text-success" title="{{ 'A newer edition is here' if it.newer_here else 'Already here' }}"></i>{% endif %}</td>
+              <td class="text-break">{{ it.title }}<span class="badge bg-light text-dark border ms-1 cf-sec-badge d-none">{{ sec.label }}</span>{% if it.own_why == 'same' %}<div class="small text-success cf-own-note">The other station has the install sticks for {{ it.other_version }}, the same version as this one: copied so this station can make sticks for the next one with no internet.</div>{% elif it.own_why == 'version' %}<div class="small text-muted cf-own-note">The other station's install sticks are for {{ it.other_version }} (this one runs another version). A server built from them updates itself later. Not ticked by "Everything not here yet"; tick it if this station has none.</div>{% elif it.own_why == 'none' %}<div class="small text-muted cf-own-note">The other station has no complete set of install sticks for {{ it.other_version }}, so nothing here is ticked by itself.</div>{% elif it.own %}<div class="small text-muted cf-own-note">This station makes its own for its version, so it never matches the other's. Not ticked by "Everything not here yet"; tick it only if you need the other station's copy.</div>{% endif %}</td>
+              <td class="text-nowrap text-muted">{% if it.count > 1 %}{{ it.count }} files{% endif %}</td>
+              <td class="text-end text-nowrap">{% if it.newer_here %}<span title="This station has a newer edition ({{ it.newer_here }}), so this one is not copied">newer here ({{ it.newer_here }})</span>{% elif not it.to_copy %}already here{% elif it.to_copy < it.size %}{{ human(it.to_copy) }} <span class="text-muted">of {{ human(it.size) }}</span>{% else %}{{ human(it.to_copy) }}{% endif %}</td>
+            </tr>
+            {% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-2 p-2 rounded border" id="copyFromRoom" data-room="{{ cat.get('room', 0)|int }}">
+        <div class="progress mb-1" style="height:.8rem" role="progressbar" aria-label="Chosen, against the room on this drive">
+          <div class="progress-bar" id="copyFromBar" style="width:0%"></div>
+        </div>
+        Chosen <b id="copyFromChosen">0 B</b> of <b>{{ human(cat.get('room', 0)) }}</b> that fits on this drive
+        <span class="text-muted">({{ human(cat.get('free', 0)) }} free, {{ human(cat.get('reserve', 0)) }} kept for messages)</span>.
+        <span id="copyFromOver" class="text-danger fw-semibold d-none">Too much: untick some.</span>
+        {% if offered == 0 %}<span class="text-success">Everything is here already.</span>{% endif %}
+      </div>
+      <div class="mt-2 d-flex flex-wrap gap-2">
+        <button class="btn btn-sm btn-primary" id="copyFromGo" {% if busy %}disabled data-busy="1"{% endif %}
+                title="Copy the ticked items; anything already here is skipped">Copy</button>
+      </div>
+    </form>
+    <form method="POST" action="{{ url_for('copy_from.forget') }}" class="mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+      <button class="btn btn-sm btn-outline-secondary" title="Forget the other station's address, code and list; nothing copied is removed">Forget this station</button>
+    </form>
+    {% endif %}
+
+    {% if log %}
+    <details class="mt-3"><summary>Earlier looks and copies</summary>
+      <ul class="mb-0 mt-1">{% for l in log %}<li>{{ l.at|replace('T', ' ')|replace('Z', ' UTC') }}: {{ l.event }}{% if l.station %} ({{ l.station }}){% endif %}{% if l.total %}, {{ human(l.total) }}{% endif %}{% if l.by %} by {{ l.by }}{% endif %}{% if l.not_arrived %}; didn't arrive: {{ l.not_arrived|join(', ') }}{% if l.missing and l.missing > l.not_arrived|length %} and {{ l.missing - l.not_arrived|length }} more{% endif %}{% endif %}{% if l.held %}; left alone (being downloaded here): {{ l.held|join(', ') }}{% endif %}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+  </div>
+<script>
+(function () {
+  var card = document.getElementById('copyFromCard');
+  if (!card || !card.querySelector('#copyFromList')) { return; }
+  var list = card.querySelector('#copyFromList tbody');
+  var room = parseInt(card.querySelector('#copyFromRoom').getAttribute('data-room') || '0', 10);
+  function human(n) {
+    var u = ['B', 'kB', 'MB', 'GB', 'TB'], i = 0;
+    while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+    return (i < 2 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i];
+  }
+  function picks(group) {
+    return Array.prototype.slice.call(card.querySelectorAll(group ? 'input.cf-pick[data-group="' + group + '"]' : 'input.cf-pick'));
+  }
+  // 17 Dec 2026: a station's own folders (data-own) are left out of the "tick all" boxes; one by one still works
+  function bulk(group) { return picks(group).filter(function (b) { return !b.hasAttribute('data-own'); }); }
+  function update() {
+    var total = 0, started = {};
+    picks().forEach(function (b) {
+      if (!b.checked) { return; }
+      var row = b.closest('tr');
+      total += parseInt(row.getAttribute('data-size') || '0', 10);
+      var sec = row.getAttribute('data-section');
+      if (!started[sec]) { started[sec] = 1; total += parseInt(row.getAttribute('data-auto') || '0', 10); }
+    });
+    card.querySelectorAll('input.cf-group').forEach(function (head) {
+      var boxes = bulk(head.getAttribute('data-group'));
+      var on = boxes.filter(function (b) { return b.checked; }).length;
+      head.checked = boxes.length > 0 && on === boxes.length;
+      head.indeterminate = on > 0 && on < boxes.length;
+      head.disabled = head.disabled || boxes.length === 0;
+      var size = 0;
+      picks(head.getAttribute('data-group')).forEach(function (b) { size += parseInt(b.closest('tr').getAttribute('data-size') || '0', 10); });
+      var cell = head.closest('tr').querySelector('.cf-sec-size');
+      if (cell) { cell.textContent = picks(head.getAttribute('data-group')).length ? human(size) + ' to copy' : 'all here'; }
+    });
+    var all = card.querySelector('input.cf-all'), boxes = bulk(), on = picks().filter(function (b) { return b.checked; }).length;
+    var onBulk = boxes.filter(function (b) { return b.checked; }).length;
+    if (all) { all.checked = boxes.length > 0 && onBulk === boxes.length; all.indeterminate = onBulk > 0 && onBulk < boxes.length; }
+    card.querySelector('#copyFromChosen').textContent = human(total);
+    var over = total > room;
+    var bar = card.querySelector('#copyFromBar');
+    bar.style.width = (room ? Math.min(100, Math.round(total * 100 / room)) : (total ? 100 : 0)) + '%';
+    bar.classList.toggle('bg-danger', over);
+    card.querySelector('#copyFromOver').classList.toggle('d-none', !over);
+    var go = card.querySelector('#copyFromGo');
+    if (go && !go.hasAttribute('data-busy')) { go.disabled = over || on === 0; }
+  }
+  card.querySelectorAll('input.cf-group').forEach(function (head) {
+    head.addEventListener('change', function () {
+      bulk(head.getAttribute('data-group')).forEach(function (b) { if (!b.disabled) { b.checked = head.checked; } });
+      update();
+    });
+  });
+  var all = card.querySelector('input.cf-all');
+  if (all) { all.addEventListener('change', function () { bulk().forEach(function (b) { if (!b.disabled) { b.checked = all.checked; } }); update(); }); }
+  picks().forEach(function (b) { b.addEventListener('change', update); });
+
+  // Show: by section and type (as drawn), or largest first (one list, each row says its section).
+  var original = Array.prototype.slice.call(list.children);
+  var sel = card.querySelector('#copyFromSort');
+  function show(mode) {
+    var rows = original.filter(function (r) { return r.classList.contains('cf-row'); });
+    if (mode === 'size') {
+      rows.sort(function (a, b) { return parseInt(b.getAttribute('data-size'), 10) - parseInt(a.getAttribute('data-size'), 10); });
+      original.forEach(function (r) { if (r.classList.contains('cf-head')) { r.classList.add('d-none'); } });
+      rows.forEach(function (r) { list.appendChild(r); });
+    } else {
+      original.forEach(function (r) { r.classList.remove('d-none'); list.appendChild(r); });
+    }
+    card.querySelectorAll('.cf-sec-badge').forEach(function (b) { b.classList.toggle('d-none', mode !== 'size'); });
+    try { localStorage.setItem('copyFromSort', mode); } catch (e) {}
+  }
+  var saved = 'section';
+  try { saved = localStorage.getItem('copyFromSort') || 'section'; } catch (e) {}
+  sel.value = saved === 'size' ? 'size' : 'section';
+  sel.addEventListener('change', function () { show(sel.value); });
+  show(sel.value);
+  update();
+})();
+</script>
+</div>

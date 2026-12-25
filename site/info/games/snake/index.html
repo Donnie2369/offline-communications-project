@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake</title><link rel="stylesheet" href="../games.css">
+<style>
+  canvas { display: block; width: 100%; max-width: 420px; aspect-ratio: 1; margin: 0 auto; background: var(--teal);
+    border-radius: 14px; touch-action: none; }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="/info/entertainment/#games">&#8592; Games</a>
+  <h1>Snake</h1>
+  <p class="how">Steer the snake to the apples with swipes, the arrow buttons or the arrow keys. Don't hit the walls or yourself.</p>
+  <div class="bar"><span class="stat"><small>Score</small><span id="score">0</span></span>
+    <span class="stat"><small>Best</small><span id="best">0</span></span><button class="btn" id="go">Start</button></div>
+  <canvas id="c" width="400" height="400" aria-label="Snake game"></canvas>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="pad"><span></span><button data-d="0,-1" aria-label="Up">&#9650;</button><span></span>
+    <button data-d="-1,0" aria-label="Left">&#9664;</button><button data-d="0,1" aria-label="Down">&#9660;</button><button data-d="1,0" aria-label="Right">&#9654;</button></div>
+</div>
+<script>
+'use strict';
+var N = 20, S = 20, cv = document.getElementById('c'), x = cv.getContext('2d');
+var snake, dir, next, apple, score, timer = null, alive = false;
+function best(v) { try { if (v !== undefined) localStorage.setItem('snake-best', v); return +localStorage.getItem('snake-best') || 0; } catch (e) { return 0; } }
+function place() { do { apple = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; }
+  while (snake.some(function (p) { return p[0] === apple[0] && p[1] === apple[1]; })); }
+function start() {
+  snake = [[9, 10], [8, 10], [7, 10]]; dir = [1, 0]; next = [1, 0]; score = 0; alive = true; place();
+  document.getElementById('msg').textContent = ''; document.getElementById('go').textContent = 'Restart';
+  clearInterval(timer); timer = setInterval(step, 140); draw();
+}
+function step() {
+  dir = next;
+  var h = [snake[0][0] + dir[0], snake[0][1] + dir[1]];
+  if (h[0] < 0 || h[1] < 0 || h[0] >= N || h[1] >= N || snake.some(function (p) { return p[0] === h[0] && p[1] === h[1]; })) {
+    alive = false; clearInterval(timer); if (score > best()) best(score);
+    document.getElementById('msg').textContent = 'Game over: ' + score + ' apples. Tap Restart.'; draw(); return;
+  }
+  snake.unshift(h);
+  if (h[0] === apple[0] && h[1] === apple[1]) { score++; place(); } else snake.pop();
+  draw();
+}
+function draw() {
+  x.clearRect(0, 0, 400, 400);
+  x.fillStyle = '#e5683f'; x.beginPath(); x.arc(apple[0] * S + 10, apple[1] * S + 10, 8, 0, 7); x.fill();
+  snake.forEach(function (p, i) { x.fillStyle = i ? '#f3efe4' : '#e3a21a'; x.fillRect(p[0] * S + 1, p[1] * S + 1, S - 2, S - 2); });
+  document.getElementById('score').textContent = score; document.getElementById('best').textContent = best();
+}
+function turn(d) { if (d[0] === -dir[0] && d[1] === -dir[1]) return; next = d; if (!alive) start(); }
+document.addEventListener('keydown', function (e) {
+  var m = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+  if (m) { e.preventDefault(); turn(m); }
+});
+Array.prototype.forEach.call(document.querySelectorAll('.pad button'), function (b) { b.onclick = function () { turn(b.dataset.d.split(',').map(Number)); }; });
+var sx, sy;
+cv.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
+cv.addEventListener('touchend', function (e) {
+  var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  turn(Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1]);
+});
+document.getElementById('go').onclick = start;
+snake = [[9, 10], [8, 10], [7, 10]]; apple = [14, 10]; score = 0; draw();
+</script><script src="../aspect.js"></script><script>kjAspect([['canvas', 1]]);</script>
+</body></html>

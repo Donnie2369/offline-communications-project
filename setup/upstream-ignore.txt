@@ -1,0 +1,18 @@
+# Addresses setup/check-upstream.py does not check (5 Nov 2026). One pattern per line: a host (*.example.org)
+# or a whole address with * wildcards. Placeholders (*.example, {ver}, <server>) and our own networks are
+# already skipped. Say why on the line above each one.
+
+# Name spaces inside SVG and XML files: not pages.
+http://www.w3.org/*
+https://www.w3.org/*
+# Refuse all checkers; nothing to learn.
+twitter.com
+x.com
+# The mesh's own names (*.local.mesh): only reachable on the AREDN mesh.
+*.local.mesh
+# Placeholders in examples.
+hub.example.org
+# A "preconnect" address for web fonts, not a page.
+fonts.googleapis.com
+# Sends each download to a nearby mirror on purpose; the Recovery Kit checks the files themselves.
+download.kiwix.org

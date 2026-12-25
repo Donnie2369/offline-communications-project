@@ -1,0 +1,50 @@
+# Secrets and local configuration
+.env
+*.env
+!.env.example
+*.pem
+*.key
+*.crt
+security.yaml
+
+# Station data (each station keeps its own; the System backup carries it)
+data/
+# ...but the made-up test files are part of the tests (7 Nov 2026: the ICS-309 sample was never saved because of the line above)
+!winlink_forms/tests/data/
+submissions/
+forms/
+forms_config.json
+logs/
+*.log
+*.sdb
+*.zim
+
+# Backups made while installing updates
+*bak-before*
+*.bak
+*.backup*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+setup/packages/*/kit/
+website/dist/
+
+# Dated update packages (6 Nov 2026): kept on the build machine and the owner's laptop (hub versions\packages archive),
+# never in the repository: they carry old names and messages.
+setup/packages/
+
+# Release and station files that never belong here (25 Dec 2026): boot stick images and their parts, packages, kit
+# settings, password databases, network device backups and signing keys.
+*.img
+*.img.xz
+*.part[0-9]*
+*.tgz
+kit-settings*.tar.gz
+*.kdbx
+*.unf
+minisign.key
+main.key
+spare.key

@@ -1,0 +1,11 @@
+[Unit]
+Description=KJ6TTN station link: at start and every minute (follows a cable plugged in later)
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=1min
+AccuracySec=10s
+Unit=kj6ttn-stationlink.service
+
+[Install]
+WantedBy=timers.target

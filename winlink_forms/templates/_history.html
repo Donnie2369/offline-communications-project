@@ -1,0 +1,108 @@
+{# Message history (2026-10-19): the Message log and Sent messages in one list.
+   One row per message, where it is now; open a row for every step. history_view.py #}
+{% set h = history %}
+<div class="card mb-4" id="historyCard">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-journal-check"></i> Message history</strong>
+    <a title="Open the ICS-309 communications log: choose the period, then the Winlink ICS 309 form opens filled in (print or spreadsheet)" class="btn btn-outline-primary btn-sm" href="{{ url_for('manager_ics309') }}">
+      <i class="bi bi-printer"></i> ICS-309
+    </a>
+  </div>
+  <div class="card-body">
+    <p class="text-muted small mb-2">
+      Every message, newest activity first, and where it is now. Press <i class="bi bi-chevron-right"></i> on a row for every step,
+      with the time and who did it. <strong>View</strong> opens the message in its form; <strong>For Winlink Express</strong> gives the file to LOAD in the same Winlink form (<strong>Text</strong>: the radiogram as plain text, to read on a net or paste). Each download is
+      written down with your login.
+    </p>
+    {# 30 Oct 2026 : USB-stick-only Pi kit: no Pat, so nothing to warn about. #}
+    {% if not h.available and pat_route %}
+    <p class="small text-danger"><i class="bi bi-exclamation-triangle"></i>
+      Pat's record of Winlink sessions is not connected, so pickups over Winlink are not being logged.
+      The forms program needs Pat's data folder shared with it (<code>PAT_DATA_DIR</code>).</p>
+    {% endif %}
+    {% if h.rows %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <div class="btn-group btn-group-sm" role="group" aria-label="Show">
+        <button type="button" class="btn btn-outline-secondary active hist-filter" data-state="" title="Every message">All {{ h.total }}</button>
+        <button type="button" class="btn btn-outline-success hist-filter" data-state="sent" title="Collected over Winlink, downloaded by hand, or copied to a USB stick">Sent {{ h.counts.sent }}</button>
+        <button type="button" class="btn btn-outline-primary hist-filter" data-state="waiting" title="Not sent yet: waiting, in a batch file, or in the Winlink outbox">Waiting {{ h.counts.waiting }}</button>
+        <button type="button" class="btn btn-outline-secondary hist-filter" data-state="deleted" title="Deleted or dropped by an operator, not sent">Deleted {{ h.counts.deleted }}</button>
+        <button type="button" class="btn btn-outline-danger hist-filter" data-state="problem" title="The last thing that happened went wrong">Problems {{ h.counts.problem }}</button>
+      </div>
+      <input type="search" class="form-control form-control-sm" style="max-width: 16rem" id="histFind"
+             placeholder="Find by number, name, call sign" title="Searches every step of every message">
+      <span class="small text-muted" id="histCount"></span>
+    </div>
+    <div class="table-responsive" style="max-height: 70vh; overflow-y: auto">
+      <table class="table table-sm align-middle mb-2">
+        <thead class="table-light" style="position: sticky; top: 0; z-index: 1">
+          <tr><th class="out-sort" data-type="text">Last activity</th><th class="out-sort" data-type="text">Message</th>
+              <th class="out-sort" data-type="text">Where it is now</th><th class="out-sort" data-type="text">Kind</th><th></th></tr>
+        </thead>
+        <tbody id="histBody">
+          {% for r in h.rows %}
+          <tr data-state="{{ r.state }}" data-search="{{ r.search }}">
+            <td class="text-nowrap small" data-sort="{{ r.last }}">{% if r.trail %}{{ r.trail[-1].at|ktime }}{% endif %}</td>
+            <td>
+              <details>
+                <summary><strong>{{ r.title }}</strong>{% if r.detail %} <span class="small text-muted">{{ r.detail }}</span>{% endif %}
+                  {% if r.copies %}<span class="badge bg-light text-dark border ms-1" title="Copies downloaded again; open the row to see who">{{ r.copies }} cop{{ 'y' if r.copies == 1 else 'ies' }}</span>{% endif %}</summary>
+                <ol class="small mb-1 mt-1 ps-3">
+                  {% for s in r.trail %}<li class="{{ 'text-danger' if s.bad else '' }}"><span class="text-muted text-nowrap">{{ s.at|ktime }}</span> {{ s.text }}</li>{% endfor %}
+                </ol>
+              </details>
+            </td>
+            <td data-sort="{{ r.state }} {{ r.where }}">
+              {% if r.state == 'sent' %}<i class="bi bi-check-circle-fill text-success"></i>
+              {% elif r.state == 'deleted' %}<i class="bi bi-trash text-secondary"></i>
+              {% elif r.state == 'problem' %}<i class="bi bi-exclamation-triangle-fill text-danger"></i>
+              {% else %}<i class="bi bi-hourglass-split text-primary"></i>{% endif %}
+              <span class="{{ 'text-danger' if r.state == 'problem' else '' }}">{{ r.where }}</span>
+              {% if r.at and r.state in ('sent', 'deleted') %}<div class="small text-muted">{{ r.at|ktime }}</div>{% endif %}
+            </td>
+            <td class="text-nowrap small">{{ 'Public' if r.kind == 'Public message' else 'Served agency' if r.agency_file else 'Other' }}</td>
+            <td class="text-end text-nowrap">
+              {% if r.file %}
+              <a title="Open this message in its form" class="btn btn-link btn-sm p-0 me-2" href="{{ url_for('form_view.view_public', filename=r.file, back=url_for('manager', tab='sent')) }}" target="_blank" rel="noopener">View</a>
+              <a title="The file to LOAD in Winlink Express: open the RRI Welfare Radiogram form (Standard Forms, Radiogram &amp; RRI Forms), press LOAD and pick this file. Written down with your login." class="btn btn-outline-primary btn-sm py-0" href="{{ url_for('form_view.winlink_public', filename=r.file) }}"><i class="bi bi-download"></i> For Winlink Express</a>
+              <a title="The radiogram as plain text, to read on a net or paste; not for LOAD. Written down with your login." class="btn btn-outline-secondary btn-sm py-0" href="{{ url_for('form_view.download_public', filename=r.file) }}">Text</a>
+              {% elif r.record_name %}
+              <a title="Open this form as it was filled in" class="btn btn-link btn-sm p-0 me-2" href="{{ url_for('form_view.view_agency', name=r.record_name, back=url_for('manager', tab='sent')) }}" target="_blank" rel="noopener">View</a>
+              <a title="The file to LOAD in Winlink Express: open the same form, press LOAD and pick this file. Written down with your login." class="btn btn-outline-primary btn-sm py-0" href="{{ url_for('form_view.download_agency', name=r.record_name) }}"><i class="bi bi-download"></i> For Winlink Express</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="text-muted small mb-0">Showing {{ h.shown }} of {{ h.total }} messages ({{ h.log_total }} log lines).
+      A batch file's second copy is taken from the <a href="{{ url_for('rri_batch.console') }}#collected">Batch console</a>.
+      The ICS-309 covers any period in full.</p>
+    {% else %}
+    <p class="small text-muted mb-0">Nothing has been logged yet.</p>
+    {% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var body = document.getElementById('histBody'); if (!body) { return; }
+  var find = document.getElementById('histFind'), count = document.getElementById('histCount'), state = '';
+  function apply() {
+    var q = (find.value || '').trim().toLowerCase(), shown = 0, total = body.rows.length;
+    Array.prototype.forEach.call(body.rows, function (tr) {
+      var hit = (!state || tr.getAttribute('data-state') === state) &&
+                (!q || tr.getAttribute('data-search').indexOf(q) !== -1);
+      tr.style.display = hit ? '' : 'none'; if (hit) { shown++; }
+    });
+    count.textContent = (q || state) ? (shown + ' of ' + total + ' shown') : '';
+  }
+  document.querySelectorAll('.hist-filter').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.hist-filter').forEach(function (o) { o.classList.remove('active'); });
+      b.classList.add('active'); state = b.getAttribute('data-state'); apply();
+    });
+  });
+  find.addEventListener('input', apply);
+})();
+</script>

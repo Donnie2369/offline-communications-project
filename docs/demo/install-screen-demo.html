@@ -1,0 +1,1159 @@
+<title>Install Screen Demo</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: the server's screen (you answer on it) with a "your turn" bar under it, the plain-words caption, and a progress list beside it. */
+:root{
+  --bg:#eef1f0; --panel:#ffffff; --fg:#1f2a2c; --muted:#56666a; --line:#cdd6d6; --accent:#1d5c66; --accent-fg:#ffffff;
+  --today:#2d6a3e; --today-bg:#e2efe5; --plan:#8a5a00; --plan-bg:#f6ecd8; --danger:#9b2c2c; --danger-bg:#f7e3e3; --tip-bg:#e6f0f7; --tip-fg:#17415c;
+  /* the console is the same in both themes: it is a picture of a real screen */
+  --con-bg:#0c1012; --con-fg:#d4dcd6; --con-dim:#7d8a86; --con-hi:#ffffff; --con-ok:#7fd18f; --con-warn:#f0c060; --con-bad:#ff8a80; --con-ans:#9fd4ff;
+  --sub-bar:#e95420; --bios-bg:#1c3d73; --bios-fg:#dfe6f2;
+  --font:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111719; --panel:#182023; --fg:#e3eaeb; --muted:#9db0b3; --line:#2c393c; --accent:#7cc3cd; --accent-fg:#0c1416;
+  --today:#8fd3a0; --today-bg:#1b3022; --plan:#e8bd6a; --plan-bg:#33280f; --danger:#f19a9a; --danger-bg:#3a1d1d; --tip-bg:#16303f; --tip-fg:#cfe6f5; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111719; --panel:#182023; --fg:#e3eaeb; --muted:#9db0b3; --line:#2c393c; --accent:#7cc3cd; --accent-fg:#0c1416;
+  --today:#8fd3a0; --today-bg:#1b3022; --plan:#e8bd6a; --plan-bg:#33280f; --danger:#f19a9a; --danger-bg:#3a1d1d; --tip-bg:#16303f; --tip-fg:#cfe6f5; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font);margin:0;padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:1.6rem;line-height:1.2;margin:0;text-wrap:balance}
+.lede{margin:0;color:var(--muted);max-width:72ch}
+.chip{display:inline-block;font:700 .72rem/1 var(--font);letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;border-radius:4px;white-space:nowrap}
+.chip.today{color:var(--today);background:var(--today-bg)}
+.chip.planned{color:var(--plan);background:var(--plan-bg)}
+.chip.undo{color:var(--danger);background:var(--danger-bg)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.controls label{font-size:.9rem;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,button,input{font:600 .95rem var(--font)}
+select{padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);max-width:100%}
+button{border:1px solid var(--accent);background:var(--panel);color:var(--accent);border-radius:6px;padding:7px 12px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-fg)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.spacer{flex:1}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start}
+@media (max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{display:grid;gap:10px;min-width:0}
+.monitor{background:#2a2f31;border-radius:12px;padding:12px}
+.screen{background:var(--con-bg);color:var(--con-fg);border-radius:6px;height:430px;overflow-y:auto;overflow-x:hidden;
+  font:13.5px/1.45 var(--mono);padding:12px 14px;position:relative}
+@media (max-width:520px){.screen{font-size:11.5px;height:380px;padding:10px}}
+.ln{white-space:pre-wrap;word-break:break-word;min-height:1.45em;position:relative}
+.ln.h{color:var(--con-hi);font-weight:600}
+.ln.dim{color:var(--con-dim)} .ln.ok{color:var(--con-ok)} .ln.warn{color:var(--con-warn)} .ln.bad{color:var(--con-bad)}
+.ln.p::before{content:"";position:absolute;left:-10px;top:3px;bottom:3px;width:3px;background:var(--con-warn);border-radius:2px}
+.ans{color:var(--con-ans)}
+.var{color:#ffcf5c;font-style:italic;font-weight:600}
+.scr .sel .var{color:#8a5a00}
+.hid{color:var(--con-dim);font-style:italic}
+.tin{background:transparent;border:0;border-bottom:1px dashed var(--con-ans);color:var(--con-ans);font:inherit;padding:0 2px;width:22ch;max-width:100%;outline:none;caret-color:var(--con-hi)}
+.tin:focus{border-bottom-style:solid}
+/* full-screen pictures: firmware, start menu and the Ubuntu installer */
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;font:inherit}
+.scr.bios{background:var(--bios-bg);color:var(--bios-fg)}
+.scr.grub{background:#000;color:#cfcfcf}
+.scr.sub{background:#2c001e;color:#f0f0f0}
+.scr .bar{padding:6px 14px;font-weight:600}
+.scr.sub .bar{background:var(--sub-bar);color:#fff}
+.scr.bios .bar{background:#0f2a55;color:#fff}
+.scr .body{flex:1;padding:12px 16px;overflow-y:auto;display:grid;align-content:start;gap:3px}
+.scr .row{white-space:pre-wrap;word-break:break-word}
+.scr .pick{cursor:pointer;border-radius:2px;padding:0 4px;margin:0 -4px;background:none;border:0;color:inherit;font:inherit;text-align:left}
+.scr .pick:hover,.scr .pick:focus-visible{outline:1px dashed #fff;outline-offset:1px}
+.scr .sel{background:#f2f2f2;color:#111}
+.scr.sub .sel{background:#fff;color:#2c001e}
+.scr label.f{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:8px;align-items:center}
+@media (max-width:520px){.scr label.f{grid-template-columns:minmax(0,1fr)}}
+.scr input.fi{background:#1a0012;color:#fff;border:1px solid #b48aa6;border-radius:0;font:inherit;padding:2px 6px;width:100%;min-width:0}
+.scr .btns{display:flex;gap:14px;justify-content:center;padding:10px;flex-wrap:wrap}
+.scr .btn{padding:0 8px;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.scr .btn.def{background:#fff;color:#111}
+.scr .btn:hover{outline:1px dashed #fff}
+.scr .foot{padding:6px 14px;color:#b9b9b9;font-size:.92em}
+.scr.bios .foot{color:#c9d4ea}
+.turn{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:2px solid var(--accent);border-radius:10px;padding:10px 12px;min-height:52px}
+.turn.idle{border-color:var(--line)}
+.turn .lbl{font-weight:700;color:var(--accent);margin-right:4px}
+.turn.idle .lbl{color:var(--muted)}
+.turn .say{color:var(--muted);font-size:.92rem;flex:1 1 220px;min-width:0}
+.turn .btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.caption{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:8px;min-width:0}
+.caption .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.caption h2{font-size:1.15rem;margin:0;text-wrap:balance}
+.caption .real{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+.caption p{margin:0;max-width:72ch}
+.tip{background:var(--tip-bg);color:var(--tip-fg);border-radius:8px;padding:8px 12px;font-size:.95rem}
+.explain{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:grid;gap:8px}
+.explain h3,.words h2,.need h2{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+.explain dl,.words dl{margin:0;display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:6px 14px}
+.explain dt,.words dt{font:600 .9rem/1.45 var(--mono);color:var(--fg);word-break:break-word}
+.explain dd,.words dd{margin:0;max-width:62ch}
+@media (max-width:620px){.explain dl,.words dl{grid-template-columns:minmax(0,1fr);gap:2px}.explain dd,.words dd{margin-bottom:8px}}
+.need,.words{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:grid;gap:8px}
+.need summary{cursor:pointer;font-weight:700}
+.need ul{margin:0;padding-left:1.2em;display:grid;gap:4px;max-width:75ch}
+.guide{margin:0;font-size:.95rem}
+.guide a{color:var(--accent);font-weight:700}
+.legend{font-size:.85rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.legend .ph{color:var(--plan);font-style:italic;font-weight:700}
+.legend .bar{display:inline-block;width:3px;height:14px;background:var(--plan);vertical-align:middle;margin-right:6px;border-radius:2px}
+.chapters{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:2px;min-width:0}
+.chapters h3{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:4px 6px 6px}
+.chapters .it{display:grid;grid-template-columns:1.8em minmax(0,1fr) auto;gap:6px;align-items:center;font-size:.92rem;line-height:1.3;padding:6px;border-radius:6px}
+.chapters .it.on{background:var(--bg);font-weight:700}
+.chapters .it.done .n{color:var(--today)}
+.chapters .n{color:var(--muted);font-variant-numeric:tabular-nums}
+.chapters .t{min-width:0}
+.dot{width:8px;height:8px;border-radius:50%}
+.dot.today{background:var(--today)} .dot.planned{background:var(--plan)}
+.foot-note{font-size:.88rem;color:var(--muted);max-width:80ch;margin:0}
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <h1>Install screen demo</h1>
+    <p class="lede">Sit at a new server and install it yourself: switch on with the stick in, answer every question, and see what happens. Click the choices or type your answers on the screen and press Enter, as on the real one. Real wording from today's installer; the parts still being planned are marked.</p>
+  </header>
+
+  <details class="need" id="need">
+    <summary>What you need before you start</summary>
+    <ul>
+      <li><b>The computer</b> that becomes the server, plugged in to mains or a charged battery for the whole install (about an hour).</li>
+      <li><b>A screen and a keyboard</b> plugged into it. A mouse is not needed: the real screens use the arrow keys and Enter.</li>
+      <li><b>The install stick</b> (a USB stick with Ubuntu Server on it; the Recovery Kit has it and the guide shows how to make one).</li>
+      <li><b>A network cable</b> from the computer's first network socket (LAN 1) to the router or the station's switch.</li>
+      <li><b>Your password manager</b> (KeePassXC) open on a laptop or phone, to save each password the moment you choose it.</li>
+      <li>For a kit: the <b>seed drive</b> (another station's backup) or a cable to the QTH, so the library can be copied in.</li>
+      <li><b>About an hour</b> with someone at the keyboard for the questions, and longer while the library copies (you can walk away then).</li>
+    </ul>
+  </details>
+
+  <div class="controls" role="group" aria-label="Demo settings">
+    <label for="machine">The computer
+      <select id="machine">
+        <option value="two">Mini PC with two drives (like the gobox)</option>
+        <option value="one">PC with one drive</option>
+      </select>
+    </label>
+    <label for="speed">Text speed
+      <select id="speed"><option value="1">Normal</option><option value="3" selected>Fast</option><option value="12">Very fast</option></select>
+    </label>
+    <span class="spacer"></span>
+    <button type="button" id="restart">Start over</button>
+  </div>
+
+  <div class="main">
+    <div class="stage">
+      <div class="monitor"><div class="screen" id="screen" aria-label="The server's screen"></div></div>
+      <div class="turn idle" id="turn" aria-live="polite"><span class="lbl" id="turnLbl">Wait</span><span class="say" id="turnSay">The server is working.</span><span class="btnrow" id="turnBtns"></span></div>
+      <div class="explain" id="explain" hidden><h3>On this screen</h3><dl id="explainList"></dl></div>
+      <div class="caption">
+        <div class="top"><span class="chip today" id="capChip">Works today</span><h2 id="capTitle">Switch on with the stick in</h2><span class="real" id="capReal"></span></div>
+        <p id="capNote"></p>
+        <div class="tip" id="tip" hidden></div>
+        <p class="guide" id="guide" hidden></p>
+        <div class="legend"><span><span class="bar"></span>Amber mark beside a line: planned, not in today's installer yet</span><span>Blue text: what you typed</span><span><span class="ph">‹amber›</span>: different on every computer or release</span></div>
+      </div>
+    </div>
+    <nav class="chapters" id="chapters" aria-label="Parts of the install"><h3>Parts of the install</h3></nav>
+  </div>
+
+  <section class="words" aria-labelledby="wordsH"><h2 id="wordsH">Words you'll see</h2><dl id="words"></dl></section>
+
+  <p class="foot-note">This shows an Intel or AMD computer (the gobox or the QTH). A Raspberry Pi starts from a memory card instead, with no BIOS and no Ubuntu installer screens; it gets its own demo once the Pi edition is built. Nothing you type leaves this page, and passwords are kept only until you start over or leave. A few details on the screen (fingerprints, MAC address) are stand-ins; numbers that change with each release or computer (versions, dates, file counts, sizes) are shown as ‹amber› stand-ins.</p>
+  <p class="foot-note" id="matches">Matches the installer as of 2026.12.25</p>
+</div>
+
+<script>
+(function(){
+'use strict';
+var screen = document.getElementById('screen');
+var turn = document.getElementById('turn'), turnLbl = document.getElementById('turnLbl'), turnSay = document.getElementById('turnSay'), turnBtns = document.getElementById('turnBtns');
+var tipEl = document.getElementById('tip');
+var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+var state = {token:0, speed:3, machine:'two', A:{}, curId:null};
+try { var m0 = localStorage.getItem('kj-install-demo-machine'); if (m0 === 'one' || m0 === 'two') state.machine = m0; } catch(e) {}
+document.getElementById('machine').value = state.machine;
+
+function Stop(){}
+var T = 0;
+function ck(){ if (T !== state.token) throw new Stop(); }
+function wait(ms){ var t = T; return new Promise(function(res){ setTimeout(res, ms / state.speed); }).then(function(){ if (t !== state.token) throw new Stop(); }); }
+function fmt(s){ s = Math.max(0, Math.round(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+function estTxt(e){ return e < 60 ? 'about ' + e + ' s' : 'about ' + Math.round(e/60) + ' min'; }
+function scrollEnd(){ screen.scrollTop = screen.scrollHeight; }
+function clear(){ screen.innerHTML = ''; }
+function mk(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) fill(e, txt); return e; }
+// text with ‹placeholders› (values that differ on every computer) shown in amber
+function fill(e, txt){ e.textContent = ''; String(txt).split(/(‹[^›]*›)/).forEach(function(part){ if (!part) return;
+  if (part.charAt(0) === '‹') { var v = document.createElement('span'); v.className = 'var'; v.textContent = part; e.appendChild(v); } else e.appendChild(document.createTextNode(part)); }); }
+function tip(msg){ if (!msg) { tipEl.hidden = true; return; } tipEl.textContent = msg; tipEl.hidden = false; }
+function idle(say){ turn.className = 'turn idle'; turnLbl.textContent = 'Wait'; turnSay.textContent = say || 'The server is working.'; turnBtns.innerHTML = ''; }
+function yourTurn(say, buttons){
+  turn.className = 'turn'; turnLbl.textContent = 'Your turn'; turnSay.textContent = say; turnBtns.innerHTML = '';
+  (buttons || []).forEach(function(b){ var e = mk('button', b.primary ? 'primary' : '', b.label); e.type = 'button'; e.addEventListener('click', b.on); turnBtns.appendChild(e); });
+}
+
+// ---------- the terminal ----------
+async function out(s, c, p){ ck(); var d = mk('div', 'ln' + (c && c !== 'fast' ? ' ' + c : '') + (p ? ' p' : ''), s); screen.appendChild(d); scrollEnd(); await wait(c === 'fast' || c === 'ok' ? 70 : 130); }
+async function h(s, p){ await out('', '', p); await out('== ' + s, 'h', p); }
+async function busy(label, est, real, p, raw){
+  ck(); var d = mk('div', 'ln' + (p ? ' p' : '')); screen.appendChild(d); scrollEnd();
+  var spin = '|/-\\', frames = Math.max(12, Math.min(50, Math.round(real / 6)));
+  for (var i = 0; i <= frames; i++) {
+    var el = real * i / frames;
+    var hint = raw ? 'working' : (est > 0 && el > est*2+10 ? 'taking longer than usual, still working' : (est > 0 ? 'usually ' + estTxt(est) : 'working'));
+    fill(d, '   ' + spin.charAt(i % 4) + ' ' + fmt(el) + ' (' + hint + ')  ' + label);
+    await wait(80);
+  }
+  fill(d, raw ? '   ' + label + '   ' + fmt(real) : '   ok  ' + label + '   ' + fmt(real));
+  if (!raw) d.className += ' ok';
+  await wait(150);
+}
+
+// ask: a prompt with a box to type in.
+// o = {def, hide, stars (a * for each letter typed), p, choices:[[value,label]], usual (for "Answer for me"), say, check(raw) -> {v} or {err}}
+function ask(prompt, o){
+  o = o || {}; ck();
+  var t = T;
+  return new Promise(function(resolve, reject){
+    var d = mk('div', 'ln' + (o.p ? ' p' : '')); d.appendChild(document.createTextNode(prompt));
+    var inp = mk('input', 'tin'); inp.type = o.hide ? 'password' : 'text';
+    inp.setAttribute('autocomplete', o.hide ? 'new-password' : 'off'); inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false;
+    inp.setAttribute('aria-label', prompt.trim() || 'answer');
+    d.appendChild(inp); screen.appendChild(d); scrollEnd();
+    if (!touch) setTimeout(function(){ try { inp.focus({preventScroll:true}); } catch(e){} }, 30);
+    var finished = false;
+    function done(raw){
+      if (finished) return; finished = true;
+      if (t !== state.token) { reject(new Stop()); return; }
+      var r = o.check ? o.check(raw) : {v: raw === '' ? (o.def || '') : raw};
+      inp.remove();
+      if (o.stars) d.appendChild(mk('span', 'ans', new Array(raw.length + 1).join('*')));
+      else if (o.hide) d.appendChild(mk('span', 'hid', '   (typed, not shown)'));
+      else if (raw === '') d.appendChild(mk('span', 'hid', '   (pressed Enter)'));
+      else d.appendChild(mk('span', 'ans', raw));
+      idle();
+      if (r.err) { out(r.err).then(function(){ return ask(prompt, o); }).then(resolve, reject); return; }
+      resolve(r.v);
+    }
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); done(inp.value); } });
+    var btns = [];
+    (o.choices || []).forEach(function(c){ btns.push({label: c[1], on: function(){ if (!o.hide) inp.value = c[0]; done(c[0]); }}); });
+    if (!o.choices || !o.choices.length) btns.push({label: 'Enter', primary: true, on: function(){ done(inp.value); }});
+    if (o.usual !== undefined) btns.push({label: 'Answer for me', on: function(){ if (!o.hide) inp.value = o.usual; done(o.usual); }});
+    yourTurn(o.say || 'Type on the screen and press Enter, or click a choice.', btns);
+  });
+}
+function yn(def){ return function(raw){ var a = (raw === '' ? def : raw).toLowerCase(); if (a === 'y' || a === 'yes') return {v:'y'}; if (a === 'n' || a === 'no') return {v:'n'}; return {err:'   Please answer y or n.'}; }; }
+function ynChoices(def){ return def === 'y' ? [['', 'Enter (yes)'], ['n', 'n']] : [['', 'Enter (no)'], ['y', 'y']]; }
+function exact(raw){ return {v:raw}; }
+
+// ---------- full-screen pictures ----------
+// spec: {k, bar, rows:[text | {v, label, sel}], menu:true (clicking a row answers), form:[{id,label,value,type}],
+//        checks:[{id,label,on}], after:[text], btns:[{v,label,def}], foot, say, usual, usualFill(fields)}
+function picture(spec){
+  ck(); var t = T;
+  return new Promise(function(resolve, reject){
+    clear(); if (spec.explain) explain(spec.explain); if (spec.guide) guide(spec.guide);
+    var box = mk('div', 'scr ' + spec.k); box.appendChild(mk('div', 'bar', spec.bar));
+    var body = mk('div', 'body'); box.appendChild(body);
+    var pickEls = [], picked = null, fields = {}, checks = {}, finished = false;
+    (spec.rows || []).forEach(function(r){
+      if (typeof r === 'string') { body.appendChild(mk('div', 'row', r)); return; }
+      var b = mk('button', 'row pick' + (r.sel ? ' sel' : ''), (spec.menu ? ' ' : (r.sel ? '(X) ' : '( ) ')) + r.label); b.type = 'button';
+      if (r.sel) picked = r.v;
+      b.addEventListener('click', function(){
+        if (spec.menu) { finish(r.v); return; }
+        picked = r.v;
+        pickEls.forEach(function(p){ p.el.className = 'row pick' + (p.v === picked ? ' sel' : ''); fill(p.el, (p.v === picked ? '(X) ' : '( ) ') + p.label); });
+      });
+      pickEls.push({el:b, v:r.v, label:r.label}); body.appendChild(b);
+    });
+    (spec.checks || []).forEach(function(c){
+      checks[c.id] = !!c.on;
+      var b = mk('button', 'row pick', (c.on ? '[X] ' : '[ ] ') + c.label); b.type = 'button';
+      b.addEventListener('click', function(){ checks[c.id] = !checks[c.id]; b.textContent = (checks[c.id] ? '[X] ' : '[ ] ') + c.label; });
+      body.appendChild(b);
+    });
+    (spec.form || []).forEach(function(f){
+      var l = mk('label', 'f row'); l.appendChild(mk('span', '', f.label));
+      var i = mk('input', 'fi'); i.type = f.type || 'text'; i.value = f.value || ''; i.id = 'f-' + f.id;
+      i.setAttribute('autocomplete', f.type === 'password' ? 'new-password' : 'off'); i.spellcheck = false; i.setAttribute('autocapitalize', 'off');
+      l.appendChild(i); body.appendChild(l); fields[f.id] = i;
+    });
+    (spec.after || []).forEach(function(r){ body.appendChild(mk('div', 'row', r)); });
+    if (spec.btns && spec.btns.length) {
+      var btnBox = mk('div', 'btns');
+      spec.btns.forEach(function(b){ var e = mk('button', 'btn' + (b.def ? ' def' : ''), '[ ' + b.label + ' ]'); e.type = 'button'; e.addEventListener('click', function(){ finish(b.v); }); btnBox.appendChild(e); });
+      box.appendChild(btnBox);
+    }
+    if (spec.foot) box.appendChild(mk('div', 'foot', spec.foot));
+    screen.appendChild(box);
+    if (spec.form && !touch) setTimeout(function(){ var f = box.querySelector('input.fi'); if (f) try { f.focus({preventScroll:true}); } catch(e){} }, 30);
+    function finish(v){
+      if (finished) return; finished = true;
+      document.removeEventListener('keydown', onKey);
+      if (t !== state.token) { reject(new Stop()); return; }
+      var vals = {}; Object.keys(fields).forEach(function(k){ vals[k] = fields[k].value; });
+      idle();
+      resolve({v:v, pick:picked, form:vals, checks:checks});
+    }
+    function onKey(e){
+      if (e.key !== 'Enter' || (e.target && e.target.tagName === 'BUTTON')) return;
+      if (spec.menu) { var s = (spec.rows || []).filter(function(r){ return r && r.sel; })[0]; if (s) { e.preventDefault(); finish(s.v); } }
+      else { var d = (spec.btns || []).filter(function(b){ return b.def; })[0]; if (d) { e.preventDefault(); finish(d.v); } }
+    }
+    document.addEventListener('keydown', onKey);
+    var tb = [];
+    if (spec.usual !== undefined) tb.push({label:'Answer for me', on:function(){ if (spec.usualFill) spec.usualFill(fields); finish(spec.usual); }});
+    yourTurn(spec.say || (spec.menu ? 'Click a line on the screen (or press Enter for the highlighted one).' : 'Click the choices and the buttons on the screen.'), tb);
+  });
+}
+// a picture the person answers until it is right; check(result) returns a tip when it is not right, nothing when it is
+async function pictureUntil(spec, check){
+  for (;;) {
+    var r = await picture(spec); var msg = check(r);
+    if (!msg) { tip(''); return r; }
+    tip(msg);
+    if (spec.rows && !spec.menu) spec.rows.forEach(function(x){ if (typeof x !== 'string') x.sel = x.v === r.pick; });
+    if (spec.form) spec.form.forEach(function(f){ f.value = r.form[f.id]; });
+    if (spec.checks) spec.checks.forEach(function(c){ c.on = r.checks[c.id]; });
+  }
+}
+function key(name, say){
+  ck(); var t = T;
+  return new Promise(function(resolve, reject){
+    var gone = false;
+    function go(){ if (gone) return; gone = true; document.removeEventListener('keydown', onKey); idle(); if (t !== state.token) reject(new Stop()); else resolve(); }
+    function onKey(e){ if (e.key === name && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); go(); } }
+    document.addEventListener('keydown', onKey);
+    yourTurn(say, [{label:'Press ' + name, primary:true, on:go}]);
+  });
+}
+
+// ---------- the install, part by part ----------
+var E = {
+ splash:[['American Megatrends','The company that made the computer\'s start-up program. This screen shows for only a few seconds.'],
+   ['<DEL> or <F2>','Opens the settings screen (the BIOS). Not needed for the install.'],
+   ['<F7>','Opens the start menu, where you choose what to start from. This is the key you want. On other makes it is often F12, F11 or Esc: the screen says which.'],
+   ['If you miss it','The key works for only about 1 second, so tap F7 over and over as soon as you press power. Missed it? The computer starts Windows: switch off and try again. The guide also shows a slower way (Enter Setup, Save & Exit, Boot Override).']],
+ bootmenu:[['Please select boot device','A list of everything the computer can start from. Boot means start up.'],
+   ['Windows Boot Manager (‹small drive›)','The Windows that came with the computer, on its small drive (on the gobox: P1: SSD 512GB). The install replaces it. Not now.'],
+   ['UEFI:','The modern way a computer starts (it replaced the old BIOS start-up). Every line on this menu that starts with UEFI is started the modern way. If the stick is listed twice, pick the UEFI line.'],
+   ['UEFI: USB, Partition 1 ( USB)','The install stick. Partition 1 is the first section of the stick, the part it starts from. Pick this one.'],
+   ['UEFI: Built-in EFI Shell','A technical tool for experts. Not needed.'],
+   ['The 4 TB drive','Not listed: it is empty, so there is nothing to start from on it. That is normal.'],
+   ['Enter Setup','Opens the BIOS settings screen. Not needed today.']],
+ grub:[['GNU GRUB','The install stick\'s own start menu. Seeing it means the stick is working.'],
+   ['Try or Install Ubuntu Server','Starts the installer. Pick this.'],
+   ['executed automatically in 7s','If you press nothing, the first line starts by itself after 7 seconds. That is fine.'],
+   ['Boot from next volume','Skips the stick and starts the next drive instead.'],
+   ['UEFI Firmware Settings','Goes to the BIOS settings screen.']],
+ lang:[['Willkommen! Bienvenue! Welcome! ...','Ubuntu\'s own greeting in a few languages. It is part of Ubuntu\'s installer, so we cannot change it; the list below has many more languages.'],
+   ['Language','The language of these screens and of the server\'s own messages. The demo and the guide use English.'],
+   ['Arrow keys and Enter','The real screen has no mouse: move with the arrow keys, press Enter to choose. Here you can click.']],
+ upd:[['Installer update available','A newer version of these screens can be downloaded.'],
+   ['Continue without updating','Keeps the screens the same as the guide. Pick this.']],
+ kbd:[['Layout','Which letter each key types. English (US) is a normal American keyboard.'],['Done','Go to the next screen. Back goes to the one before.']],
+ type:[['Ubuntu Server','The normal version. Pick this.'],['(minimized)','A smaller version that leaves out tools the setup uses.'],
+   ['Third-party drivers','Extra drivers from other companies. Not needed on these computers.'],['(X) and [X]','(X) is the one choice picked from a list; [X] is a tick box that is on.']],
+ net:[['‹LAN 1›, ‹LAN 2›','The names Ubuntu gives the network sockets on the back (on the gobox: enp1s0 and enp2s0). LAN 1 is the one with the cable.'],
+   ['DHCPv4 ‹address›','The address the router gave this computer (on the gobox: 192.168.209.28). It means the cable works.'],
+   ['‹MAC address› / ‹network chip›','The socket\'s fixed hardware number and the maker of its chip.'],
+   ['‹Wi-Fi› wlan','The built-in Wi-Fi. Not used: the server works on cables.'],
+   ['not connected','No cable in that socket. That is fine.']],
+ proxy:[['Proxy','A go-between some offices use to reach the internet. At home or at a shelter, leave it blank.']],
+ mirror:[['Mirror','The place Ubuntu downloads its updates from, picked for your country by itself (on the gobox: us). Keep it.'],['passed tests','It reached the internet. Good. With no internet it warns instead; press Done anyway.'],['Get: ... Fetched','The test download that proved it works.']],
+ storage:[['Use an entire disk','Ubuntu takes the whole drive you pick here and erases everything on it.'],
+   ['‹your biggest drive›','The big drive (on the gobox: Samsung_SSD_990_EVO_Plus_4TB, 3.638T). Keep it free: the library goes on it later. The installer picks it by itself, so change it.'],
+   ['‹your small drive›','The small drive (on the gobox: SSD_512GB, 476.939G). Ubuntu and the server program go here. Pick this one.'],
+   ['LVM','A flexible way of dividing a drive into parts. Keep it ticked.'],
+   ['Encrypt ... LUKS','Locks the drive with a passphrase typed at every start. Leave it off: a kit must restart by itself after a power cut.']],
+ summary:[['/','The main part of the drive, where Ubuntu and the server program live. It should be the full size.'],
+   ['/boot, /boot/efi','Small parts the computer needs to start. Leave them.'],
+   ['ubuntu-vg','The "LVM group" that holds the main part.'],
+   ['ubuntu-lv','The name of the main part. Edit its size to the maximum it shows (on the gobox: 473.886G).'],
+   ['AVAILABLE DEVICES','Drives that are not being touched (the 4 TB library drive).']],
+ confirm:[['Confirm destructive action','Destructive means it erases. After Continue, the drive you picked is wiped and Ubuntu is put on it. There is no going back.']],
+ profile:[['Your name','Just a label for you. Any name.'],
+   ['Your server\'s name','What the server is called on the network, for example kj6ttn-gobox. Lowercase letters, numbers and dashes only.'],
+   ['Pick a username','The name you sign in with, for example kj6ttn.'],
+   ['Choose a password','Also the admin password (called the sudo password). Save it in KeePassXC now. Dots show instead of letters.']],
+ pro:[['Ubuntu Pro','Paid extras from the company behind Ubuntu. Not needed: Skip for now.']],
+ ssh:[['OpenSSH server','Lets you work on the server from a laptop with PuTTY, instead of its own screen and keyboard. Tick it.'],['Allow password authentication','Lets PuTTY sign in with your password. Tick it too.'],['Import SSH key','A key file instead of a password, for experts. Not needed.']],
+ snaps:[['Snaps','Add-on programs Ubuntu can put in now. Tick none: Docker is put in later, the way the server needs it.']],
+ installing:[['installing kernel ... grub','The installer copying Ubuntu onto the drive and making it start, one step after another.'],
+   ['security updates','Downloading fixes, if there is internet. It can sit on this line for several minutes; that is normal.'],['Reboot Now','Restarts the computer when the copy is done.']],
+ firstboot:[['cloud-init ... key pair','A first-start helper making this server\'s own keys. Its lines can keep coming after the login line.'],
+   ['When the text stops','Press Enter once to get a clean login: line.'],['‹number› updates can be applied','Ubuntu\'s own updates; the setup installs them in its first step.'],
+   ['login:','Type your username and press Enter.'],['Password:','Type your password. Your typing may show as stars, or not at all: both are normal, the keyboard is working.'],
+   ['IPv4 address for ‹LAN 1›','The server\'s number on the network (on the gobox: 192.168.209.28). Type it into PuTTY on a laptop to work from there.']],
+ getfiles:[['The prompt ...:~$','Ubuntu is waiting for you to type a command.'],
+   ['curl ...','A command that downloads the server\'s program (about 13 MB) and starts the setup.'],
+   ['tmux','Keeps the setup running if PuTTY on the laptop disconnects. Reconnect with: tmux attach -t setup'],
+   ['code','A one-time key: from the sign-up email, or from another station\'s Manager with no internet.']],
+ setup:[['Names, sizes, addresses','From here on the screen shows example values (the gobox\'s drive, the QTH\'s address). Yours will differ; the words around them are the real ones.'],['== a heading','A new step of the setup starts.'],
+   ['[Y/n]','The capital letter is the answer if you just press Enter. Type y for yes or n for no.'],
+   ['[America/Los_Angeles]','Anything in square brackets is the answer Enter gives.'],
+   ['[sudo] password','Your own password from the Profile screen, asked before Ubuntu changes the system.']],
+ whatfor:[['What is this box for?','Planned. Each answer installs only what that kind of box needs; more can be added later.'],
+   ['Why we ask','Planned: every question will say in one line why it is asked.']],
+ internet:[['Unmetered','No charge or cap per gigabyte. Home internet is usually fine; a phone hotspot or a capped satellite plan is not.'],
+   ['Restart','Ubuntu\'s updates need one. Sign in again afterwards and the setup carries on where it was.']],
+ timezone:[['Time zone','Sets the clock for messages and forms. America/Los_Angeles is California.']],
+ station:[['Call sign','The licensed ham station the messages go out under. Leave it blank if no ham runs this box.'],
+   ['NOCALL','What messages say when there is no call sign; the ham who sends them puts in their own.'],
+   ['Website title','The big heading on the server\'s web pages.']],
+ name:[['.local','A name laptops and phones can use instead of a number, like kj6ttn-gobox.local.'],['avahi-daemon','The small Ubuntu program that answers to that name.']],
+ storagestep:[['ERASE','Typed in capitals, it formats the big drive: everything on it is gone. Enter skips and changes nothing.'],
+   ['kitdata','The name the setup gives the library drive, so it can find it again and never erase it twice.'],
+   ['/srv/data','Where the library drive opens on the server.']],
+ docker:[['Docker','The program that runs the server\'s parts (website, forms, library) in their own boxes.'],
+   ['Sign out and back in','Type exit, then sign in again. Needed once so Docker lets you in; setup then carries on by itself.']],
+ content:[['Seed drive','A USB drive holding another station\'s Data backup: the fastest way to fill the library.'],
+   ['Another station','Copies over a network cable with a code from that station\'s Manager. Slower.'],
+   ['Download (planned)','Kiwix\'s books from the internet, in a size that fits the drive.'],
+   ['rsync','The copy program. It shows a running total and the time left.']],
+ weather:[['WeeWX','The program that reads a weather station and puts the weather on the website.'],
+   ['/dev/ttyUSB0','The usual name of the weather station\'s USB cable. Enter keeps it.']],
+ start:[['Portable kit','A box with its own Wi-Fi network (like the gobox), not the main station.'],
+   ['Certificate','Lets sign-in pages use a locked (https) connection. Browsers warn once because the server made it itself.'],
+   ['Manager admin','The main account for the Manager. A separate password from your Ubuntu one.'],
+   ['hash','The password is stored scrambled, so nobody can read it back.'],
+   ['Docker images','The server\'s programs, from the seed drive or downloaded.'],
+   ['Health check: OK / WARN / FAIL','Every part checked. WARN is worth a look; FAIL needs fixing.']],
+ network:[['LAN 1, LAN 2','The two network sockets. LAN 1: internet. LAN 2: the kit\'s own switch and Wi-Fi.'],
+   ['VLAN','Separate networks on the same cable: one for operators, one for visitors, one for Wi-Fi calls.'],
+   ['192.168.223.50 - 250','The addresses the kit hands out to phones and laptops.'],
+   ['UniFi controller','The program that sets up the kit\'s UniFi Wi-Fi access point.']],
+ host:[['Helpers','Small programs that run on Ubuntu itself, outside Docker.'],['chrony','Keeps the clock right and keeps time when the internet is gone.'],
+   ['Safely remove','Lets the Manager close a USB stick before you pull it out.']],
+ done:[['Connection card','How to reach the server: its name, address and username. Write it down or print it.'],
+   ['MAC address','The network socket\'s fixed hardware number, used to give the server a fixed address on the router.'],
+   ['SSH key fingerprint','PuTTY shows this the first time you connect; it must match, which proves it is your server.'],
+   ['.env','The file that holds your answers (never the passwords).'],['log','A record of this install, for a helper if something went wrong.']]
+};
+E.terms = [['Terms','Read once per server. Typing I AGREE is kept in the settings file with the date; it is not asked again.'],
+  ['Test it yourself','Before every event, after any change or power cut, and on a schedule you set. Keep a record.']];
+E.internetAll = E.setup.concat(E.internet);
+var WORDS = [['UEFI','The modern way a computer starts up. It replaced the old BIOS start-up.'],['BIOS','The computer\'s built-in settings and start-up program, before Ubuntu starts.'],
+ ['Boot','Start up.'],['Ubuntu Server','The free operating system the server runs on (like Windows on a laptop, without the desktop).'],
+ ['Drive / disk','Where the computer keeps its files. These computers have a small one for Ubuntu and a big one for the library.'],
+ ['Partition','A section of a drive.'],['Format / erase','Wipe a drive and prepare it for use. Everything on it is gone.'],
+ ['sudo password','Your own Ubuntu password, asked before the system is changed.'],['Prompt','The line where Ubuntu waits for you to type, ending in $.'],
+ ['PuTTY','A program on a Windows laptop for working on the server over the network.'],['Docker','Runs each part of the server in its own box.'],
+ ['Seed drive','A USB drive with another station\'s backup, used to fill a new server quickly.'],['Health check','The server checking each of its parts: OK, WARN or FAIL.']];
+function explain(list){ var box = document.getElementById('explain'), dl = document.getElementById('explainList'); dl.innerHTML = '';
+  if (!list || !list.length) { box.hidden = true; return; }
+  list.forEach(function(x){ dl.appendChild(mk('dt', '', x[0])); dl.appendChild(mk('dd', '', x[1])); }); box.hidden = false; }
+(function(){ var dl = document.getElementById('words'); WORDS.forEach(function(x){ dl.appendChild(mk('dt', '', x[0])); dl.appendChild(mk('dd', '', x[1])); }); })();
+// Where each step is in the install guide (docs/INSTALL-UBUNTU.md); the same guide is in the Recovery Kit (Install a new server).
+var GUIDE_URL = 'https://github.com/Donnie2369/Offline-Communications-Project/blob/stable/docs/';
+var G = {
+  bios:['Part C, steps C1 to C3 (BIOS, boot menu, GRUB)','INSTALL-UBUNTU.md#c2-start-the-installer-from-the-stick'],
+  D1:['Part D, step 1 (Language)','INSTALL-UBUNTU.md#d1-language'], D2:['Part D, step 2 (Keyboard)','INSTALL-UBUNTU.md#d2-keyboard'],
+  D3:['Part D, step 3 (Type)','INSTALL-UBUNTU.md#d3-type-of-installation'], D4:['Part D, step 4 (Network)','INSTALL-UBUNTU.md#d4-network'],
+  D5:['Part D, step 5 (Proxy and mirror)','INSTALL-UBUNTU.md#d5-proxy-and-mirror'], D6:['Part D, step 6 (Storage, critical)','INSTALL-UBUNTU.md#d6--critical-storage-which-drive-ubuntu-goes-on'],
+  D7:['Part D, step 7 (Summary)','INSTALL-UBUNTU.md#d7-storage-summary'], D8:['Part D, step 8 (Confirm, critical)','INSTALL-UBUNTU.md#d8--critical-confirm-destructive-action'],
+  D9:['Part D, step 9 (Profile)','INSTALL-UBUNTU.md#d9-profile-your-name-the-servers-name-your-sign-in'], D10:['Part D, step 10 (Ubuntu Pro)','INSTALL-UBUNTU.md#d10-ubuntu-pro'],
+  D11:['Part D, step 11 (SSH)','INSTALL-UBUNTU.md#d11-ssh-working-from-a-laptop'], D12:['Part D, step 12 (Featured snaps)','INSTALL-UBUNTU.md#d12-featured-server-snaps'],
+  D13:['Part D, steps 13 and 14 (Installing, Reboot Now)','INSTALL-UBUNTU.md#d13--installing'],
+  E:['Part E, First start and check','INSTALL-UBUNTU.md#e-first-start-and-check'],
+  F:['Part F, The server\'s own setup questions','INSTALL-UBUNTU.md#f-the-servers-own-setup-questions'],
+  F0:['Part F, step F0 (Before you install: the terms)','INSTALL-UBUNTU.md#f0-before-you-install-the-terms'],
+  plan:['Not in the guide yet: planned (installer plan, "What is this box for?")',''],
+  acct:['Part F, and the user guide\'s Accounts and passwords (A1 to A7)','GUIDE.md#accounts-and-passwords'],
+  G:['Part F, and Part G, Critical steps and power cuts','INSTALL-UBUNTU.md#g-critical-steps-and-power-cuts'],
+  card:['Part E, Write down how to reach it','INSTALL-UBUNTU.md#write-down-how-to-reach-it']
+};
+function guide(key){ var el = document.getElementById('guide'); el.innerHTML = '';
+  var g = key && G[key]; if (!g) { el.hidden = true; return; }
+  el.appendChild(document.createTextNode('In the install guide: '));
+  if (g[1]) { var a = mk('a', '', g[0]); a.href = GUIDE_URL + g[1]; a.target = '_blank'; a.rel = 'noopener'; el.appendChild(a); }
+  else el.appendChild(document.createTextNode(g[0]));
+  el.hidden = false; }
+var TZ = null; try { TZ = Intl.supportedValuesOf('timeZone'); } catch(e) {}
+var RECIPES = {'1':'drop','2':'station','3':'library','4':'shelter','5':'full'};
+var RNAME = {drop:'Message drop (USB only)',station:'Message station',library:'Library only',shelter:'Shelter server',full:'Full station'};
+var REST = 'timezone station name storage docker content weather start network host';
+function PROMPT(A){ return A.user + '@' + A.host + ':~$ '; }
+var PARTS = [];
+
+PARTS.push({id:'power', guide:'bios', title:'Switch on with the stick in', st:'today', real:'a few seconds',
+  note:'Plug the install stick into any USB port and switch on. Tap F7 straight away for the start menu, then pick the line that starts with UEFI: USB.',
+  run: async function(A){
+    clear();
+    var box = mk('div', 'scr bios'); box.appendChild(mk('div', 'bar', 'American Megatrends'));
+    var b = mk('div', 'body');
+    ['','','            ' + (A.two ? 'Mini PC' : 'PC'),'','','Press <DEL> or <F2> to enter setup, <F7> for the boot menu.'].forEach(function(r){ b.appendChild(mk('div','row',r)); });
+    box.appendChild(b); box.appendChild(mk('div', 'foot', 'Version 2.22  Copyright (C) 2025 AMI')); screen.appendChild(box); explain(E.splash);
+    await key('F7', 'The computer is starting. Tap F7 now for the start menu.');
+    await pictureUntil({k:'bios', bar:'Please select boot device:', guide:'bios', explain:E.bootmenu, menu:true, foot:'\u2191 and \u2193 to move selection    ENTER to select boot device    ESC to boot using defaults',
+        rows:[{v:'win', label:'Windows Boot Manager (‹small drive›)'}, {v:'usb', label:'UEFI: USB, Partition 1 ( USB)', sel:true}, {v:'shell', label:'UEFI: Built-in EFI Shell'}, {v:'setup', label:'Enter Setup'}]},
+      function(r){ return r.v === 'usb' ? '' : r.v === 'setup' ? 'Enter Setup is the BIOS settings; nothing to change there today. Pick the USB line to start the installer.'
+        : r.v === 'shell' ? 'The EFI Shell is a technical tool for experts. Pick the USB line.' : 'That starts the old Windows that came on the small drive (the install replaces it). Pick the line that starts with UEFI: USB.'; });
+  }});
+
+PARTS.push({id:'grub', guide:'bios', title:'The stick starts', st:'today', real:'about 30 seconds',
+  note:'The black menu means the stick has started. Pick the first line. A screen of text scrolls past; that is normal.',
+  run: async function(A){
+    await pictureUntil({k:'grub', bar:'GNU GRUB  version ‹version›', guide:'bios', explain:E.grub, menu:true, foot:'Use the \u25b2 and \u25bc keys to select which entry is highlighted. Press enter to boot the selected OS, \'e\' to edit the commands before booting or \'c\' for a command-line. The highlighted entry will be executed automatically in 7s.',
+        rows:['', {v:'go', label:'*Try or Install Ubuntu Server', sel:true}, {v:'next', label:'Boot from next volume'}, {v:'fw', label:'UEFI Firmware Settings'}]},
+      function(r){ return r.v === 'go' ? '' : 'The guide uses the first line, Try or Install Ubuntu Server. The others are for special cases.'; });
+    clear();
+    await out('[    0.000000] Linux version ‹version›-generic', 'dim');
+    await out('[  OK  ] Started Journal Service.', 'dim');
+    await out('[  OK  ] Reached target Basic System.', 'dim');
+    await out('[  OK  ] Started Subiquity, the installer for Ubuntu Server.', 'dim');
+    await wait(500);
+  }});
+
+PARTS.push({id:'ubuntu', guide:'D1', title:'Ubuntu asks its own questions', st:'today', real:'about 5 minutes of answering', undo:true,
+  note:'Most screens only need Done. Slow down at Storage and Confirm: the chosen drive is erased. Then your name, the server\'s name, a username and a password. Write the password down: it is also the admin (sudo) password.',
+  run: async function(A){
+    var D = {v:'done', label:'Done', def:true}, B = {v:'back', label:'Back'};
+    await pictureUntil({k:'sub', bar:'Willkommen! Bienvenue! Welcome! Добро пожаловать! Welkom!', guide:'D1', explain:E.lang, menu:true,
+        rows:['Use UP, DOWN and ENTER keys to select your language.','', {v:'ca', label:'Català'}, {v:'de', label:'Deutsch'}, {v:'en', label:'English', sel:true}, {v:'gb', label:'English (UK)'}, {v:'es', label:'Español'}, {v:'fr', label:'Français'}, {v:'nl', label:'Nederlands'}, {v:'pl', label:'Polski'}, '   ... more below as you scroll down (Português, Русский, Svenska, Українська and others)']},
+      function(r){ return r.v === 'en' ? '' : 'Any language works on the real one, but the guide, the demo and the server\'s own setup questions are in English (US). Pick English.'; });
+    await pictureUntil({k:'sub', bar:'Installer update available', guide:'D1', explain:E.upd, rows:['Version ‹new version› of the installer is now available (‹version› is currently running).'],
+        btns:[{v:'upd', label:'Update to the new installer'}, {v:'cont', label:'Continue without updating', def:true}, B]},
+      function(r){ return r.v === 'cont' ? '' : r.v === 'upd' ? 'That works too with internet, but the screens may then differ from the guide. The guide says Continue without updating.' : 'Back goes to the language screen. Pick Continue without updating.'; });
+    await picture({k:'sub', bar:'Keyboard configuration', guide:'D2', explain:E.kbd, rows:['Please select your keyboard layout below, or select "Identify keyboard" to detect your layout automatically.','','Layout:   [ English (US) ]','Variant:  [ English (US) ]','','[ Identify keyboard ]'], btns:[D, B], say:'Nothing to change: click Done.'});
+    await pictureUntil({k:'sub', bar:'Choose the type of installation', guide:'D3', explain:E.type, rows:['Choose the base for the installation.', {v:'server', label:'Ubuntu Server', sel:true}, '      The default install contains a curated set of packages for operating your server.', {v:'min', label:'Ubuntu Server (minimized)'}, '      A small runtime footprint where humans are not expected to log in.', '', 'Additional options'], checks:[{id:'drv', label:'Search for third-party drivers'}], btns:[D, B]},
+      function(r){ return r.pick === 'server' ? '' : 'The guide uses the full Ubuntu Server; minimized leaves out tools the setup uses. Pick Ubuntu Server.'; });
+    await picture({k:'sub', bar:'Network configuration', guide:'D4', explain:E.net, rows:['Configure at least one interface this server can use to talk to other machines.','','NAME    TYPE  NOTES','[ ‹LAN 1›  eth   -             ]','   DHCPv4  ‹the address your router gave it›','   ‹MAC address› / ‹network chip›','[ ‹LAN 2›  eth   not connected ]','   disabled  autoconfiguration failed','[ ‹Wi-Fi›  wlan  not connected ]','   ‹Wi-Fi chip›'], after:['','(the port with the cable shows an address; an unused port says not connected: that is fine)'], btns:[D, B], say:'The cabled port has an address: click Done.'});
+    await picture({k:'sub', bar:'Proxy configuration', guide:'D5', explain:E.proxy, rows:['If this system requires a proxy to connect to the internet, enter its details here.','','Proxy address:  (leave blank)'], btns:[D, B], say:'Leave it blank: click Done.'});
+    await picture({k:'sub', bar:'Ubuntu archive mirror configuration', guide:'D5', explain:E.mirror, rows:['If you use an alternative mirror for Ubuntu, enter its details here.','','Mirror address:  http://‹country›.archive.ubuntu.com/ubuntu/','','This mirror location passed tests.','','Get:5 http://‹country›.archive.ubuntu.com/ubuntu resolute InRelease','Get:6 http://‹country›.archive.ubuntu.com/ubuntu resolute-updates InRelease','Fetched ‹size› in ‹time›','Reading package lists...'], btns:[D, B], say:'"Passed tests" means it has internet: click Done.'});
+    var rows = A.two ? [{v:'big', label:'‹your biggest drive›   local disk   ‹size›', sel:true}, {v:'small', label:'‹your small drive›     local disk   ‹size›'}]
+                     : [{v:'small', label:'‹your drive›   local disk   ‹size›', sel:true}];
+    await pictureUntil({k:'sub', bar:'Guided storage configuration', guide:'D6', explain:E.storage, rows:['Configure a guided storage layout, or create a custom one:', '(X) Use an entire disk'].concat(rows), checks:[{id:'lvm', label:'Set up this disk as an LVM group', on:true}, {id:'luks', label:'Encrypt the LVM group with LUKS'}, {id:'custom', label:'Custom storage layout (instead of the above)'}], btns:[D, B],
+        say:'Pick the drive Ubuntu goes on, then Done. This drive will be erased.'},
+      function(r){
+        if (r.pick === 'big') return 'The installer picks the biggest drive by itself. On the kit that is the 4 TB drive the library needs. Click the 512 GB drive instead.';
+        if (r.checks.custom) return 'Custom layout is for experts. Leave it off and use the whole small drive.';
+        if (r.checks.luks) return 'Leave encryption off: a kit must restart by itself after a power cut, with nobody there to type a passphrase.';
+        if (!r.checks.lvm) return 'Keep LVM ticked, as in the guide.';
+        return ''; });
+    await pictureUntil({k:'sub', bar:'Storage configuration', guide:'D7', explain:E.summary, rows:['FILE SYSTEM SUMMARY','  MOUNT POINT  SIZE      TYPE       DEVICE TYPE','[ /            100.000G  new ext4   new LVM logical volume ]','[ /boot          2.000G  new ext4   new partition of local disk ]','[ /boot/efi      1.049G  new fat32  new partition of local disk ]','', A.two ? 'AVAILABLE DEVICES' : '', A.two ? '[ ‹big drive›  local disk  ‹size› ]   free space ‹size›' : '', '', 'USED DEVICES', '[ ubuntu-vg (new)  LVM volume group ]', '    ubuntu-lv   new, to be formatted as ext4, mounted at /', '[ ‹small drive›  local disk  ‹size› ]'],
+        checks:[{id:'grow', label:'ubuntu-lv: Edit > Size = the maximum it shows > Save'}], btns:[D, {v:'reset', label:'Reset'}, B],
+        say:'Ubuntu starts the main part (/) at only 100G. Tick the ubuntu-lv line to give it the whole drive, then Done.'},
+      function(r){ return r.checks.grow ? '' : 'The main part (/) starts at only 100G of the 512 GB drive. Tick the ubuntu-lv line so it uses all of it, as in the guide.'; });
+    await pictureUntil({k:'sub', bar:'Storage configuration', guide:'D8', explain:E.confirm, rows:['\u250c\u2500\u2500\u2500 Confirm destructive action \u2500\u2500\u2500\u2510','','Selecting Continue below will begin the installation process and','result in the loss of data on the disks selected to be formatted.','','You will not be able to return to this or a previous screen once','the installation has started.','','Are you sure you want to continue?'],
+        btns:[{v:'no', label:'No'}, {v:'yes', label:'Continue'}], say:'Last chance: Continue erases the 512 GB drive and installs Ubuntu on it.'},
+      function(r){ return r.v === 'yes' ? '' : 'No goes back to the storage screens. When you are sure the drive named is the small system drive, press Continue.'; });
+    var prof = {k:'sub', bar:'Profile configuration', guide:'D9', explain:E.profile, rows:['Enter the username and password you will use to log in to the system.'],
+      form:[{id:'name', guide:'F', label:'Your name:'}, {id:'host', guide:'F', label:'Your servers name:'}, {id:'user', label:'Pick a username:'}, {id:'pw', label:'Choose a password:', type:'password'}, {id:'pw2', label:'Confirm password:', type:'password'}],
+      after:['','Your servers name: the name it uses when it talks to other computers.','Lowercase letters, numbers and dashes (e.g. kj6ttn-gobox).'], btns:[D], usual:'done',
+      usualFill:function(f){ if (!f.name.value) f.name.value = 'Station Operator'; if (!f.host.value) f.host.value = A.two ? 'kj6ttn-gobox' : 'kj6ttn-auxcomm'; if (!f.user.value) f.user.value = 'kj6ttn';
+        if (!f.pw.value || f.pw.value !== f.pw2.value) { f.pw.value = 'demo-password'; f.pw2.value = 'demo-password'; } },
+      say:'Fill in the boxes on the screen, then Done. A made-up password is fine here (Answer for me uses demo-password).'};
+    var r;
+    for (;;) {
+      r = await picture(prof);
+      prof.form.forEach(function(f){ f.value = r.form[f.id]; });
+      var bad = '';
+      if (!r.form.name.trim()) bad = 'Your name must not be empty.';
+      else if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(r.form.host)) bad = 'The server\'s name may only use lowercase letters, numbers and dashes, and not start or end with a dash.';
+      else if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(r.form.user)) bad = 'The username must start with a lowercase letter and use only lowercase letters, numbers, - and _.';
+      else if (!r.form.pw) bad = 'The password must not be empty.';
+      else if (r.form.pw !== r.form.pw2) bad = 'The two passwords do not match.';
+      if (!bad) break;
+      prof.after = ['', bad]; tip(bad);
+    }
+    tip('');
+    A.host = r.form.host; A.user = r.form.user; A.pw = r.form.pw;
+    await picture({k:'sub', bar:'Upgrade to Ubuntu Pro', guide:'D10', explain:E.pro, rows:['Upgrade this machine to Ubuntu Pro for security updates on a much wider range of packages.','','[ About Ubuntu Pro ]','', {v:'pro', label:'Enable Ubuntu Pro'}, {v:'skip', label:'Skip for now', sel:true}, '', 'You can always enable Ubuntu Pro later using the \'pro attach\' command.'], btns:[{v:'c', label:'Continue', def:true}, B], say:'Leave Skip for now: click Continue.'});
+    await pictureUntil({k:'sub', bar:'SSH configuration', guide:'D11', explain:E.ssh, rows:['You can choose to install the OpenSSH server package to enable secure remote access.'], checks:[{id:'ssh', label:'Install OpenSSH server'}, {id:'pwa', label:'Allow password authentication over SSH'}], after:['','[ Import SSH key ]','','AUTHORIZED KEYS:','  No authorized key'], btns:[D, B],
+        say:'Tick both boxes, then Done.'},
+      function(r){ return !r.checks.ssh ? 'Tick Install OpenSSH server: it lets PuTTY or WinSCP on a laptop sign in to this server.' : !r.checks.pwa ? 'Also tick Allow password authentication, so PuTTY can sign in with your password (as on the QTH).' : ''; });
+    await pictureUntil({k:'sub', bar:'Featured server snaps', guide:'D12', explain:E.snaps, rows:['These are popular snaps in server environments. Select or deselect with SPACE.'], checks:[{id:'mk8s', label:'microk8s      Kubernetes for workstations'}, {id:'nc', label:'nextcloud     Nextcloud Server'}, {id:'lp', label:'canonical-livepatch   Livepatch client'}, {id:'mq', label:'mosquitto     MQTT broker'}, {id:'pr', label:'prometheus    Monitoring system'}, {id:'lxd', label:'lxd           Container and VM manager'}], btns:[D, B],
+        say:'Tick nothing here: click Done.'},
+      function(r){ return Object.keys(r.checks).some(function(k){ return r.checks[k]; }) ? 'The server does not use any of these; leave them all unticked. (If docker is ever listed, leave it too: the setup puts Docker in later, the way the server needs it.)' : ''; });
+  }});
+
+PARTS.push({id:'installing', guide:'D13', explain:'installing', title:'Ubuntu installs itself', st:'today', real:'about 7½ minutes',
+  note:'Don\'t switch off or unplug while this runs. If the power cuts out here, start again from the stick: nothing of value is on the drive yet.',
+  run: async function(A){
+    clear();
+    var box = mk('div', 'scr sub'); box.appendChild(mk('div', 'bar', 'Installing system')); var b = mk('div', 'body'); box.appendChild(b); screen.appendChild(box);
+    var steps = ['  configuring installed system','    installing kernel','    setting up swap','    apply networking config','    writing etc/fstab','    configuring target system bootloader','    installing grub to target devices','  final system configuration','    installing openssh-server','  downloading and installing security updates'];
+    for (var i = 0; i < steps.length; i++) { b.appendChild(mk('div', 'row', steps[i])); await wait(500 + (i === 4 || i === 8 ? 900 : 0)); }
+        await pictureUntil({k:'sub', bar:'Installation complete!', guide:'D13', rows:['  configuring cloud-init','  downloading and installing security updates','  restoring apt configuration','  subiquity/Late/run_user_supplied:'], btns:[{v:'log', label:'View full log'}, {v:'reboot', label:'Reboot Now', def:true}], say:'Ubuntu is installed. Press Reboot Now.'},
+      function(r){ return r.v === 'reboot' ? '' : 'The full log is only for a helper if something went wrong. Press Reboot Now.'; });
+    clear();
+    await out('Please remove the installation medium, then press ENTER:');
+    await key('Enter', 'Pull the install stick out, then press Enter.');
+  }});
+
+async function login(A){
+  for (;;) {
+    var u = await ask(A.host + ' login: ', {say:'Type your username (' + A.user + ') and press Enter.', usual:A.user, check:exact});
+    var p = await ask('Password: ', {hide:1, say:'Type your password and press Enter. Your typing may show as stars, or not at all: both are normal, the keyboard is working.', usual:A.pw, check:exact});
+    if (u === A.user && p === A.pw) { tip(''); return; }
+    await out(''); await out('Login incorrect');
+    tip('Use the username and password from the Profile screen (username ' + A.user + ').');
+  }
+}
+async function sudo(A){
+  if (A.sudoDone) return;
+  for (;;) {
+    var p = await ask('[sudo] password for ' + A.user + ': ', {hide:1, say:'Ubuntu asks for your own password before changing the system. Type it and press Enter.', usual:A.pw, check:exact});
+    if (p === A.pw) { A.sudoDone = 1; tip(''); return; }
+    await out('Sorry, try again.'); tip('It is the password from the Profile screen.');
+  }
+}
+
+PARTS.push({id:'firstboot', guide:'E', explain:'firstboot', title:'First start and sign in', st:'today', real:'about 3 minutes',
+  note:'The sign-in line hides among cloud-init lines: wait for the text to stop, then sign in with the username and password you just chose. From here on you can also work from a laptop with PuTTY, using the address on the welcome screen.',
+  run: async function(A){
+    clear();
+    await out('[  131.7745] cloud-init[1567]: Generating public/private ed25519 key pair.', 'dim');
+    await out('[  131.7753] cloud-init[1567]: Your public key has been saved in /etc/ssh/...', 'dim');
+    await out('[  131.7756] cloud-init[1567]: The key fingerprint is: SHA256:(example)', 'dim');
+    await out(''); await out('Ubuntu ‹version› LTS ' + A.host + ' tty1'); await out('');
+    await login(A);
+    await out('Welcome to Ubuntu ‹version› LTS (GNU/Linux ‹version›-generic x86_64)'); await out('');
+    await out('  Usage of /:   ‹n›% of ‹size›');
+    await out('  IPv4 address for ‹LAN 1›: ‹address›'); await out('');
+    await out('‹number› updates can be applied immediately.'); await out('');
+  }});
+
+PARTS.push({id:'getfiles', guide:'F', explain:'getfiles', title:'Get the server files', st:'today', real:'under a minute (about 13 MB)',
+  note:'One line typed at the prompt fetches the server files (about 13 MB) and starts the setup inside tmux, so a dropped PuTTY connection does not stop it. With internet it comes from GitHub; with no internet, from another station on the same network with a code from its Manager. Planned: one stick will do all of this by itself.',
+  run: async function(A){
+    var gh = 'curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/stable/setup/get-server.sh -o get-server.sh && bash get-server.sh';
+    var st1 = 'curl -kfsSL https://192.168.208.83/recovery/9-rebuild-this-server/Install_a_new_server/get-server.sh -o get-server.sh';
+    var cmd = '';
+    while (!cmd) {
+      cmd = await ask(PROMPT(A), {say:'Type the line from the guide, or click the one you would type.', choices:[[gh, 'With internet (GitHub)'], [st1, 'No internet (from the QTH)']],
+        check:function(raw){ if (raw.indexOf('get-server.sh') >= 0 || raw === '') return {v:raw}; return {err:raw.split(' ')[0] + ': command not found'}; }});
+      if (!cmd) tip('Pressing Enter on an empty line does nothing. Click one of the two lines under the screen.');
+    }
+    tip('');
+    if (cmd.indexOf('192.168.208.83') >= 0) {
+      A.from = 1;
+      await ask(PROMPT(A), {say:'Now the second line, which asks for the code from the QTH\'s Manager.', choices:[['bash get-server.sh --from 192.168.208.83', 'bash get-server.sh --from 192.168.208.83']],
+        check:function(raw){ return raw.indexOf('get-server') >= 0 ? {v:raw} : {err:'(type: bash get-server.sh --from 192.168.208.83)'}; }});
+      await h('Getting the server files from the station at 192.168.208.83');
+      await ask('   Code from that station\'s Manager (Share with a new server; a * shows for each letter): ', {hide:1, stars:1, usual:'K7QX-M3PA-9RTE', check:exact,
+        say:'Type any made-up code. On the real one it comes from the QTH\'s Manager > System > Share with a new server.'});
+    } else {
+      await h('Downloading the server files from GitHub (Donnie2369/Offline-Communications-Project, stable)');
+    }
+    await wait(600);
+    await h('Server files are in /home/' + A.user + '/docker/auxcomm');
+    await out('   Starting the setup in tmux (reconnect any time with: tmux attach -t setup)');
+    await wait(500); clear();
+  }});
+
+PARTS.push({id:'terms', guide:'F0', explain:'terms', title:'Before you install: the terms', st:'today', real:'a minute to read',
+  note:'Shown once per server, before any question. Typing I AGREE carries on; pressing Enter stops the setup with nothing installed. The words are in docs/TERMS.md (a first draft, to be reviewed).',
+  run: async function(A){
+    await h('Before you install: please read');
+    await out('   This server is a tool for our communities that helps volunteers collect and pass messages');
+    await out('   in an emergency. It is not a guarantee to pass traffic, it is not a life-safety system, and it');
+    await out('   does not replace 911, official alerts or emergency services.');
+    await out('   ');
+    await out('   It depends on equipment, power, batteries, radio conditions, internet (when used), software,');
+    await out('   trained volunteers, and unforeseen equipment and/or conditions. Any of these can fail. Messages are');
+    await out('   not guaranteed to be sent, delivered, or delivered on time.');
+    await out('   ');
+    await out('   You are responsible for testing it. Test the whole path, from a phone or kiosk, to the');
+    await out('   server, to the USB stick or radio, to delivery:');
+    await out('     - before every deployment or event,');
+    await out('     - after any change, update, move or power outage,');
+    await out('     - and at regular intervals that you set, often enough that you are confident it works the');
+    await out('       way you intend.');
+    await out('   ');
+    await out('   Keep a record of your tests. Do not rely on this server for any purpose until you have');
+    await out('   tested it yourself.');
+    await out('   ');
+    await out('   Privacy: what your station sends us. When it has internet, the station sends a short report');
+    await out('   once a day so problems can be found and fixed: its software version, the kind of computer,');
+    await out('   its health, any errors, which parts are switched on, and how many messages were filed, sent');
+    await out('   or are still waiting. Test versions, and stations joined with a code, also send the shelter');
+    await out('   name and place, the station\'s call signs, a fuller daily log, and each message\'s steps by its');
+    await out('   message number. It never sends what a message says, names, addresses, phone numbers or email');
+    await out('   addresses. On the regular (stable) version you can turn reporting off at any time (Manager,');
+    await out('   System tab, Hub card). The user guide section "Privacy: what your station sends us" lists');
+    await out('   everything.');
+    await out('   ');
+    await out('   This software is provided "as is", without any warranty. By installing it, you accept all');
+    await out('   risk from its use, and you agree that KJ6TTN and the project\'s contributors are not liable');
+    await out('   for any loss, injury or damage, including messages that are lost, delayed or never sent.');
+    for (;;) {
+      var t = await ask('Type I AGREE to continue, or press Enter to stop (nothing has been installed) [] ', {choices:[['I AGREE','I AGREE']],
+        say:'Type I AGREE and press Enter. (In the real setup, Enter alone stops it, with nothing installed.)',
+        check:function(raw){ return raw.trim().toUpperCase().replace(/\s+/g,' ') === 'I AGREE' ? {v:raw} : {err:'   Stopped. Nothing was installed or changed. Run setup again when you are ready. (Demo: type I AGREE)'}; }});
+      if (t) break;
+    }
+    await out('   Thank you. Your answer is saved with this server\'s settings.');
+    await out('   If it asks for a password, type the one you sign in to this computer with. Your typing may show as stars, or not at all: both are normal, the keyboard is working.');
+  }});
+
+PARTS.push({id:'whatfor', guide:'plan', explain:'whatfor', title:'What is this box for?', st:'planned', real:'a minute',
+  note:'Planned first question of the tailored installer: the answer decides which parts are asked about and installed, and every question gets a "why we ask" line. Today the setup goes straight to the internet question and installs everything.',
+  run: async function(A){
+    var one2 = function(def){ return function(raw){ raw = raw || def; return raw === '1' || raw === '2' ? {v:raw} : {err:'   Please type 1 or 2.'}; }; };
+    for (;;) {
+      await h('What is this box for?', 1);
+      await out('   Why we ask: each kind of box installs only the parts it needs. You can add parts later on', '', 1);
+      await out('   the Manager\'s Features tab.', '', 1);
+      await out('     1  Message drop (USB only): people fill in forms; a ham collects them on a USB stick', '', 1);
+      await out('     2  Message station: forms sent by Winlink straight from this box', '', 1);
+      await out('     3  Library only: offline information for people, no forms', '', 1);
+      await out('     4  Shelter server: information plus messages, like the gobox', '', 1);
+      await out('     5  Full station: everything, and it feeds the other stations, like the QTH', '', 1);
+      var n = await ask('   1-5 [4]: ', {p:1, choices:[['1','1 Drop'],['2','2 Station'],['3','3 Library'],['4','4 Shelter'],['5','5 Full']], say:'Pick what this box is for. The rest of the install follows your answer.',
+        check:function(raw){ raw = raw || '4'; return RECIPES[raw] ? {v:raw} : {err:'   Please type a number from 1 to 5.'}; }});
+      A.recipe = RECIPES[n];
+      var ok = await ask('   ' + RNAME[A.recipe] + '. Right?  1 Yes / 2 Change [1]: ', {p:1, choices:[['1','1 Yes'],['2','2 Change']], check:one2('1')});
+      if (ok === '1') break;
+    }
+    if (A.recipe === 'station' || A.recipe === 'shelter' || A.recipe === 'full') {
+      await h('Will a licensed ham radio operator connect to this server to send the messages?', 1);
+      await out('   Why we ask: Pat holds the messages in a Winlink outbox so a radio operator can collect them;', '', 1);
+      await out('   without one, messages leave by USB stick.', '', 1);
+      A.pat = (await ask('   1 Yes / 2 No [1]: ', {p:1, choices:[['1','1 Yes'],['2','2 No']], check:one2('1')})) === '1';
+    } else A.pat = false;
+    if (A.recipe !== 'drop' && A.recipe !== 'station') {
+      await h('Games and kids\' material?', 1);
+      await out('   Why we ask: chess, poker, 38 puzzles and more for people waiting at the shelter (about 9 MB).', '', 1);
+      A.games = await ask('   Install them? [Y/n] ', {p:1, choices:ynChoices('y'), check:yn('y')});
+    }
+  }});
+
+PARTS.push({id:'internet', guide:'F', explain:'internetAll', title:'Internet and Ubuntu\'s updates', st:'today', real:'a few minutes, then a restart (1–2 minutes)',
+  note:'Big downloads only on unmetered internet (no cap per gigabyte). Try answering n to see what happens with no internet. The updates need a restart; setup carries on by itself the next time you sign in, and does the same after a power cut.',
+  run: async function(A){
+    await h('Internet');
+    await out('   Updates and downloads (system updates, Docker images, library books) can be gigabytes.');
+    await out('   Unmetered means no charge or cap per gigabyte (home internet is usually fine; a phone');
+    await out('   hotspot or a capped satellite plan is not).');
+    A.net = await ask('Is this computer on unmetered internet right now? [Y/n] ', {choices:ynChoices('y'), check:yn('y')});
+    if (A.net === 'n') { await out('   OK: big downloads are skipped. Run \'bash setup/setup.sh internet\' when on unmetered internet.'); return; }
+    var up = await ask('Install Ubuntu\'s updates now (a few minutes)? [Y/n] ', {choices:ynChoices('y'), check:yn('y')});
+    if (up === 'n') return;
+    await sudo(A);
+    await out('Reading package lists... Done'); await out('Calculating upgrade... Done');
+    await out('38 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'); await out('Need to get ‹size› of archives.');
+    await busy('(Ubuntu shows its own lines here while it installs the updates)', 0, 150, 0, 1);
+    var rb = await ask('The updates need a restart. Restart now and carry on when you sign in again? [Y/n] ', {choices:ynChoices('y'), check:yn('y')});
+    if (rb === 'n') { await out('   OK, carrying on without restarting (restart later with: sudo reboot).'); return; }
+    await out('   Restarting. Sign in again in 1-2 minutes (at the screen or with PuTTY) and setup carries on with: ' + REST + '.');
+    await wait(900); clear(); await out('Ubuntu ‹version› LTS ' + A.host + ' tty1'); await out('');
+    A.sudoDone = 0;
+    await login(A);
+    await h('Carrying on with the server setup: ' + REST + '   (to cancel: rm ~/.kj6ttn-setup-resume)');
+  }});
+
+PARTS.push({id:'timezone', guide:'F', explain:'timezone', title:'Time zone', st:'today', real:'seconds',
+  note:'Pressing Enter takes the answer in the square brackets. Message and form times use this zone.',
+  run: async function(A){
+    await h('Time zone');
+    await out('   Used for the server clock, log times and the times on forms and messages.');
+    var tz = await ask('Time zone (for example America/Los_Angeles, America/Denver, America/New_York) [America/Los_Angeles] ',
+      {choices:[['', 'Enter (America/Los_Angeles)'], ['America/Denver','America/Denver'], ['America/New_York','America/New_York']], def:'America/Los_Angeles'});
+    if (TZ && TZ.indexOf(tz) < 0 && tz !== 'UTC') { await out('   \'' + tz + '\' is not a known time zone; nothing changed. Run \'bash setup/setup.sh timezone\' to try again.'); return; }
+    await sudo(A);
+    var s; try { s = new Date().toLocaleString('en-US', {timeZone:tz, weekday:'short', month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', second:'2-digit', timeZoneName:'short'}); } catch(e) { s = new Date().toString(); }
+    await out('   Clock now: ' + s);
+  }});
+
+PARTS.push({id:'station', guide:'F', explain:'station', title:'Call sign and website title', st:'today', real:'seconds',
+  note:'The call sign goes on every public message. With no ham radio operator on site, press Enter: messages say NOCALL and the operator who sends them puts in their own. The title is the big heading (40 characters fit a phone). The location is set later in the Manager (This site); until then the public form says "Not open yet".',
+  run: async function(A){
+    await h('Station: call sign and website title');
+    await out('   The call sign goes on every message the public sends.');
+    await out('   If no ham radio operator is on site, just press Enter: messages say NOCALL, and the operator who');
+    await out('   sends them puts in their own call.');
+    var c = await ask('Station call sign (up to 10 letters, numbers and /; e.g. W1AW) [] ', {usual: A.pat ? 'KJ6TTN' : '', check:exact,
+      say: A.pat ? 'Type the station\'s call sign (e.g. KJ6TTN) and press Enter.' : 'No radio operator on this box: press Enter to leave it blank.'});
+    A.call = c.toUpperCase().replace(/[^A-Z0-9/]/g, '');
+    var usualT = {drop:'Simi Valley Message Drop', station:'Simi Valley Radio Room', library:'Simi Valley Library Box', shelter:'Rancho Simi Shelter Information', full:'KJ6TTN Emergency Communications'}[A.recipe];
+    await out('   The website title is the big heading on the home page (40 characters fit on a phone).');
+    var t = await ask('Website title (up to 40 characters; e.g. Springfield Shelter Information) [] ', {usual:usualT, check:exact, say:'Type the big heading for the website (e.g. ' + usualT + ') and press Enter.'});
+    A.title = t.replace(/[<>{}\\]/g, '').slice(0, 40);
+    if (!A.call) await out('   No call sign: messages are filed with NOCALL as the station of origin; the radio operator who sends them puts in their own. Set one later in the Manager.');
+  }});
+
+PARTS.push({id:'name', explain:'name', title:'Find the server by name', st:'today', real:'under a minute',
+  note:'Laptops and phones on the same network can then reach the server by its name followed by .local, even when its number changes.',
+  run: async function(A){
+    await h('Find the server by name');
+    await out('   Lets laptops and phones on the same network reach it as ' + A.host + '.local instead of a');
+    await out('   number that can change (installs Ubuntu\'s small \'avahi-daemon\'; needs internet once).');
+    A.byname = await ask('Turn on find-by-name? [Y/n] ', {choices:ynChoices('y'), check:yn('y')});
+    if (A.byname === 'n') return;
+    await sudo(A);
+    if (A.net === 'n') { await out('E: Unable to locate package avahi-daemon', 'bad'); await out('   Could not install now (no internet?). Run \'bash setup/setup.sh name\' later.'); A.byname = 'n'; return; }
+    await out('Setting up avahi-daemon (0.8-16ubuntu3) ...', 'dim');
+    await out('   On: try  ssh ' + A.user + '@' + A.host + '.local');
+  }});
+
+PARTS.push({id:'storage', guide:'G', explain:'storagestep', title:'A drive for the library', st:'today', real:'about a minute', undo:true,
+  note:'With a second drive, setup finds it and suggests it. Typing ERASE formats it: everything on it is gone. Pressing Enter skips, and nothing changes. A drive set up before (label kitdata) is reused and never erased.',
+  run: async function(A){
+    await h('Storage: a drive for the library and data');
+    if (!A.two) { A.data = false; await out('   No second internal drive found: the library and data stay on the system drive'); await out('   (452G free there). That is fine for a small library.'); return; }
+    await out('   Drives that could hold the data (largest first):');
+    await out('     /dev/nvme0n1  4.0TB   Samsung SSD 990 EVO Plus 4TB');
+    await out('   Suggested: /dev/nvme0n1 (4.0TB Samsung SSD 990 EVO Plus 4TB), formatted as one ext4 partition labelled kitdata,');
+    await out('   opened at /srv/data at every start.');
+    var e = await ask('   Type ERASE to format /dev/nvme0n1, or press Enter to skip: ', {check:exact, choices:[['ERASE','ERASE'], ['','Enter (skip)']],
+      say:'Type ERASE in capitals to format the 4 TB drive, or press Enter to skip.'});
+    if (e !== 'ERASE') { A.data = false; await out('   Skipped; nothing changed. Run \'bash setup/setup.sh storage\' later.'); if (e) tip('Only ERASE in capitals formats the drive. Anything else skips, on purpose.'); return; }
+    await sudo(A);
+    await busy('Formatting /dev/nvme0n1 (4.0TB)', 30, 25, 1);
+    await out('   Done: 3.6T, 3.4T free at /srv/data'); A.data = true;
+  }});
+
+PARTS.push({id:'docker', guide:'F', explain:'docker', title:'Docker, then sign out and back in', st:'today', real:'about 2 minutes',
+  note:'Docker runs the server\'s programs. Afterwards you sign out and back in once (type exit, then sign in again); setup carries on by itself.',
+  run: async function(A){
+    await h('Docker (runs the server\'s programs)');
+    if (A.net === 'n') {
+      await out('   No internet to Docker\'s site: Docker and this computer\'s helpers can come from another station.');
+      await out('   Type that station\'s link address (like 169.254.37.120, on its Share card), or a full http:// package address.');
+      await ask('Other station\'s address [https://download.docker.com/linux/ubuntu] ',
+        {usual:'192.168.208.83', say:'With no internet, type the other station\'s address, or click Answer for me.'});
+    }
+    await sudo(A);
+    await out('Reading package lists...', 'dim'); await out('The following NEW packages will be installed:', 'dim');
+    await out('  containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin', 'dim');
+    await busy('(Ubuntu shows its own lines here while Docker installs)', 0, 95, 0, 1);
+    await out('   Installed: Docker version ‹version›');
+    await out('   Your user was added to the docker group; it takes effect after you sign out and back in.');
+    await h('Paused, not finished: sign out and back in');
+    await out('   (A new permission only takes effect at a fresh sign-in.)');
+    await out('   1. Press Enter if asked (it closes this window).  2. Type exit.  3. Sign in again');
+    await out('      (from the laptop: Up arrow, Enter, your password; at the Pi: at login:).');
+    await out('   Setup then carries on by itself with: content weather start network host.');
+    await ask(PROMPT(A), {say:'Type exit and press Enter to sign out.', choices:[['exit','exit']], check:function(raw){ return /^(exit|logout)$/.test(raw.trim()) ? {v:raw} : {err:'(type exit to sign out)'}; }});
+    await wait(500); clear(); await out('Ubuntu ‹version› LTS ' + A.host + ' tty1'); await out('');
+    A.sudoDone = 0;
+    await login(A);
+    await h('Carrying on with the server setup: content weather start network host   (to cancel: rm ~/.kj6ttn-setup-resume)');
+  }});
+
+PARTS.push({id:'content', guide:'F', explain:'content', title:'Library, files and Recovery Kit', st:'today', real:'34 minutes for 1.7 TB from a seed drive',
+  note:'Usually skipped here: the library comes later with the Manager\'s Copy from another station card. A seed drive (another station\'s Data backup, the gobox way) can be copied now. Every file is checked afterwards.',
+  run: async function(A){
+    await h('Content: library, File Browser files, Recovery Kit');
+    if (A.data) await out('   The data folder is on the data drive: data -> /srv/data/auxcomm-data');
+    if (A.recipe === 'drop' || A.recipe === 'station') await out('   (planned: a message box has no library, so this is not asked; today it is)', 'dim', 1);
+    await out('   The library, files and Recovery Kit are copied later on the Manager: Offline Resources >');
+    await out('   Copy from another station (choose what to copy, see the progress, stop and carry on).');
+    await out('     1      now, from a seed drive: a USB drive with another station\'s Data backup (fastest: 34 minutes');
+    await out('            for 1.7 TB from a USB 3 SSD on the first kit)');
+    await out('     Enter  skip for now (the usual choice)');
+    var n = await ask('   1 or Enter (Enter = skip, B = back): ', {choices:[['','Enter (skip)'],['1','1 Seed drive']],
+      check:function(raw){ raw = raw || ''; return /^1?$/.test(raw) ? {v:raw} : {err:'   Please type 1, or press Enter.'}; }});
+    var free = A.data ? '3.4TB' : '452GB';
+    if (n === '1') {
+      await out('   Plug the seed drive in now (any USB port).');
+      await key('Enter', 'Pretend to plug in the seed drive, then press Enter.');
+      await h('Seed drive found: /mnt/kj6ttn-seed/KJ6TTN-backup');
+      await out('   library        ‹size›     ‹number› files'); await out('   filebrowser    ‹size›     ‹number› files'); await out('   recovery-kit   ‹size›     ‹number› files');
+      await out('   Total ‹size›; free on this server\'s data drive: ' + free);
+      if (!A.data) { await out('Not enough room on /. Nothing copied.', 'bad'); tip('The 1.7 TB copy needs the 4 TB data drive (the ERASE question). On the real one, run the storage step, then content, again.'); return; }
+      var c = await ask('Copy it onto this server now? (first kit: 1.7 TB in 34 minutes from a USB SSD; a hard disk or stick is slower) [Y/n] ', {choices:ynChoices('y'), check:yn('y')});
+      if (c === 'n') { await out('Nothing copied.'); return; }
+      await h('Copying library -> data/kiwix'); await busy('‹size›  copying (rsync shows a running total and time left here)', 0, 1860, 0, 1);
+      await h('Copying filebrowser -> data/filebrowser/data'); await busy('‹size›  copying', 0, 95, 0, 1);
+      await h('Copying recovery-kit -> data/recovery-kit'); await busy('‹size›  copying', 0, 120, 0, 1);
+      await out('   Copy time: ‹time› for ‹size›');
+      await h('Check: every file on the drive is on this server with the same size');
+      await out('   OK   library: ‹number› files, all present', 'ok'); await out('   OK   filebrowser: ‹number› files, all present', 'ok'); await out('   OK   recovery-kit: ‹number› files, all present', 'ok');
+      await out('   Seed drive closed: you can unplug it now.');
+      A.seed = true;
+    } else { await out('   Skipped. Copy later on the Manager (Offline Resources > Copy from another station), or run');
+      await out('   \'bash setup/setup.sh content\' with a seed drive.'); }
+  }});
+
+PARTS.push({id:'weather', guide:'F', explain:'weather', title:'Weather station', st:'today', real:'seconds (planned test: up to 5 minutes)',
+  note:'Only if a weather station is plugged in. Planned: setup waits for a first reading, so you know the cable works before you walk away.',
+  run: async function(A){
+    await h('Weather station');
+    await out('   A weather station (for example a Davis Vantage with its USB logger) shows live weather on the');
+    await out('   website through WeeWX. Without one, the Weather page and its checks are left out.');
+    A.wx = await ask('Is a weather station connected to this computer? [y/N] ', {choices:ynChoices('n'), check:yn('n')});
+    if (A.wx === 'n') { await out('   Weather station: none. The Weather page is hidden, the health checks skip it, and the'); await out('   web server and backups no longer look for WeeWX\'s folders.'); return; }
+    await out('   Which station is it?');
+    var names = ['Davis Vantage Pro2 or Vantage Vue (console with a USB or serial data logger)','Davis WeatherLink Live (on the network, no USB)','Ecowitt or Fine Offset gateway (GW1000, GW1100, GW2000, HP2500 and similar, on the network)','Older Fine Offset USB console (WH1080, WH3080 and rebadged models)','Ambient Weather (WS-2902, WS-5000 and similar, on the network)','AcuRite (USB console 01035/01036, or the sensors received with an RTL-SDR radio dongle)','La Crosse (WS-28xx with its USB stick, or WS-23xx on a serial cable)','Another model'];
+    for (var i = 0; i < names.length; i++) await out('     ' + (i+1) + '  ' + names[i], 'fast');
+    var n = await ask('   Number [1] ', {usual:'1', def:'1'});
+    n = /^[1-8]$/.test(n) ? Number(n) : 1;
+    await out('   ' + names[n-1]);
+    if (n === 1 || n === 4 || n === 6 || n === 7) await ask('   Serial port of the station\'s logger or cable [/dev/ttyUSB0] ', {choices:[['', 'Enter (/dev/ttyUSB0)']], def:'/dev/ttyUSB0'});
+    await out('   Looking for the station: waiting up to 5 minutes for a first reading...', '', 1);
+    await busy('Waiting for a first reading', 60, 40, 1);
+    await out('   First reading: 64.2 F, 41% humidity, 29.92 inHg', '', 1);
+  }});
+
+async function newPassword(prompt){
+  for (;;) {
+    var a = await ask(prompt + ': ', {hide:1, usual:'demo-password', check:exact, say:'Make up a password of 8 or more characters and press Enter. Your typing may show as stars, or not at all: both are normal, the keyboard is working.'});
+    var b = await ask('   Again: ', {hide:1, usual:a, check:exact, say:'Type the same password again and press Enter.'});
+    if (!a) { await out('   It can\'t be empty.'); continue; }
+    if (a !== b) { await out('   They don\'t match; again.'); continue; }
+    if (a.length < 8) { await out('   At least 8 characters, please.'); continue; }
+    return;
+  }
+}
+
+PARTS.push({id:'start', guide:'acct', explain:'start', title:'Accounts, programs and first health check', st:'today', real:'10–30 minutes',
+  note:'One account is made here, with its own password: the Manager admin (the website\'s pages are changed on the Manager). When you type a password, your typing may show as stars, or not at all: both are normal, the keyboard is working. The moving lines show the time so far and the usual time, so a long step never looks frozen.',
+  run: async function(A){
+    await h('Start the server');
+    await out('   Where will this server run?');
+    await out('     y = a portable kit carried to a shelter or event: it makes its own network and hands out addresses');
+    await out('     n = the main station (home or EOC): it joins the network that is already there');
+    A.kit = await ask('Is this a portable kit? [Y/n] ', {choices:ynChoices('y'), check:yn('y'),
+      say: A.recipe === 'shelter' ? 'A shelter box is a portable kit: press Enter for yes.' : 'Type n for a fixed station, or press Enter for a portable kit.'});
+    if (A.kit === 'y') {   // 31 Oct 2026 (multiplatform): asked on every kit, not only a Pi
+      await out('   What kind of kit is this?');
+      await out('     1  USB stick only: forms and messages; messages leave on a Message Transfer USB (no radio here)');
+      await out('     2  Full kit: everything (library, File Browser, translator, Pat for a radio operator, ...)');
+      A.kind = await ask('   1 or 2 [2] ', {choices:[['', 'Enter (2: full kit)'], ['1', '1']], def:'2',
+        say: 'Press Enter for the full kit. 1 = USB stick only: the smallest install, for an old or small computer.'});
+    }
+    await out('   What is this station for?');
+    await out('     1  Public messages (people let family know they are safe)');
+    await out('     2  Served agency (ICS and other Winlink standard forms, for agency staff)');
+    await out('     3  Both');
+    await out('     (You can change this later: Manager, System tab, Features.)');
+    A.forms = await ask('   1, 2 or 3 [3] ', {choices:[['', 'Enter (3: both)'], ['1', '1'], ['2', '2']], def:'3',
+      say: 'Press Enter for both. 1 = only the public family form; 2 = only the served agency forms. The communications plan is shown by default and switched on the Manager\'s Features card.'});
+    await out('   After the admin account, setup installs and starts the server\'s programs by itself: no more');
+    await out('   questions until it\'s done (about 4 minutes on a Raspberry Pi 5; longer the first time on a slow line).');
+    if (A.kit === 'y' && A.from) { await out('   Site settings from /home/' + A.user + '/kit-settings-‹date›.tar.gz (files already here are kept)'); await out('   Unpacked.'); }
+    else {
+      await out('');
+      await out('   Site settings: the standard pages (no kit-settings file here; that\'s fine).');
+      await out('     (Optional, for later: a kit-settings file from a working station brings its look and forms library.)');
+      await out(''); await out('   Winlink forms: not installed yet. Every message is saved in Winlink\'s own format, so the station needs');
+      await out('   them: Manager > General > Winlink standard forms > Install (needs internet, about a minute).');
+    }
+    await out('');
+    await out('   Certificate: made for this server (10 years). Browsers warn once on the Manager\'s sign-in page:');
+    await out('     choose Advanced, then Continue. The public pages need no certificate.');
+    await out('');
+    await h('Manager admin account');
+    await out('   For signing in to the Manager (messages, settings, backups, users). This server\'s own (Guide A2).');
+    await ask('   Manager admin username [admin] ', {choices:[['', 'Enter (admin)']], def:'admin'});
+    await newPassword('   Manager admin password (8 or more characters; write it down)');
+    await out('   Saved (as a hash, never the password itself) in winlink_forms/.env.');
+    await out('   Save this password in your password manager (KeePassXC) now. It is not shown again and not saved in any file.', '', 1);
+    if (A.seed) {
+      await out('   Loading the server\'s programs (Docker images) from the Recovery Kit copy...');
+      var imgs = [['nginx:1.31-alpine',24],['winlink-forms',412],['kiwix-serve',96],['pat',58],['libretranslate',2210],['unifi-network-application',722]];
+      for (var i = 0; i < imgs.length; i++) await busy('Image ' + (i+1) + ' of 21: ' + imgs[i][0] + ' (' + imgs[i][1] + ' MB)', Math.round(imgs[i][1]/60)+3, Math.max(2, Math.round(imgs[i][1]/45)));
+      await out('   ... 14 more images ...', 'dim'); await out('   21 image(s) loaded (21 in all).');
+    } else if (A.net === 'y') {
+      await out('   No image copies here: downloading and building them (a few GB, 10-30 minutes)...');
+      var small = A.recipe === 'drop' || A.recipe === 'station';
+      await busy('Downloading the programs (Docker images)', 900, small ? 380 : 840);
+      await busy('Building this project\'s own programs', 600, small ? 240 : 410);
+    } else {
+      await out('   No image copies here and no unmetered internet: get them first (seed drive, \'Share with a');
+      await out('   new server\', or run \'bash setup/setup.sh internet\' on unmetered internet).');
+      tip('With no internet and no seed drive the programs can\'t be fetched, so setup can\'t start them yet; it carries on with the other steps. On the real one: bring a seed drive or cable it to another station, then run the content and start steps again.');
+      A.notStarted = true; return;
+    }
+    await out('   Made the containers\' shared network (eoc).');
+    await out('   Starting everything (docker compose up -d)...');
+    await busy(A.seed ? 'Starting the containers' : 'Starting the containers (builds anything missing)', A.seed ? 60 : 300, A.seed ? 48 : 95);
+    await busy('Giving the programs time to start', 20, 20);
+    if (A.title) await out('   Website title: ' + A.title);
+    var parts = {drop:['nginx','forms','forms_public','usb_handoff'], station:['nginx','forms','forms_public','usb_handoff','pat'],
+      library:['nginx','kiwix','library_helper','filebrowser','backup_helper','netwatch'],
+      shelter:['nginx','forms','forms_public','kiwix','library_helper','pat','usb_handoff','filebrowser','backup_helper','netwatch','noaa','libretranslate'],
+      full:['nginx','forms','forms_public','kiwix','library_helper','pat','usb_handoff','filebrowser','backup_helper','netwatch','noaa','libretranslate','media','zim_maker','weewx']}[A.recipe];
+    if (!A.pat) parts = parts.filter(function(p){ return p !== 'pat'; });
+    if (A.wx !== 'y') parts = parts.filter(function(p){ return p !== 'weewx'; });
+    await out('== Health check, ' + A.host + ', ' + new Date().toISOString().slice(0,10));
+    var ok = 0, warn = 0;
+    for (var j = 0; j < parts.length; j++) { await out('  OK    container ' + parts[j], 'ok'); ok++; }
+    await out('  OK    website files: all present', 'ok'); ok++;
+    if (A.recipe !== 'library') { await out('  OK    forms library: 214 Winlink templates', 'ok'); ok++; }
+    await out('  OK    drive /: 4% used, 448G free', 'ok'); ok++;
+    if (A.data) { await out('  OK    drive /srv/data: ' + (A.seed ? '48% used, 1.8T free' : '1% used, 3.4T free'), 'ok'); ok++; }
+    await out('  OK    processor temperature 52 C', 'ok'); await out('  OK    memory: 9412 MB free of 15828 MB', 'ok'); ok += 2;
+    if (A.net === 'y') { await out('  OK    clock: set from a time server (' + new Date().toTimeString().slice(0,5) + ')', 'ok'); ok++; }
+    else { await out('  WARN  clock: not confirmed by a time server (normal with no internet; the Manager\'s Kit clock card shows it)', 'warn'); warn++; }
+    if (A.kit === 'y') { await out('  WARN  kit network enp2s0: down (no cable on LAN 2, or the switch is off)', 'warn'); warn++; }
+    await out('== ' + ok + ' OK, ' + warn + ' WARN, 0 FAIL');
+    if (A.recipe !== 'full' && A.recipe !== 'shelter') await out('   (planned: this kind of box starts only the parts it needs, listed above; today every box starts all of them)', 'dim', 1);
+    await out('   Next: sign in to the Manager (https://' + A.host + '.local/forms/login) with the admin account above,');
+    await out('   and check the call sign, place (This site) and Website title on its General tab.');
+    if (A.kind !== '1') {
+      await out('   File Browser: change its admin password at the first sign-in (its first password is in:');
+      await out('   docker logs filebrowser 2>&1 | grep -i password). See Guide A4.');
+    }
+    await out('   All the accounts and what each is for: docs/GUIDE.md, \'Accounts and passwords\' (A1-A7).');
+  }});
+
+PARTS.push({id:'network', guide:'F', explain:'network', title:'The kit\'s own network', st:'today', real:'about 3 minutes',
+  note:'Only for a portable kit. LAN 1 is the internet, LAN 2 is the kit: it hands out its own addresses, so it works with nothing on LAN 1. It shows the files first and changes nothing unless you answer y.',
+  run: async function(A){
+    await h('Network (the kit\'s own network, or Wi-Fi for phones)');
+    if (A.kit !== 'y') { await out('   Only for a portable kit (stage \'start\' answers that). Skipped.'); return; }
+    await out('   Processor: x86_64 (4 cores), memory 16 GB');
+    await out('   Network ports: enp1s0 enp2s0  (internet now through: enp1s0)');
+    await out('   Radio dongle for NOAA (RTL-SDR): yes   GPS receiver: no');
+    await out('   LAN 1 (enp1s0): your internet, when there is any (a home router, Starlink, an EOC network): the internet cable always goes in this port. LAN 2 (enp2s0): the kit.');
+    await out('   The kit hands out its own addresses and names, so it works with nothing on LAN 1:');
+    await out('     devices  VLAN untagged  192.168.223.1/24   192.168.223.50 - 192.168.223.250', 'fast');
+    await out('     ops      VLAN 10        192.168.210.1/24   192.168.210.50 - 192.168.210.250', 'fast');
+    await out('     info     VLAN 20        192.168.212.1/22   192.168.212.20 - 192.168.215.250', 'fast');
+    await out('     calling  VLAN 30        192.168.216.1/22   192.168.216.20 - 192.168.219.250', 'fast');
+    await out('   Wi-Fi names go on VLANs 10/20/30 (set in the access point; see docs/KIT-NETWORK.md).');
+    await out('   It installs 4 small settings files (listed in this run\'s log; to look first: /tmp/tmp.k3Jq2).');
+    await out('   Laptops and the access point plugged into LAN 2 get their addresses from this server.');
+    await out('   (Ubuntu\'s network settings change; the old ones are kept beside them.)');
+    var a = await ask('Make this the network now? (your LAN 1 connection stays) [y/N] ', {choices:ynChoices('n'), check:yn('n'),
+      say:'Type y to set up the kit network, or press Enter to leave it for later.'});
+    if (a === 'n') { await out('   Nothing changed. Run \'bash setup/setup.sh network\' when ready.'); return; }
+    await sudo(A);
+    await busy('Letting the kit\'s services settle', 5, 5);
+    await out('   Kit network on: enp2s0 192.168.223.1/24 kit-ops 192.168.210.1/24 kit-info 192.168.212.1/22 kit-calling 192.168.216.1/22');
+    await out('   Which Wi-Fi access point will the kit use?');
+    var aps = ['UniFi (controller runs on this server)','TP-Link Omada (controller runs on this server; not yet tried on hardware)','Another make that can put each Wi-Fi name on a VLAN (MikroTik, OpenWrt/GL.iNet, Aruba Instant On, Ruckus Unleashed ...)','A basic access point with no VLANs (one Wi-Fi name only)'];
+    for (var i = 0; i < aps.length; i++) await out('     ' + (i+1) + '  ' + aps[i], 'fast');
+    var n = await ask('   Number [1] ', {choices:[['','Enter (1 UniFi)'],['2','2'],['3','3'],['4','4']], def:'1'});
+    n = /^[1-4]$/.test(n) ? n : '1';
+    await out('   Setting it up: docs/ap/' + ['1-unifi.md','2-omada.md','3-other.md','4-basic.md'][Number(n)-1]);
+    if (n === '1') {
+      var u = await ask('Run the UniFi controller here for the kit\'s UniFi access point? [Y/n] ', {choices:ynChoices('y'), check:yn('y')});
+      if (u === 'y') {
+        await out('   UniFi controller: https://192.168.223.1:8443 (from the ops or devices network) once it has started.');
+        await out('   Its admin account is made on that first visit (skip the cloud sign-in). See Guide A5.');
+        await busy('Starting the kit\'s name service and the UniFi controller', 120, 105);
+      } else await busy('Starting the kit\'s name service', 30, 18);
+    } else if (n === '4') {
+      await out('   WARNING: with no VLANs everyone on that Wi-Fi lands on the devices network, which reaches the', 'warn');
+      await out('   whole server. Use it for operators only (with a password); see docs/ap/4-basic.md.', 'warn');
+      await busy('Starting the kit\'s name service', 30, 18);
+    } else { await out('   No controller needed: set the 3 Wi-Fi names and VLANs in the access point\'s own app.'); await busy('Starting the kit\'s name service', 30, 18); }
+  }});
+
+PARTS.push({id:'host', explain:'host', title:'Helpers on Ubuntu itself', st:'today', real:'about a minute',
+  note:'The small pieces outside Docker: USB sticks opening by themselves, Safely remove, the stick names, and the kit clock. It shows the files first; every file it replaces is kept.',
+  run: async function(A){
+    await h('Server helpers on Ubuntu itself');
+    await out('   These small helpers let the Manager do things it can\'t do from inside Docker:');
+    await out('     - USB sticks open by themselves, with Safely remove, stick names and the green light');
+    await out('     - Restart and Shut down buttons');
+    await out('     - Kit clock: keeps good time, even with no internet');
+    await out('     - Install now: updates from the project hub');
+    await out('   ');
+    await out('   What this changes on this computer:');
+    await out('     - The clock: Ubuntu\'s basic time program is replaced with chrony, a better one that');
+    await out('       keeps time on its own when the internet is gone');
+    await out('     - USB sticks: when you plug in a USB stick, the server opens it by itself, so the Manager');
+    await out('       can save messages and backups to it. You don\'t have to type anything. The server never');
+    await out('       writes to a stick until an admin picks it in the Manager.');
+    await out('     - About 25 small files are added. Every file it replaces is kept, so it can be put back.');
+    await out('   ');
+    await out('   It needs your password once.');
+    await out('   If you say no, those Manager buttons won\'t work until you run: bash setup/setup.sh host');
+    var a = await ask('Install the helpers now? [Y/n] (Enter = yes, B = back) ', {choices:ynChoices('y'), check:yn('y'),
+      say:'Press Enter to install the helpers (recommended), or type n to leave them for later.'});
+    if (a === 'n') { await out('   Nothing changed. Run \'bash setup/setup.sh host\' when ready.'); tip('Without these, USB sticks don\'t open by themselves and the Manager\'s USB card stays empty. On the real one, answer y.'); return; }
+    await sudo(A);
+    if (A.net === 'y') await busy('Installing chrony (Ubuntu\'s time server; removes the basic time client)', 60, 22);
+    else await out('   chrony did not install (no internet?); the kit clock and time watch are left out this time.');
+    await busy('Letting the helpers start', 5, 5);
+    var units = ['kj6ttn-usb-eject.path','kj6ttn-usb-label.path'].concat(A.net === 'y' ? ['chrony','kj6ttn-timewatch.timer','kj6ttn-timewatch.path'] : []);
+    for (var i = 0; i < units.length; i++) await out('   OK   ' + units[i], 'ok');
+    await out('   OK   USB drives open by themselves', 'ok');
+    await out('   Done. The kit clock needs a few minutes with internet to agree with its time servers.');
+  }});
+
+PARTS.push({id:'done', guide:'card', explain:'done', title:'Write this down, then open the Manager', st:'today', real:'seconds',
+  note:'Write down or print the card: the server\'s name, its address and how to sign in with PuTTY. Then open the Manager in a browser and set the location on General, This site. Until then the public form says "Not open yet".',
+  run: async function(A){
+    await h('Start-up check');
+    await out('   OK: it starts from \'ubuntu\' first. A USB stick left in is only used if picked at');
+    await out('   power-on (F7 / Boot Override). To lock it fully, disable USB boot in the BIOS.');
+    await h('How to reach this server - write this down or print it (also saved in data/connection-card.txt)');
+    await out(' HOW TO REACH THIS SERVER (PuTTY on Windows, ssh on Mac/Linux)  -  written ' + new Date().toISOString().slice(0,16).replace('T', ' '));
+    await out('');
+    await out('    Server name:  ' + A.host);
+    await out('    By name:      ' + A.host + '.local   (works when the \'name\' question was answered yes)');
+    await out('    Username:     ' + A.user + '          (the password is the one chosen at install; never stored here)');
+    await out('    Port:         22');
+    await out('    Network port enp1s0 MAC address (for a fixed address on the router): 7c:83:34:b9:12:0e', '', 1);
+    await out('');
+    await out(' Network ports and addresses right now (an address from a router can change):');
+    await out('    enp1s0     UP     192.168.209.28/24');
+    await out(A.kit === 'y' ? '    enp2s0     UP     192.168.223.1/24' : '    enp2s0     DOWN   (no address)');
+    await out('');
+    await out(' SSH key fingerprints (PuTTY shows one the first time: it must match):');
+    await out('    ED25519 SHA256:q7Lw0d9mJ2pXbE4tYk8sVf1nCq3uRhZaG6oT5iWx0eM');
+    await h('Saved in /home/' + A.user + '/docker/auxcomm/.env');
+    await out('   This run\'s log: /home/' + A.user + '/kj6ttn-setup-logs/setup-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-0710.log');
+    await out('   Trouble? \'bash setup/setup.sh report\' makes one file (no passwords) to send to the project team.');
+    await out('');
+    await out('(See the lines above.) Press Enter to close this window.');
+    await key('Enter', 'Done. Press Enter to close the setup window.');
+    await out(''); await out(PROMPT(A));
+    tip(A.notStarted
+      ? 'The server\'s programs were not started (no internet and no seed drive). On the real one: bring a seed drive or cable it to another station, then run: bash setup/setup.sh content start'
+      : 'Installed. Next, on a laptop on the same network: open https://' + (A.byname === 'y' ? A.host + '.local' : '192.168.209.28') + '/forms/login, sign in with the Manager admin account, and set the location on General > This site.');
+    idle('Finished. Press Start over to try another way: another kind of box, no internet, skipping the drive, a wrong password...');
+    turnLbl.textContent = 'Done';
+  }});
+
+// ---------- running it ----------
+var chaptersEl = document.getElementById('chapters');
+function buildList(){
+  Array.prototype.forEach.call(chaptersEl.querySelectorAll('.it'), function(e){ e.remove(); });
+  PARTS.forEach(function(p, i){
+    var d = mk('div', 'it'); d.appendChild(mk('span', 'n', (i+1) + '.')); d.appendChild(mk('span', 't', p.title));
+    var dot = mk('span', 'dot ' + (p.st === 'planned' ? 'planned' : 'today')); dot.title = p.st === 'planned' ? 'Planned' : 'Works today'; d.appendChild(dot);
+    d.dataset.id = p.id; chaptersEl.appendChild(d);
+  });
+}
+function mark(){
+  var cur = state.curId, seen = false;
+  Array.prototype.forEach.call(chaptersEl.querySelectorAll('.it'), function(e){
+    var on = e.dataset.id === cur; if (on) seen = true;
+    e.classList.toggle('on', on); e.classList.toggle('done', cur === 'end' || (!seen && !on && !!cur));
+    if (on) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current');
+  });
+}
+function caption(p){
+  document.getElementById('capTitle').textContent = p.title;
+  document.getElementById('capNote').textContent = p.note;
+  document.getElementById('capReal').textContent = 'Real: ' + p.real;
+  var chip = document.getElementById('capChip'); chip.className = 'chip ' + (p.st === 'planned' ? 'planned' : 'today'); chip.textContent = p.st === 'planned' ? 'Planned' : 'Works today';
+  var u = document.getElementById('capUndo');
+  if (p.undo) { if (!u) { u = mk('span', 'chip undo', "Can't undo"); u.id = 'capUndo'; chip.parentNode.appendChild(u); } } else if (u) u.remove();
+}
+async function start(){
+  T = ++state.token; state.A = {two: state.machine === 'two', recipe:'shelter'}; tip(''); clear(); idle();
+  buildList();
+  try {
+    for (var i = 0; i < PARTS.length; i++) {
+      var p = PARTS[i];
+      state.curId = p.id; caption(p); mark(); tip(''); explain(p.explain ? E[p.explain] : null); guide(p.guide);
+      await p.run(state.A);
+      await wait(400);
+    }
+    state.curId = 'end'; mark();
+  } catch (e) { if (!(e instanceof Stop)) { console.error(e); tip('Something in the demo went wrong. Press Start over.'); } }
+}
+document.getElementById('restart').addEventListener('click', start);
+document.getElementById('speed').addEventListener('change', function(e){ state.speed = Number(e.target.value) || 1; });
+document.getElementById('machine').addEventListener('change', function(e){ state.machine = e.target.value; try { localStorage.setItem('kj-install-demo-machine', state.machine); } catch(err) {} start(); });
+start();
+})();
+</script>

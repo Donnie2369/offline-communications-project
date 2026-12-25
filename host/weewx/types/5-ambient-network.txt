@@ -1,0 +1,5 @@
+name: Ambient Weather (WS-2902, WS-5000 and similar, on the network)
+port: no
+driver: the Interceptor extension (catches the station's uploads), or the Ecowitt gateway driver where the model speaks Ecowitt
+steps: Install WeeWX and the Interceptor extension; in the station's app, set its custom server to this server.
+check: the WeeWX log shows records arriving from the station.

@@ -1,0 +1,75 @@
+{# Sign-in time limits (7 Nov 2026): signin_limits.py.  Shared computer: "Are you still there?" then sign out.
+   Station computer: at the end of a shift, the password again over the page (nothing typed is lost). #}
+<div id="signinBox" role="dialog" aria-modal="true" aria-labelledby="signinTitle"
+     style="position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;color:#000;max-width:440px;width:100%;border-radius:10px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.4)">
+    {% if d.kind == 'station' %}
+    <h5 id="signinTitle" class="mb-2">Shift check: please type the password again</h5>
+    <p class="small mb-2">Signed in as <b>{{ user }}</b>. Nothing on this page is lost. If no one types it within
+      <span id="signinLeft">15 minutes</span>, this computer signs out.</p>
+    <form id="signinForm" class="d-flex gap-2" autocomplete="off">
+      <input type="password" name="password" class="form-control" placeholder="Password" aria-label="Password" required>
+      <button class="btn btn-primary" type="submit" title="Carry on signed in">OK</button>
+    </form>
+    <div id="signinErr" class="text-danger small mt-1"></div>
+    <a class="small d-inline-block mt-2" href="{{ url_for('logout') }}">Someone else? Sign out</a>
+    {% else %}
+    <h5 id="signinTitle" class="mb-2">Are you still there?</h5>
+    <p class="mb-3">This computer signs out in <b id="signinLeft">60</b> seconds, so the next person can't use your
+      sign-in.</p>
+    <div class="d-flex gap-2">
+      <button id="signinStay" class="btn btn-primary" type="button" title="Stay signed in">Stay signed in</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('logout') }}" title="Sign out now">Sign out now</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var kind = {{ d.kind|tojson }}, skew = {{ now }} * 1000 - Date.now();
+  var box = document.getElementById('signinBox'), left = document.getElementById('signinLeft');
+  function now() { return Date.now() + skew; }
+  function shown() { return box.style.display === 'flex'; }
+  function show(v) { box.style.display = v ? 'flex' : 'none'; }
+  function out() { location.href = {{ url_for('logout')|tojson }}; }
+  function post(url, body) {
+    return fetch(url, {method: 'POST', credentials: 'same-origin', body: body || new FormData()})
+      .then(function (r) { if (r.status === 401) out(); return r.json(); });
+  }
+  if (kind === 'shared') {
+    var idle = {{ d.idle }} * 1000, warn = {{ warn }} * 1000, last = now(), pinged = last;
+    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(function (e) {
+      window.addEventListener(e, function () { if (!shown()) last = now(); }, {passive: true, capture: true});
+    });
+    setInterval(function () {
+      if (last > pinged && now() - pinged > 20000) { pinged = now(); post({{ url_for('signin.alive')|tojson }}); }
+    }, 5000);
+    document.getElementById('signinStay').addEventListener('click', function () {
+      show(false); last = pinged = now(); post({{ url_for('signin.alive')|tojson }});
+    });
+    setInterval(function () {
+      var rest = idle - (now() - last);
+      if (rest <= 0) return out();
+      if (rest <= warn) { show(true); left.textContent = Math.ceil(rest / 1000); }
+    }, 1000);
+  } else {
+    var reauth = {{ d.reauth_at }} * 1000, grace = {{ d.out_at - d.reauth_at }} * 1000;
+    var form = document.getElementById('signinForm'), err = document.getElementById('signinErr');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      post({{ url_for('signin.confirm')|tojson }}, new FormData(form)).then(function (a) {
+        if (a && a.ok) { reauth = a.reauth_at * 1000; skew = a.now * 1000 - Date.now(); show(false); form.reset(); err.textContent = ''; }
+        else { err.textContent = (a && a.why) || 'Not accepted.'; }
+      });
+    });
+    setInterval(function () {
+      var t = now();
+      if (t >= reauth + grace) return out();
+      if (t >= reauth) {
+        if (!shown()) { show(true); form.password.focus(); }
+        left.textContent = Math.ceil((reauth + grace - t) / 60000) + ' minutes';
+      }
+    }, 1000);
+  }
+})();
+</script>

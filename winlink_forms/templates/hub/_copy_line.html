@@ -1,0 +1,8 @@
+{# A copied card that needs its own sign-up (8 Nov 2026, copy_station.py): one line at the top of Manager pages, admins only. #}
+<div class="alert alert-warning py-2 mb-3 d-flex flex-wrap gap-2 align-items-center" id="copyLine">
+  <span><b>This station is a copy of {% if p.name %}{{ p.name }} ({{ p.serial }}){% else %}the station with serial {{ p.serial }}{% endif %}.</b>
+    It needs its own sign-up so it can take updates and be reached on its own.{% if r.state in ('waiting', 'approved') %}
+    Join code request: {{ 'approved, the code was emailed' if r.state == 'approved' else 'waiting for approval' }}.{% elif r.state == 'waiting_to_send' %}
+    Join code request saved: it goes at the next check-in.{% endif %}</span>
+  <a class="btn btn-sm btn-outline-dark" href="{{ url_for('manager', tab='system') }}#hubCopy" title="Open the Hub card on the System tab">{{ 'Type the join code' if r.state == 'approved' else 'Sign up' }}</a>
+</div>

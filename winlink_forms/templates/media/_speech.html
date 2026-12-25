@@ -1,0 +1,43 @@
+{# Translator: listening and voices (2026-10-29, note 33): the Translate page's optional files, moved from the
+   Video and live card to Offline Resources.  svc = media_view.service_status().  The captions model stays with Video and live. #}
+{% from '_progress_line.html' import progress_line %}
+{% set busy = svc.better_state == 'downloading' or svc.voices_state == 'downloading' %}
+<div class="card mb-4" id="speechCard" data-fold="speech" data-refresh="speech" data-refresh-every="{{ 10 if busy else 0 }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-translate"></i> Translator: listening and voices</strong>
+    {% set ready = (svc.better_state == 'ready') and svc.voice_rows %}
+    {% if svc.better_state == 'downloading' or svc.voices_state == 'downloading' %}<span class="badge bg-primary">Downloading</span>
+    {% elif ready %}<span class="badge bg-success">On this server</span>
+    {% else %}<span class="badge bg-secondary">Optional: not all on this server</span>{% endif %}
+  </div>
+  <div class="card-body fold-body">
+    <p class="text-muted small mb-2">Extra files for the Translate page. It works without them; these make it better.</p>
+    {# 2026-10-25: the Translate page's optional better listening model #}
+    <div class="small mb-2">
+      <strong>Translate page, "more accurate" listening:</strong>
+      {% if svc.better_state == 'ready' %}<span class="text-success">ready.</span> People can choose it on the Translate page (slower).
+      {% elif svc.better_state == 'downloading' %}downloading{% if not svc.alive %} <span class="text-warning">(the media helper has not reported lately)</span>{% endif %}
+        {{ progress_line(svc.better_progress, id='speechBetterProgress') }}
+      {% else %}not on this server{% if svc.better_state == 'failed' %} (last try: {{ svc.better_error }}){% endif %}. Optional: better for radio and accents, about three times slower.
+        <form method="POST" action="{{ url_for('media.better_model') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Download the larger, more accurate listening model for the Translate page (about 470 MB, needs internet)" class="btn btn-link btn-sm p-0 align-baseline">Download it (about 470 MB, needs internet once)</button></form>{% endif %}
+    </div>
+    {# 2026-10-25: voices for "Say it out loud" on the Translate page #}
+    <div class="small mb-2">
+      <strong>Translate page, "Say it out loud" voices:</strong>
+      {% if svc.voices_state == 'downloading' %}downloading{% if not svc.alive %} <span class="text-warning">(the media helper has not reported lately)</span>{% endif %}
+        {{ progress_line(svc.voices_progress, id='speechVoicesProgress') }}
+      {% elif svc.voice_rows %}<span class="text-success">on this server</span> (others use the phone's own voice):
+        <ul class="mb-0 ps-3">
+          {% for r in svc.voice_rows %}<li>{{ r.lang }}: {% if r.female %}female ({{ r.female.name }}{% if r.female.unsure %}, check by ear{% endif %}){% endif %}{% if r.female and r.male %}, {% endif %}{% if r.male %}male ({{ r.male.name }}{% if r.male.unsure %}, check by ear{% endif %}){% endif %}</li>{% endfor %}
+        </ul>
+      {% else %}not on this server{% if svc.voices_state == 'failed' %} (last try: {{ svc.voices_error }}){% endif %}: phones use their own voices.{% endif %}
+      {% if svc.voices_state != 'downloading' %}
+        <form method="POST" action="{{ url_for('media.voices') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+          {# 28 Nov 2026: once voices are here the button only fetches what is missing or has changed (files already here
+             at the right size are skipped), so it says "Check for missing or updated voices", not "Download again" #}
+          {% if svc.voice_rows %}<button title="Fetches only voices that are missing or have a newer version (needs internet); voices already here are kept and not downloaded again" class="btn btn-link btn-sm p-0 align-baseline">Check for missing or updated voices</button>{% else %}<button title="Download a female and a male English voice (about 130 MB, needs internet once); other languages use the phone's own voice" class="btn btn-link btn-sm p-0 align-baseline">Download them (about 130 MB, needs internet once)</button>{% endif %}</form>{% endif %}
+    </div>
+
+  </div>
+</div>

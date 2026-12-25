@@ -1,0 +1,21 @@
+/* "Try it" demo band and note (6 Nov 2026). Kept apart from the station's own styles: everything is prefixed. */
+html.has-demo-band body { padding-bottom: 64px !important; }
+#demoBand { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483000; display: flex; flex-wrap: wrap; gap: 4px 14px;
+  justify-content: space-between; align-items: center; padding: 8px 14px; background: #14324a; color: #fff;
+  font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 -2px 8px rgba(0,0,0,.25); }
+#demoBand b { background: #f2b33d; color: #14324a; border-radius: 4px; padding: 1px 6px; margin-right: 4px; letter-spacing: .05em; }
+#demoBand .db-links { display: flex; gap: 14px; flex-wrap: wrap; }
+#demoBand a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+#demoNote { position: fixed; inset: 0; z-index: 2147483001; background: rgba(10, 20, 30, .55); display: flex; align-items: center;
+  justify-content: center; padding: 16px; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#demoNote .dn-card { background: #fff; color: #1d2832; max-width: 460px; width: 100%; border-radius: 14px; padding: 22px 22px 18px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+#demoNote .dn-tag { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #8a5a00; }
+#demoNote h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.25; color: #14324a; }
+#demoNote .dn-text { margin: 0 0 10px; }
+#demoNote .dn-small { margin: 0 0 16px; font-size: 14px; color: #55606a; }
+#demoNote .dn-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#demoNote button, #demoNote a { font: 600 15px system-ui, sans-serif; border-radius: 8px; padding: 9px 14px; cursor: pointer; text-decoration: none; }
+#demoNote .dn-stay { background: #1d5c66; color: #fff; border: 0; }
+#demoNote .dn-back, #demoNote .dn-home { background: #fff; color: #1d5c66; border: 2px solid #1d5c66; }
+@media (max-width: 520px) { #demoBand { font-size: 13px; } #demoNote .dn-buttons > * { flex: 1 1 100%; text-align: center; } }

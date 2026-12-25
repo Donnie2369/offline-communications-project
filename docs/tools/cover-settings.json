@@ -1,0 +1,24 @@
+{
+  "_about": "The words and colours of the guides' cover (docs/tools/guide_cover.py). Edit with the Cover Editor page, paste the result to the project team.",
+  "band": "KJ6TTN · Amateur Radio Emergency Communications",
+  "title_1": "Civil Defense",
+  "title_2": "Server",
+  "kind": {
+    "GUIDE.md": "User Guide"
+  },
+  "three": [
+    "Health and welfare",
+    "Served agency ICS forms",
+    "Offline library"
+  ],
+  "tagline": "Keeping others connected and informed",
+  "foot": "For station operators and administrators · Keep a copy with the station",
+  "ring_top": "KJ6TTN CIVIL DEFENSE PROJECT",
+  "ring_bottom": "IMPROVISE ADAPT AND OVERCOME",
+  "colors": {
+    "paper": "#efe5cd",
+    "ink": "#1b2b52",
+    "red": "#b8241c",
+    "cream": "#f3ead6"
+  }
+}

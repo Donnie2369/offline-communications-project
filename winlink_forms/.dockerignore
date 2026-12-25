@@ -1,0 +1,9 @@
+# 2026-10-19 (security check): never build secrets or data into the images.
+.env
+*.env
+.env.*
+submissions/
+data/
+*.bak*
+__pycache__/
+*.pyc

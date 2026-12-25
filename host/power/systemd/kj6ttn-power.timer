@@ -1,0 +1,11 @@
+[Unit]
+Description=KJ6TTN power: look for a Restart / Shut down request every 30 seconds (in case the folder watch missed it)
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=kj6ttn-power.service
+
+[Install]
+WantedBy=timers.target

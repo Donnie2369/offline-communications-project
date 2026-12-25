@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    {{ csrf_meta() if csrf_meta is defined else '' }}
+    <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Winlink Forms Manager</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/bootstrap-icons.css') }}" rel="stylesheet">
+    <style>
+        .form-container {
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .form-actions {
+            margin-top: 1.5rem;
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    {# 5 Nov 2026: a TEST station says so on every Manager page (never on the public pages).
+       7 Nov 2026: hub_test_station only exists when the hub part is loaded; without it the page still shows. #}
+    {% if session.get('logged_in') and hub_test_station is defined and hub_test_station() %}{% set tsb = hub_test_station() %}<div id="testStationBar" style="background:{{ '#dc3545;color:#fff' if tsb == 'R&D' else '#ffc107;color:#000' }};text-align:center;font-weight:600;padding:4px 8px;font-size:14px">{% if tsb == 'R&D' %}R&amp;D VERSION: ideas being built; parts may be broken, change or be removed. Not for a real event{% else %}FIELD TEST VERSION: this station is testing the next release for the project team{% endif %}{% if software_version %} ({{ software_version }}){% endif %}. It sends a detailed daily log. <a href="{{ url_for('manager', tab='system') }}#hubCard" style="color:#000">Hub card</a></div>{% endif %}
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="/">Back to Website</a>
+            <button title="Menu" class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">Forms</a>
+                    </li>
+                    {% if session.logged_in %}
+                    {# Everything an operator needs is under the Manager's tabs. #}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('manager') }}">
+                            <i class="bi bi-sliders"></i> Manager
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+                <ul class="navbar-nav ms-auto">
+                    {# 7 Nov 2026: the update pill (admins only, one colour while testing): opens System > Updates. #}
+                    {% set up = update_pill() if update_pill is defined else {} %}
+                    {% if up %}
+                    <li class="nav-item d-flex align-items-center me-2">
+                        <a id="updatePill" href="{{ url_for('manager', tab='system') }}#updateCard" title="{{ up.title }}"
+                           class="badge rounded-pill bg-warning text-dark text-decoration-none px-3 py-2">
+                            <i class="bi bi-arrow-up-circle"></i> {{ up.label }}</a>
+                    </li>
+                    {% endif %}
+                    {% if session.logged_in %}
+                    {# 7 Nov 2026: Log out always in sight, for computers shared with the public. #}
+                    <li class="nav-item d-flex align-items-center me-2">
+                        <a id="logoutButton" href="{{ url_for('logout') }}" class="btn btn-sm btn-light" title="Sign out of the Manager">
+                            <i class="bi bi-box-arrow-right"></i> Log out</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle"></i> {{ session.username }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="{{ url_for('guide.guide_page') }}" target="_blank" rel="noopener">
+                                <i class="bi bi-book"></i> User guide
+                            </a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('logout') }}">
+                                <i class="bi bi-box-arrow-right"></i> Logout
+                            </a></li>
+                        </ul>
+                    </li>
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('login') }}">
+                            <i class="bi bi-lock"></i> Admin Login
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        {% if manager_tab %}{% include "_manager_tabs.html" %}{% endif %}
+        {% if manager_tab %}{{ time_banner() }}{% endif %}
+        {# 8 Nov 2026: a signed notice from the project hub, one line for admins until dismissed (notices.py). #}
+        {% if manager_tab and notice_line is defined %}{{ notice_line() }}{% endif %}
+        {# 8 Nov 2026: a copied card that needs its own sign-up (copy_station.py), one line for admins. #}
+        {% if manager_tab and copy_line is defined %}{{ copy_line() }}{% endif %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {# 30 Oct 2026 (Pi install): the same message twice (a double-pressed button) shows once. #}
+                {% for category, message in messages|unique %}
+                    {# Bootstrap has no "alert-error"; without this an error shows unstyled. #}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+    {# 5 Nov 2026: the software version at the bottom of every Manager page (signed in only). #}
+    {% if session.get('logged_in') and software_version %}<p class="text-center text-muted small my-3" id="versionFooter">{% if laptop_name %}Laptop {{ laptop_name }} · {% elif station_short %}Station {{ station_short }} · {% endif %}Software version {{ software_version }} · <a href="/info/source/" class="text-muted">Source code and licence</a></p>{% endif %}
+
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/progress_line.js') }}"></script>
+    {# 15 Nov 2026: "Are you sure?" questions in a box on the page, not the browser's own pop-up (which shows
+       "JavaScript - http://127.0.0.1/..." as its title). Any button, link or form whose onclick/onsubmit asks
+       confirm('...') gets this box; OK carries on exactly as the old pop-up's OK did. #}
+    <div class="modal fade" id="kjConfirm" tabindex="-1" aria-labelledby="kjConfirmTitle" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="kjConfirmTitle">Please check</h5></div>
+        <div class="modal-body" id="kjConfirmText" style="white-space: pre-line; font-size: 1.1rem"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" title="Go back without making the change">Cancel</button>
+          <button type="button" class="btn btn-primary" id="kjConfirmOk" title="Make the change">Yes, go ahead</button>
+        </div>
+      </div></div>
+    </div>
+    <script>
+    (function () {
+      var box = document.getElementById('kjConfirm');
+      if (!box || !window.bootstrap) return;
+      var modal = new bootstrap.Modal(box), pending = null, passing = false;
+      document.addEventListener('click', function (ev) {
+        if (passing) return;
+        var el = ev.target.closest('[onclick]');
+        if (!el || (el.getAttribute('onclick') || '').indexOf('confirm(') < 0) return;
+        // Find the question by running the old handler with a stand-in confirm that only notes the text.
+        var asked = null, real = window.confirm;
+        window.confirm = function (m) { asked = String(m); return false; };
+        try { el.onclick.call(el, ev); } catch (e) {} finally { window.confirm = real; }
+        if (asked === null) return;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        pending = el;
+        document.getElementById('kjConfirmText').textContent = asked;
+        modal.show();
+      }, true);
+      document.addEventListener('submit', function (ev) {
+        if (passing) return;
+        var f = ev.target;
+        if (!f || (f.getAttribute('onsubmit') || '').indexOf('confirm(') < 0) return;
+        var asked = null, real = window.confirm;
+        window.confirm = function (m) { asked = String(m); return false; };
+        try { f.onsubmit.call(f, ev); } catch (e) {} finally { window.confirm = real; }
+        if (asked === null) return;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        pending = {form: f, by: ev.submitter || null};
+        document.getElementById('kjConfirmText').textContent = asked;
+        modal.show();
+      }, true);
+      document.getElementById('kjConfirmOk').addEventListener('click', function () {
+        var p = pending; pending = null; modal.hide();
+        if (!p) return;
+        var real = window.confirm;
+        window.confirm = function () { return true; };
+        passing = true;
+        try {
+          // 22 Nov 2026: a button has a .form too.  Checking p.form here sent a button's form without the button, so
+          // the button's own address (formaction) was lost: Shut down on the Manager saved the Public Messages
+          // settings instead ("Choose how public messages should be handled") and the server stayed on.
+          if (p.nodeType === 1) p.click();
+          else if (p.form.requestSubmit) p.form.requestSubmit(p.by || undefined);
+          else p.form.submit();
+        } finally { passing = false; window.confirm = real; }
+      });
+    })();
+    </script>
+    {# 22 Nov 2026 (QTH: Retry seemed to do nothing for a while): a button that sends a form shows it is working
+       straight away, until the page comes back.  Never "thinking": it says "Working..." with a spinner.  Back to
+       normal after 20 s in case the answer was a file download (the page then stays). #}
+    <script>
+    (function () {
+      document.addEventListener('submit', function (ev) {
+        if (ev.defaultPrevented) return;
+        var b = ev.submitter;
+        if (!b || b.tagName !== 'BUTTON' || b.hasAttribute('data-no-busy') || b.disabled) return;
+        var html = b.innerHTML;
+        setTimeout(function () {
+          b.disabled = true;
+          b.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Working...';
+          setTimeout(function () { b.disabled = false; b.innerHTML = html; }, 20000);
+        }, 0);
+      });
+    })();
+    </script>
+    {# 7 Nov 2026: sign-in time limits (signin_limits.py) #}
+    {% if session.logged_in and signin_watch is defined %}{{ signin_watch() }}{% endif %}
+</body>
+</html>

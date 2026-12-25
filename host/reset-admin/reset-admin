@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# reset-admin: set a new Manager password at the server itself (17 Nov 2026).
+#     sudo reset-admin
+# Asks which account (Enter = the main admin) and the new password twice. Changes only that
+# account and signs it out everywhere. Installed by: bash setup/setup.sh host
+set -u
+if [ "$(id -u)" -ne 0 ]; then echo "Type it with sudo in front:  sudo reset-admin"; exit 1; fi
+if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx winlink-forms; then
+    echo "The Manager program (winlink-forms) is not running, so the password can't be changed yet."
+    echo "Start the server first (or wait a minute after it boots), then run sudo reset-admin again."
+    exit 1
+fi
+exec docker exec -it winlink-forms python3 tools/reset_admin.py

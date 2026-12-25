@@ -1,0 +1,169 @@
+{# The Users tab (2026-10-18 21:40; manager_users.py). First pass. #}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h3 class="h5 mb-0" data-help-for="usersCard"><i class="bi bi-person-badge"></i> Manager users</h3>
+  <span class="text-muted small">Everyone who can sign in to the Manager. Served-agency staff sign in separately (no password) and are not listed here.</span>
+</div>
+
+<div class="card mb-4" id="usersCard" data-help-title="Manager users">
+  <div class="card-body p-2">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr>
+          <th>User name</th>
+          <th>Name</th>
+          <th>Call sign</th>
+          <th>Role</th>
+          <th>Password</th>
+          <th>Last sign-in</th>
+          <th title="May open the File Browser folder &quot;Admin Only - Not Shelter Friendly&quot;. Admins always can; operators only when ticked.">Not Shelter Friendly</th>
+          <th class="text-end">Action</th>
+        </tr></thead>
+        <tbody>
+        {% for u in rows %}
+        <tr class="{% if u.disabled %}text-muted{% endif %}">
+          <td><strong>{{ u.username }}</strong>{% if u.username == me %} <span class="badge bg-info text-dark">you</span>{% endif %}
+            {% if u.builtin %}<span class="badge bg-light text-dark border" title="Set in winlink_forms/.env when the server was built">built in</span>{% endif %}
+            {% if u.disabled %}<span class="badge bg-secondary">disabled</span>{% endif %}
+            {% if u.note %}<div class="small text-muted">{{ u.note }}</div>{% endif %}</td>
+          <td>{{ u.name or '—' }}</td>
+          <td>{{ u.call or '—' }}</td>
+          <td><span class="badge {{ 'bg-danger' if u.role == 'admin' else 'bg-primary' }}">{{ u.role }}</span></td>
+          <td class="small">{% if u.pw_set %}set {{ u.pw_set|ktime }}{% if u.pw_by %} by {{ u.pw_by }}{% endif %}{% else %}from .env{% endif %}</td>
+          <td class="small text-nowrap">{{ u.last_login|ktime if u.last_login else 'never' }}</td>
+          <td class="small">{% if u.role == 'admin' %}<span class="text-muted">always (admin)</span>{% elif u.nsf %}<span class="badge bg-warning text-dark">allowed</span>{% else %}<span class="text-muted">no</span>{% endif %}</td>
+          <td class="text-end text-nowrap">
+            {% if is_admin or u.username == me %}
+            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#pw-{{ loop.index }}"
+                    title="{{ 'Change your password' if u.username == me else 'Set a new password for this person' }}"><i class="bi bi-key"></i></button>
+            {% endif %}
+            {% if is_admin %}
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#ed-{{ loop.index }}"
+                    title="Change name, call sign, note{% if not u.builtin %} or role{% endif %}"><i class="bi bi-pencil"></i></button>
+            {# Disable / Enable, and Delete (2026-10-19). #}
+            <form method="POST" action="{{ url_for('users.switch', username=u.username, action='enable' if u.disabled else 'disable') }}" class="d-inline"
+                  {% if not u.disabled %}onsubmit="return confirm('Disable account {{ u.username }}? It can no longer sign in, and is signed out now. You can enable it again later.')"{% endif %}>{{ csrf_field() if csrf_field is defined else '' }}
+              <button class="btn btn-sm {{ 'btn-outline-success' if u.disabled else 'btn-outline-warning' }}" type="submit"
+                      title="{{ 'Enable Account' if u.disabled else 'Disable Account' }}">
+                <i class="bi {{ 'bi-toggle-off' if u.disabled else 'bi-toggle-on' }}"></i></button>
+            </form>
+            {% if u.builtin %}
+            <span class="d-inline-block" tabindex="0" title="Built-in account (set in .env): it can be disabled, not deleted">
+              <button class="btn btn-sm btn-outline-danger" type="button" disabled style="pointer-events: none" title="Built-in account: can be disabled, not deleted"><i class="bi bi-trash"></i></button></span>
+            {% else %}
+            <form method="POST" action="{{ url_for('users.switch', username=u.username, action='remove') }}" class="d-inline"
+                  onsubmit="return confirm('Delete account {{ u.username }}? It can no longer sign in. This cannot be undone (Disable keeps it).')">{{ csrf_field() if csrf_field is defined else '' }}
+              <button class="btn btn-sm btn-outline-danger" type="submit" title="Delete Account"><i class="bi bi-trash"></i></button>
+            </form>
+            {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% if is_admin or u.username == me %}
+        <tr class="collapse" id="pw-{{ loop.index }}"><td colspan="8" class="bg-light">
+          <form method="POST" action="{{ url_for('users.set_password', username=u.username) }}" class="row g-2 align-items-end">{{ csrf_field() if csrf_field is defined else '' }}
+            {% if u.username == me %}
+            <div class="col-sm-3"><label class="form-label small mb-0">Your current password</label>
+              <input type="password" name="current" class="form-control form-control-sm" autocomplete="current-password" required></div>
+            {% endif %}
+            <div class="col-sm-3"><label class="form-label small mb-0">New password for {{ u.username }}</label>
+              <input type="password" name="password" class="form-control form-control-sm" minlength="{{ min_length }}" autocomplete="new-password" required></div>
+            <div class="col-sm-3"><label class="form-label small mb-0">Type it again</label>
+              <input type="password" name="password2" class="form-control form-control-sm" minlength="{{ min_length }}" autocomplete="new-password" required></div>
+            <div class="col-sm-3"><button class="btn btn-sm btn-primary" type="submit" title="Save the new password">Set password</button>
+              <span class="small text-muted d-block">At least {{ min_length }} characters.</span></div>
+          </form>
+        </td></tr>
+        {% endif %}
+        {% if is_admin %}
+        <tr class="collapse" id="ed-{{ loop.index }}"><td colspan="8" class="bg-light">
+          <form method="POST" action="{{ url_for('users.details', username=u.username) }}" class="row g-2 align-items-end">{{ csrf_field() if csrf_field is defined else '' }}
+            <div class="col-sm-3"><label class="form-label small mb-0">Name</label>
+              <input type="text" name="name" value="{{ u.name }}" maxlength="60" class="form-control form-control-sm"></div>
+            <div class="col-sm-2"><label class="form-label small mb-0">Call sign</label>
+              <input type="text" name="call" value="{{ u.call }}" maxlength="12" class="form-control form-control-sm"></div>
+            <div class="col-sm-2"><label class="form-label small mb-0">Role</label>
+              <select name="role" class="form-select form-select-sm" {% if u.builtin %}disabled title="Built-in accounts keep their role"{% endif %}>
+                {% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{{ r }}</option>{% endfor %}
+              </select></div>
+            <div class="col-sm-3"><label class="form-label small mb-0">Note</label>
+              <input type="text" name="note" value="{{ u.note }}" maxlength="120" class="form-control form-control-sm" placeholder="e.g. night shift, ARES"></div>
+            {% if u.role != 'admin' %}
+            <div class="col-12"><div class="form-check small">
+              <input class="form-check-input" type="checkbox" name="nsf" value="on" id="nsf-{{ loop.index }}" {% if u.nsf %}checked{% endif %}>
+              <label class="form-check-label" for="nsf-{{ loop.index }}">Can open the <strong>Admin Only - Not Shelter Friendly</strong> folder in File Browser (off by default)</label>
+            </div></div>
+            {% endif %}
+            <div class="col-sm-2"><button class="btn btn-sm btn-primary" type="submit" title="Save these details">Save</button></div>
+          </form>
+        </td></tr>
+        {% endif %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted m-2 mb-0">Passwords are stored scrambled (hashed), so no one can read them back here.
+      The list shows when each was set and by whom. Forgot one? An admin sets a new one with <i class="bi bi-key"></i>;
+      that person is signed out and told who changed it. Changing your own always needs your current password.
+      Admin: everything. Operator: messages and forms, no settings.</p>
+    {% if is_admin %}
+    <div class="border-top m-2 pt-2 small">
+      <strong>Recovery code</strong> (if every admin password is lost):
+      {% if recovery.made %}one was made {{ recovery.made }}{% if recovery.by %} by {{ recovery.by }}{% endif %}.{% else %}<span class="text-warning-emphasis">none made yet.</span>{% endif %}
+      It lets an admin set a new password from <em>Forgot password?</em> on the sign-in page. Write it on the
+      Station Record sheet and keep that away from the station. Making a new one cancels the old one.
+      <form method="POST" action="{{ url_for('users.recovery_make') }}" class="d-inline ms-1"
+            onsubmit="return confirm('Make a new recovery code? The old one stops working.');">{{ csrf_field() if csrf_field is defined else '' }}
+        <button class="btn btn-sm btn-outline-primary" type="submit" title="Make a new recovery code and show it once">Make a recovery code</button>
+      </form>
+      <span class="d-block text-muted">At the server itself, an admin password can also be reset with <code>sudo reset-admin</code>.</span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if is_admin %}
+<div id="addPersonCard" class="card mb-4">
+  <div class="card-header"><strong><i class="bi bi-person-plus"></i> Add a person</strong></div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('users.add') }}" class="row g-2 align-items-end" autocomplete="off">{{ csrf_field() if csrf_field is defined else '' }}
+      <div class="col-sm-2"><label class="form-label small mb-0">User name</label>
+        <input type="text" name="username" class="form-control form-control-sm" pattern="[A-Za-z0-9._\-]{2,32}" required
+               placeholder="e.g. kj6abc" title="2 to 32 letters, numbers, dot, dash or underscore"></div>
+      <div class="col-sm-2"><label class="form-label small mb-0">Name</label>
+        <input type="text" name="name" maxlength="60" class="form-control form-control-sm"></div>
+      <div class="col-sm-1"><label class="form-label small mb-0">Call sign</label>
+        <input type="text" name="call" maxlength="12" class="form-control form-control-sm"></div>
+      <div class="col-sm-2"><label class="form-label small mb-0">Role</label>
+        <select name="role" class="form-select form-select-sm">
+          {% for r in roles %}<option value="{{ r }}" {% if r == 'operator' %}selected{% endif %}>{{ role_text[r] }}</option>{% endfor %}
+        </select></div>
+      <div class="col-sm-2"><label class="form-label small mb-0">Password</label>
+        <input type="password" name="password" minlength="{{ min_length }}" class="form-control form-control-sm" autocomplete="new-password" required></div>
+      <div class="col-sm-2"><label class="form-label small mb-0">Type it again</label>
+        <input type="password" name="password2" minlength="{{ min_length }}" class="form-control form-control-sm" autocomplete="new-password" required></div>
+      <div class="col-sm-1"><button class="btn btn-sm btn-primary w-100" type="submit" title="Add this person to the Manager">Add</button></div>
+      <div class="col-12"><input type="text" name="note" maxlength="120" class="form-control form-control-sm" placeholder="Note (optional), e.g. night shift, ARES"></div>
+      <div class="col-12"><div class="form-check small">
+        <input class="form-check-input" type="checkbox" name="nsf" value="on" id="nsfNew">
+        <label class="form-check-label" for="nsfNew">Can open the <strong>Admin Only - Not Shelter Friendly</strong> folder in File Browser
+          (operators only; off by default; admins always can)</label>
+      </div></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if changes %}
+<details class="mb-4">
+  <summary class="small">Recent changes to accounts ({{ changes|length }})</summary>
+  <ul class="small mt-2">
+    {% for c in changes %}<li>{{ c.at|ktime }}: {{ c.by or 'someone' }} {{ c.action }} {{ c.user }}{% if c.role %} ({{ c.role }}){% endif %}</li>{% endfor %}
+  </ul>
+</details>
+{% endif %}
+
+{# The served-agency list (the drop-down at the agency sign-in), folded closed (2026-10-19). #}
+<details class="mb-4" id="agencyListBox">
+  <summary class="fw-semibold">Served agency list <span class="fw-normal text-muted small">(the agencies people choose from when they sign in to the forms; most sites keep the standard list)</span></summary>
+  <div class="mt-2">{{ agency_card() }}</div>
+</details>

@@ -1,0 +1,245 @@
+{# NOAA Weather Radio card (2026-10-17). Data from noaa_view: nr = settings, st = the service's status.
+   2026-10-28: refreshes itself (10 s while testing or starting, 30 s while on) and says how long things take. #}
+{% from '_refresh_macros.html' import working, why_grey, self_updating %}
+{% set busy = check_pending or st.checking or upd.state == 'working' or (nr.enabled and st.state == 'starting') %}
+{% set every = 10 if busy else (30 if nr.enabled else 0) %}
+<div class="card mb-4" id="noaaCard" data-fold="noaa" data-refresh="noaa" data-refresh-every="{{ every }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-cloud-lightning-rain"></i> NOAA Weather Radio</strong>
+    {% if not nr.enabled %}<span class="badge bg-secondary">Off</span>
+    {% elif not st.alive %}<span class="badge bg-warning text-dark">Radio service not running</span>
+    {% elif st.state == 'playing' %}<span class="badge bg-success">Playing to {{ st.listeners }} {{ 'phone' if st.listeners == 1 else 'phones' }}</span>
+    {% elif st.state == 'starting' %}<span class="badge bg-primary">Starting</span>
+    {% elif st.state == 'problem' %}<span class="badge bg-danger">Problem</span>
+    {% else %}<span class="badge bg-success">On, waiting for a listener</span>{% endif %}
+  </div>
+  <div class="card-body fold-body">
+    {# Say plainly when it depends on the internet (2026-10-29). The dongle is the default. #}
+    {% if nr.source == 'internet' %}
+    <div class="alert alert-warning py-2 small mb-2" id="noaaNetWarn"><i class="bi bi-exclamation-triangle"></i>
+      <b>{{ 'Playing from the internet' if nr.enabled else 'Set to the internet stream' }}: it stops if the internet goes down.</b>
+      In an emergency choose the radio dongle below.</div>
+    {% endif %}
+    <p class="text-muted small mb-2">Live National Weather Service forecasts and warnings for everyone on the network,
+      at <a href="/info/noaa/" target="_blank" rel="noopener">/info/noaa/</a> (also linked from Information Resources).
+      The sound is only fetched while someone is listening, and all listeners share one copy.</p>
+
+    {% if nr.enabled %}
+    <ul class="small mb-3 ps-3">
+      <li>From: {% if nr.source == 'radio' %}the radio dongle, {{ nr.radio.label }} on {{ nr.radio.freq }} MHz
+        {% else %}the internet{% if st.active_url %}: {{ st.station }}{% endif %}{% endif %}</li>
+      {% if st.state == 'starting' %}<li class="list-unstyled">{{ working('Starting the sound', 'usually 5 to 10 seconds') }}</li>{% endif %}
+      {% if st.since %}<li>Playing since {{ st.since|ktime }}{% if st.mb_sent %} · {{ st.mb_sent }} MB of sound so far{% endif %}</li>{% endif %}
+      {% if st.problem %}<li class="text-danger">{{ st.problem }} <span class="text-muted">({{ st.problem_at|ktime }})</span></li>{% endif %}
+      {% if not st.alive %}<li class="text-warning">The radio service is not answering. In PuTTY:
+        <code>cd ~/docker/auxcomm &amp;&amp; docker compose up -d noaa</code></li>{% endif %}
+    </ul>
+    {% endif %}
+
+    {% if not is_admin %}
+    <p class="text-muted small mb-0">Only an admin can turn it on or change the station.</p>
+    {% else %}
+    <form method="POST" action="{{ url_for('noaa.save_settings') }}">{{ csrf_field() if csrf_field is defined else '' }}
+      {# Enter in a box saves (the first button is what Enter presses). #}
+      <button type="submit" title="Save" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden">Save</button>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="noaaOn" name="enabled" value="1" {% if nr.enabled %}checked{% endif %}>
+        <label class="form-check-label" for="noaaOn">Weather radio on</label>
+      </div>
+
+      {# Each source's settings under its own choice (2026-10-18 22:34). #}
+      <div class="mb-2"><span class="small fw-semibold">Where the sound comes from</span>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="source" id="noaaRadio" value="radio" {% if nr.source == 'radio' %}checked{% endif %}>
+          <label class="form-check-label" for="noaaRadio">Radio dongle on the server <span class="text-muted small">(no internet needed: use this in an emergency)</span></label>
+        </div>
+        <div class="ms-4 ps-3 border-start mb-3 noaa-src" data-src="radio">
+      <div class="small text-muted noaa-src-note" style="display:none"><i class="bi bi-info-circle"></i> Not in use now: the sound comes from the internet stream. You can still change these.</div>
+      {# Station picker for anywhere in the US (2026-10-18): State, then county, then the stations that cover it. #}
+      <div class="row g-2 mb-1" id="noaaPicker">
+        <div class="col-sm-4 col-md-3">
+          <label class="form-label small mb-0" for="noaaState">State</label>
+          <select class="form-select form-select-sm" id="noaaState" name="state">
+            {% for code, name in states %}<option value="{{ code }}" {% if code == nr.location.state %}selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-8 col-md-4">
+          <label class="form-label small mb-0" for="noaaCounty">County (where the shelter is)</label>
+          <select class="form-select form-select-sm" id="noaaCounty" name="county">
+            <option value="">(any county)</option>
+            {% for c in sv.counties %}<option value="{{ c }}" {% if c == nr.location.county %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label small mb-0" for="noaaStation">Radio station</label>
+          <select class="form-select form-select-sm" id="noaaStation" name="station">
+            {% set cover = sv.cover.get(nr.location.county, []) %}
+            {% if cover %}<optgroup label="Covers {{ nr.location.county }} County">
+              {% for x in sv.stations if x.call in cover %}<option value="{{ x.call }}" {% if x.call == nr.radio.callsign %}selected{% endif %}>{{ x.freq }} MHz · {{ x.label }}</option>{% endfor %}
+            </optgroup>{% endif %}
+            <optgroup label="{{ 'Other stations in the state' if cover else 'Stations in the state' }}">
+              {% for x in sv.stations if x.call not in cover %}<option value="{{ x.call }}" {% if x.call == nr.radio.callsign %}selected{% endif %}>{{ x.freq }} MHz · {{ x.label }}</option>{% endfor %}
+            </optgroup>
+            <optgroup label="Not listed: just the frequency">
+              {% for f in channels %}<option value="" data-freq="{{ f }}" {% if not nr.radio.callsign and f == nr.radio.freq %}selected{% endif %}>{{ f }} MHz (station not listed)</option>{% endfor %}
+            </optgroup>
+          </select>
+          <input type="hidden" name="freq" id="noaaFreq" value="{{ nr.radio.freq }}">
+        </div>
+      </div>
+      <div class="small text-muted mb-2" id="noaaStationNote">Now: {{ nr.radio.label }} on {{ nr.radio.freq }} MHz.
+        Station list from NOAA{% if list_as_of %}, as of {{ list_as_of }}{% endif %}{% if not list_updated %} (the copy that came with this server){% endif %}.</div>
+      <div class="row g-2 mb-2">
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-0" for="noaaGain">Radio gain</label>
+          <select class="form-select form-select-sm" id="noaaGain" name="gain">
+            {% for g, label in gains %}<option value="{{ g }}" {% if g == nr.radio.gain %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-0" for="noaaPpm">Tuning correction (ppm)</label>
+          <input class="form-control form-control-sm" id="noaaPpm" name="ppm" type="number" min="-100" max="100" step="1" value="{{ nr.radio.ppm }}">
+        </div>
+      </div>
+        <div class="mt-2" id="noaaUpdate">
+        <button formaction="{{ url_for('noaa.update_stations') }}" formmethod="post" formnovalidate title="Look for changes to the NOAA station list (needs internet)" class="btn btn-outline-secondary btn-sm" {% if upd.state == 'working' %}disabled{% endif %}>
+        <i class="bi bi-arrow-repeat"></i> {% if upd.state == 'working' %}Checking NOAA…{% else %}Check for station list updates{% endif %}</button>
+      <span class="small text-muted">Needs internet. A new list is only used if it downloads completely.</span>
+      {% if upd.state == 'working' %}{{ working("Checking NOAA's station list", 'usually under a minute') }}{% endif %}
+      {% if upd.state == 'done' %}
+      <div class="small mt-1 {{ 'text-success' if upd.ok else 'text-danger' }}">{{ upd.at|ktime }}: {{ upd.text }}</div>
+      {% if upd.ok and upd.changes %}{% set ch = upd.changes %}{% if ch.added or ch.removed or ch.changed %}
+      <details class="small"><summary>What changed</summary><ul class="mb-0">
+        {% for x in ch.added[:50] %}<li>Added: {{ x }} MHz</li>{% endfor %}
+        {% for x in ch.removed[:50] %}<li>Removed: {{ x }} MHz</li>{% endfor %}
+        {% for x in ch.changed[:50] %}<li>Changed: {{ x }} MHz</li>{% endfor %}</ul></details>{% endif %}{% endif %}
+      {% endif %}
+        </div>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="source" id="noaaNet" value="internet" {% if nr.source == 'internet' %}checked{% endif %}>
+          <label class="form-check-label" for="noaaNet">Internet stream <span class="text-muted small">(needs internet; uses data while someone listens)</span></label>
+        </div>
+        <div class="ms-4 ps-3 border-start mb-2 noaa-src" data-src="internet">
+      <div class="small text-muted noaa-src-note" style="display:none"><i class="bi bi-info-circle"></i> Not in use now: the sound comes from the radio dongle. You can still change these.</div>
+
+      <div class="mb-2">
+        <label class="form-label small mb-0" for="noaaChoice">Internet stream</label>
+        <select class="form-select form-select-sm" id="noaaChoice" name="choice">
+          {% for s in streams %}{% set c = st.checks.get(s.url) %}
+          <option value="{{ s.url }}" {% if s.url == nr.internet.choice %}selected{% endif %}{% if c and c.at %} class="ktime" data-utc="{{ c.at|kiso }}"{% endif %}>{{ s.label }}{% if c %} · {{ 'working' if c.ok else 'not working' }} {{ c.at|kplain }}{% endif %}</option>{% endfor %}
+        </select>
+        <div class="form-check mt-1">
+          <input class="form-check-input" type="checkbox" id="noaaFallback" name="fallback" value="1" {% if nr.internet.fallback %}checked{% endif %}>
+          <label class="form-check-label small" for="noaaFallback">If it stops, try the others on the list in order</label>
+        </div>
+        <div class="small text-muted">Volunteer streams, not run by NOAA; they may not cover your area and come and go.
+          Use them for testing, or when there is no dongle. Add your own below.</div>
+      </div>
+
+      <details class="mb-2"{% if nr.internet.custom %} open{% endif %}>
+        <summary class="small">Add your own stream addresses</summary>
+        <textarea class="form-control form-control-sm mt-1" name="custom" rows="2" placeholder="https://… one address per line (up to 10)">{{ nr.internet.custom | join('\n') }}</textarea>
+        <div class="small text-muted">Find more at noaaweatherradio.org or weatherradio.org. Added ones go at the end of the list.</div>
+      </details>
+        <div class="mt-2">
+        <button formaction="{{ url_for('noaa.check_streams') }}" formmethod="post" formnovalidate title="Check that each internet weather stream plays (needs internet)" class="btn btn-outline-primary btn-sm" {% if check_pending or st.checking %}disabled{% endif %}>
+        <i class="bi bi-wifi"></i> {% if check_pending or st.checking %}Testing the streams…{% else %}Test the internet streams{% endif %}</button>
+      <span class="small text-muted">Needs internet. Results show in the stream list.</span>
+      {% if check_pending or st.checking %}{{ working('Testing each stream', 'up to about %d seconds (at most 8 seconds a stream)' % ((streams|length or 1) * 8)) }}{% endif %}
+        </div>
+        </div>
+      </div>
+
+      <button title="Save the weather radio settings and stream list" type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2"></i> Save</button>
+      <a title="Open the weather radio page (new tab)" class="btn btn-outline-secondary btn-sm" href="/info/noaa/" target="_blank" rel="noopener"><i class="bi bi-volume-up"></i> Listen</a>
+      {% if nr.updated_at %}<span class="small text-muted ms-2">Last changed {{ nr.updated_at|ktime }}{% if nr.updated_by %} by {{ nr.updated_by }}{% endif %}</span>{% endif %}
+    </form>
+    <script>
+    /* The settings of the source not in use are dimmed (still editable). */
+    /* 2026-10-27: only this card's choices (the media card also has "source" choices). */
+    (function () {
+      var form = (document.getElementById('noaaNet') || {}).form;
+      if (!form) return;
+      function paint() {
+        var on = (form.querySelector('input[name="source"]:checked') || {}).value;
+        form.querySelectorAll('.noaa-src').forEach(function (b) {
+          var off = b.getAttribute('data-src') !== on;
+          b.style.opacity = off ? '.55' : '';
+          var note = b.querySelector('.noaa-src-note');
+          if (note) { note.style.display = off ? '' : 'none'; }
+        });
+      }
+      form.querySelectorAll('input[name="source"]').forEach(function (r) { r.addEventListener('change', paint); });
+      paint();
+    })();
+    </script>
+
+
+
+    <details class="mt-3">
+      <summary class="small">Setting up the radio dongle</summary>
+      <ol class="small mt-2 mb-0">
+        <li>Plug an RTL-SDR dongle (e.g. RTL-SDR Blog V4) into the server, with its antenna up high and near a window.
+          The two antenna arms about 46 cm (18 in) each suit 162 MHz.</li>
+        <li>Once only, so the server's TV-tuner driver leaves the dongle alone, in PuTTY:
+          <code>echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/rtl-sdr-blacklist.conf &amp;&amp; sudo modprobe -r dvb_usb_rtl28xxu</code></li>
+        <li>Choose "Radio dongle", your state, county and station (the ones that cover your county are listed first), turn it on, Save, then press Listen.</li>
+        <li>Hissy or no voice: try Radio gain 40, or tuning correction a few ppm either way.</li>
+      </ol>
+    </details>
+    <script>
+      (function () {
+        var st = document.getElementById('noaaState'), co = document.getElementById('noaaCounty');
+        var sta = document.getElementById('noaaStation'), fq = document.getElementById('noaaFreq');
+        if (!st || !co || !sta) { return; }
+        var URL = {{ url_for('noaa.stations_json')|tojson }}, data = null, keep = {{ nr.radio.callsign|tojson }};
+        var CH = {{ channels|list|tojson }};
+        function opt(v, t, sel, f) { var o = document.createElement('option'); o.value = v; o.textContent = t; if (f) { o.setAttribute('data-freq', f); } if (sel) { o.selected = true; } return o; }
+        function group(label) { var g = document.createElement('optgroup'); g.label = label; return g; }
+        function fill() {
+          if (!data) { return; }
+          var cover = data.cover[co.value] || [], rem = data.remarks[co.value] || {}, cur = sta.value || keep;
+          sta.innerHTML = '';
+          if (cover.length) {
+            var g1 = group('Covers ' + co.value + ' County');
+            data.stations.forEach(function (x) { if (cover.indexOf(x.call) >= 0) { g1.appendChild(opt(x.call, x.freq + ' MHz \u00b7 ' + x.label + (rem[x.call] && rem[x.call] !== 'ALL' ? ' (' + rem[x.call].toLowerCase() + ' of the county)' : ''), x.call === cur, x.freq)); } });
+            sta.appendChild(g1);
+          }
+          var g2 = group(cover.length ? 'Other stations in the state' : 'Stations in the state');
+          data.stations.forEach(function (x) { if (cover.indexOf(x.call) < 0) { g2.appendChild(opt(x.call, x.freq + ' MHz \u00b7 ' + x.label, x.call === cur, x.freq)); } });
+          sta.appendChild(g2);
+          var g3 = group('Not listed: just the frequency');
+          CH.forEach(function (f) { g3.appendChild(opt('', f + ' MHz (station not listed)', false, f)); });
+          sta.appendChild(g3);
+          if (!sta.value && cover.length && !cur) { sta.selectedIndex = 0; }
+          if (sta.selectedIndex < 0 || (!sta.value && cur)) { sta.selectedIndex = 0; }
+          sync();
+        }
+        function sync() { var o = sta.options[sta.selectedIndex]; if (o && o.getAttribute('data-freq')) { fq.value = o.getAttribute('data-freq'); } }
+        function load(resetCounty) {
+          fetch(URL + '?state=' + encodeURIComponent(st.value), {credentials: 'same-origin'})
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              if (!d) { return; }
+              data = d;
+              if (resetCounty) {
+                co.innerHTML = ''; co.appendChild(opt('', '(any county)'));
+                d.counties.forEach(function (c) { co.appendChild(opt(c, c)); });
+                keep = '';
+              }
+              fill();
+            }).catch(function () {});
+        }
+        st.addEventListener('change', function () { load(true); });
+        co.addEventListener('change', function () { keep = ''; fill(); });
+        sta.addEventListener('change', sync);
+        // existing options carry data-freq too
+        Array.prototype.forEach.call(sta.options, function (o) { if (o.value && !o.getAttribute('data-freq')) { var m = o.textContent.match(/^(162\.\d{3})/); if (m) { o.setAttribute('data-freq', m[1]); } } });
+        load(false);
+      })();
+    </script>
+    {% endif %}
+    {{ self_updating(every) }}
+  </div>
+</div>

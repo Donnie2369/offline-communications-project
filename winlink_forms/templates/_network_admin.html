@@ -1,0 +1,78 @@
+{# Network admin links (2026-10-17 late: "a link to the UniFi on the General tab").
+   31 Oct 2026 : each server keeps its OWN list (a Pi or the gobox must not show the QTH's devices);
+   see network_admin.py.  Pat's row shows only when Pat sends this server's messages. #}
+{% set nd = network_devices() %}
+{% set is_admin = session.get('role') == 'admin' %}
+<div class="card mb-4" id="networkAdmin" data-fold="netadmin">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-diagram-3"></i> Network admin pages</strong>
+    <span class="small text-muted">each opens in a new tab and asks for its own login</span>
+  </div>
+  <div class="card-body fold-body">
+    {% if nd.note %}<p class="small text-muted mb-2">{{ nd.note }}</p>{% endif %}
+    {% if nd.rows or pat_route %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 small">
+        <thead><tr><th scope="col">Device</th><th scope="col">Open</th><th scope="col">Reach it from</th></tr></thead>
+        <tbody>
+          {% if pat_route %}
+          <tr><td>Pat, the Winlink program on this server (inbox, outbox, connections), behind the Manager login</td>
+              <td><a href="/pat/" target="_blank" rel="noopener">/pat/</a></td>
+              <td><span class="badge bg-secondary">this server</span></td></tr>
+          {% endif %}
+          {% for r in nd.rows %}
+          <tr><td>{{ r.name }}</td>
+              <td>{% if r.address %}<a href="{{ r.href }}" target="_blank" rel="noopener">{{ r.address }}</a>{% endif %}</td>
+              <td>{% if r.reach %}<span class="badge bg-secondary">{{ r.reach }}</span>{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="small text-muted mb-0">No network devices listed for this server yet{% if is_admin %}: add your access point, switch
+      or router below (the address you type into a browser to set it up){% endif %}.</p>
+    {% endif %}
+    {% if nd.rows %}<p class="small text-muted mt-2 mb-0">Pages with a security warning use their own certificates:
+      choose Advanced, then Continue. Save each device's settings to <em>Backups, Network device settings</em> after any change.</p>{% endif %}
+    {% if is_admin %}
+    <details class="mt-3">
+      <summary class="small">Change this server's list</summary>
+      <form method="POST" action="{{ url_for('netadmin.save_route') }}" class="mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-1" id="ndRows">
+            <thead class="table-light"><tr>{% for k, label, n in nd.fields %}<th class="small">{{ label }}</th>{% endfor %}<th></th></tr></thead>
+            <tbody>
+              {% for r in (nd.rows or [{}]) %}
+              <tr>{% for k, label, n in nd.fields %}<td class="p-0"><input class="form-control form-control-sm border-0 rounded-0" name="{{ k }}[]" maxlength="{{ n }}"
+                    value="{{ r[k] or '' }}" aria-label="{{ label }}"{% if k == 'address' %} placeholder="e.g. https://192.168.223.2"{% elif k == 'reach' %} placeholder="e.g. Kit network"{% endif %}></td>{% endfor %}
+                <td class="p-0 text-center"><button type="button" class="btn btn-link btn-sm text-danger nd-del" title="Take this row out (press Save to keep the change)">&times;</button></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="ndAdd" title="Add a row to the list"><i class="bi bi-plus"></i> Add a row</button>
+        </div>
+        <label class="form-label small fw-semibold mt-2 mb-0" for="ndNote">Note shown above the list (optional)</label>
+        <textarea class="form-control form-control-sm mb-2" id="ndNote" name="note" rows="2" maxlength="600">{{ nd.note }}</textarea>
+        <button type="submit" class="btn btn-primary btn-sm" title="Save the list"><i class="bi bi-check2"></i> Save</button>
+        <span class="small text-muted ms-2">The list before each save is kept.</span>
+      </form>
+    </details>
+    <script>
+    (function () {
+      var body = document.querySelector('#ndRows tbody'), add = document.getElementById('ndAdd');
+      if (!body || !add) { return; }
+      add.addEventListener('click', function () {
+        var row = body.rows[body.rows.length - 1].cloneNode(true);
+        row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+        body.appendChild(row); row.querySelector('input').focus();
+      });
+      body.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.nd-del'); if (!b) { return; }
+        var tr = b.closest('tr');
+        if (body.rows.length > 1) { tr.remove(); } else { tr.querySelectorAll('input').forEach(function (i) { i.value = ''; }); }
+      });
+    })();
+    </script>
+    {% endif %}
+  </div>
+</div>

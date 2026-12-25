@@ -1,0 +1,30 @@
+{# Wi-Fi for phones on or off (22 Nov 2026). Admins only; see wifi_switch_view.py. #}
+<div class="card mb-4" id="wifiSwitchCard">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong><i class="bi bi-wifi"></i> Wi-Fi for phones{% if w.name %} ({{ w.name }}){% endif %}</strong>
+    {% if not w.helper %}<span class="badge bg-secondary">helper not running</span>
+    {% elif w.on %}<span class="badge bg-success">On</span>{% else %}<span class="badge bg-warning text-dark">Off</span>{% endif %}
+  </div>
+  <div class="card-body">
+    <p class="small text-muted mb-2">This computer's own Wi-Fi, for the public's phones. Turning it off stops new phones joining
+      and drops the ones on it; it stays off after a restart until it is turned on here. The network cable (router, internet,
+      this page by cable) is not touched.</p>
+    {% if w.pending %}<div class="alert alert-warning small py-2 mb-2"><i class="bi bi-hourglass-split"></i> Asked; it changes within about 30 seconds.</div>{% endif %}
+    {% if not w.helper %}
+    <p class="small mb-0">The server's Wi-Fi helper isn't running. At the server: <code>cd ~/docker/auxcomm &amp;&amp; bash setup/setup.sh host</code></p>
+    {% else %}
+    <form method="POST" class="d-flex gap-2">{{ csrf_field() if csrf_field is defined else '' }}
+      {% if w.on %}
+      <button type="submit" class="btn btn-outline-danger btn-sm" formaction="{{ url_for('wifi_switch.wifi_action', action='off') }}"
+              onclick="return confirm('Turn the Wi-Fi for phones off? Phones on it lose the station until it is turned on again.')"
+              title="Turn this computer's Wi-Fi for phones off"><i class="bi bi-wifi-off"></i> Turn off</button>
+      {% else %}
+      <button type="submit" class="btn btn-outline-success btn-sm" formaction="{{ url_for('wifi_switch.wifi_action', action='on') }}"
+              title="Turn this computer's Wi-Fi for phones on"><i class="bi bi-wifi"></i> Turn on</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% if w.last and w.last.at_server %}<p class="small text-muted mt-2 mb-0">Last: {{ {'on': 'turned on', 'off': 'turned off', 'nothing': 'nothing done'}.get(w.last.done, w.last.done) }}
+      {% if w.last.by %}by {{ w.last.by }}{% endif %} at {{ w.last.at_server|ktime }}{% if w.last.why %}: {{ w.last.why }}{% endif %}.</p>{% endif %}
+  </div>
+</div>

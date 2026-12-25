@@ -1,0 +1,159 @@
+{# Wi-Fi signs with QR codes (22 Nov 2026); wifi_signs.py.  Staff print signs for the open Wi-Fi; only admins
+   change the list or print the operators' Wi-Fi (its password is typed each time and never saved). #}
+<div class="card mb-4" id="wifiSignsCard" data-fold="wifisigns">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-qr-code"></i> Wi-Fi signs (QR codes)</strong>
+    <span class="small text-muted">print one for the door, or small cards to hand out</span>
+  </div>
+  <div class="card-body fold-body">
+    {% if nets %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 small">
+        <thead><tr><th scope="col">Wi-Fi name</th><th scope="col">Kind</th><th scope="col">Print</th></tr></thead>
+        <tbody>
+          {% for net in nets %}
+          <tr>
+            <td class="fw-semibold">{{ net.name }}</td>
+            <td>{{ kinds[net.kind] }}{% if net['from'] == 'setup' %} <span class="badge bg-secondary">from setup</span>{% endif %}</td>
+            <td class="text-nowrap">
+              {% if net.kind != 'ops' or is_admin %}
+              <a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener"
+                 href="{{ url_for('wifi_signs.print_view', n=loop.index0, layout='door') }}"
+                 title="One big sign on a page, for a door or a table">Door sign</a>
+              <a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener"
+                 href="{{ url_for('wifi_signs.print_view', n=loop.index0, layout='cards') }}"
+                 title="Eight small cards on a page, to cut out and hand out">8 cards</a>
+              {% else %}<span class="text-muted">admins only</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mt-2 mb-0">Each sign has a QR code that joins the Wi-Fi, and a second one that opens this
+      station's pages. Phone cameras read them. The sign opens in a new tab; use its Print button.</p>
+    {% else %}
+    <p class="small text-muted mb-0">No Wi-Fi names listed yet.{% if is_admin %} Add them below, exactly as the phones
+      see them (names set in an access point's own app aren't known to this server).{% endif %}</p>
+    {% endif %}
+    {% if uni and uni.shown %}{# Reading the names from UniFi (24 Nov 2026); unifi_read.py.  It only ever reads. #}
+    {% for line in uni.drift %}
+    <div class="alert alert-warning small py-2 mt-3 mb-0" role="status" id="wifiUnifiDrift">
+      <i class="bi bi-exclamation-triangle"></i> {{ line }}
+      {% if is_admin and uni.swap and loop.first %}
+      <form method="POST" action="{{ url_for('wifi_signs.unifi_add_view') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="old0" value="{{ uni.swap[0] }}"><input type="hidden" name="new0" value="{{ uni.swap[1] }}">
+        <button class="btn btn-sm btn-outline-dark ms-1" title="Change the list only; reprint the sign afterwards">Use {{ uni.swap[1] }} in the list</button>
+      </form>{% endif %}
+    </div>
+    {% endfor %}
+    {% if is_admin %}
+    <details class="mt-3" id="wifiUnifi" {% if uni.new_fingerprint and not uni.trusted or uni.error %}open{% endif %}>
+      <summary class="small">Read the Wi-Fi names from UniFi{% if uni.trusted %} <span class="badge bg-success">set up</span>{% endif %}</summary>
+      <div class="mt-2 small">
+        <p class="mb-1"><b>This only reads the names.</b> To rename a Wi-Fi, change it in UniFi, then press Look again.
+          Nothing here can change UniFi.</p>
+        {% if uni.error %}<div class="alert alert-danger py-2 small mb-2">{{ uni.error }}</div>{% endif %}
+        {% if uni.new_fingerprint and (not uni.trusted or uni.error) %}
+        <div class="alert alert-info py-2 small mb-2">
+          <div>The controller at <b>{{ uni.address }}</b> shows this certificate fingerprint (SHA-256):</div>
+          <code class="d-block my-1 text-break" id="wifiUnifiPrint">{{ uni.new_fingerprint }}</code>
+          <div>To be sure it is your controller, compare it with the one your browser shows for {{ uni.address }}
+            (padlock › certificate › SHA-256). Same? Trust it once; from then on any other certificate is refused.</div>
+          <form method="POST" action="{{ url_for('wifi_signs.unifi_trust_view') }}" class="mt-1">{{ csrf_field() if csrf_field is defined else '' }}
+            <input type="hidden" name="fingerprint" value="{{ uni.new_fingerprint }}">
+            <button class="btn btn-sm btn-primary" title="Remember this certificate and read the Wi-Fi names">Trust this controller</button>
+          </form>
+        </div>
+        {% endif %}
+        {% if uni.trusted %}
+        <p class="mb-1">Reading from <b>{{ uni.address }}</b>{% if uni.how == 'key' %} with an API key{% else %} as <b>{{ uni.username }}</b>{% endif %}.
+          {% if uni.checked_at %}Last looked {{ uni.checked_at|replace('T', ' ')|replace('Z', ' UTC') }}; it looks again once a day.{% endif %}</p>
+        {% if uni.found %}
+        <form method="POST" action="{{ url_for('wifi_signs.unifi_add_view') }}">{{ csrf_field() if csrf_field is defined else '' }}
+          {% if uni.offer %}
+          <p class="mb-1">Found on UniFi and not in your list yet. Add them?</p>
+          {% for f in uni.offer %}
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="add{{ loop.index0 }}" value="{{ f.name }}" checked>
+              <span class="form-check-label fw-semibold">{{ f.name }}</span></label>
+            <select class="form-select form-select-sm w-auto" name="kind{{ loop.index0 }}" aria-label="Kind of Wi-Fi for {{ f.name }}">
+              {% for key, label in kinds.items() %}<option value="{{ key }}" {% if key == f.guess %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          {% endfor %}
+          <button class="btn btn-sm btn-primary mt-1" title="Add the ticked names to the Wi-Fi list for signs">Add to the list</button>
+          {% else %}<p class="mb-1 text-muted">Every Wi-Fi UniFi broadcasts is already in your list.</p>{% endif %}
+          {% if uni.not_offered %}<p class="text-muted mb-1 mt-1">Not offered (hidden or turned off in UniFi):
+            {% for f in uni.not_offered %}{{ f.name }}{% if not f.enabled %} (off){% else %} (hidden){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+        </form>
+        {% endif %}
+        <form method="POST" action="{{ url_for('wifi_signs.unifi_look_view') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+          <button class="btn btn-sm btn-outline-primary mt-1" title="Read the Wi-Fi names from UniFi now">Look again</button>
+        </form>
+        {% endif %}
+        <details class="mt-2" {% if not uni.address %}open{% endif %}>
+          <summary>{% if uni.address %}Change{% else %}Set up{% endif %} the controller</summary>
+          <form method="POST" action="{{ url_for('wifi_signs.unifi_save_view') }}" class="mt-2" autocomplete="off">{{ csrf_field() if csrf_field is defined else '' }}
+            <p class="text-muted mb-2">Make a <b>new View Only</b> local account in UniFi for this (never your own admin
+              login). The password is kept on this server only, never shown again, and used only to read the names.</p>
+            <div class="row g-2 mb-2">
+              <div class="col-sm-6"><input class="form-control form-control-sm" name="address" value="{{ uni.address or '' }}"
+                placeholder="https://192.168.1.1" aria-label="UniFi controller address" required></div>
+              <div class="col-sm-6"><input class="form-control form-control-sm" name="site" value="{{ uni.site or '' }}"
+                placeholder="site (leave empty for the first)" aria-label="UniFi site"></div>
+            </div>
+            <div class="mb-2">
+              <label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="how" value="account" {% if uni.how != 'key' %}checked{% endif %}> View Only account</label>
+              <label class="form-check form-check-inline"><input class="form-check-input" type="radio" name="how" value="key" {% if uni.how == 'key' %}checked{% endif %}> API key</label>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-sm-4"><input class="form-control form-control-sm" name="username" value="{{ uni.username or '' }}" placeholder="View Only user name" aria-label="UniFi user name" autocomplete="off"></div>
+              <div class="col-sm-4"><input class="form-control form-control-sm" type="password" name="password" placeholder="{% if uni.has_secret and uni.how != 'key' %}saved (type to change){% else %}password{% endif %}" aria-label="UniFi password" autocomplete="new-password"></div>
+              <div class="col-sm-4"><input class="form-control form-control-sm" type="password" name="api_key" placeholder="{% if uni.has_secret and uni.how == 'key' %}saved (type to change){% else %}or an API key{% endif %}" aria-label="UniFi API key" autocomplete="off"></div>
+            </div>
+            <p class="text-muted mb-2">An API key has the rights of the account that made it: make it while signed in to
+              UniFi as the View Only account.</p>
+            <button class="btn btn-sm btn-primary" title="Save and read the Wi-Fi names">Save and look</button>
+            {% if uni.saved_at %}<span class="text-muted ms-2">Saved {{ uni.saved_at }}{% if uni.saved_by %} by {{ uni.saved_by }}{% endif %}.</span>{% endif %}
+          </form>
+          {% if uni.address %}
+          <form method="POST" action="{{ url_for('wifi_signs.unifi_remove_view') }}" class="mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+            <button class="btn btn-sm btn-outline-danger" title="Forget the controller and its saved password or key">Remove UniFi reading</button>
+          </form>{% endif %}
+        </details>
+      </div>
+    </details>
+    {% endif %}
+    {% endif %}
+    {% if is_admin %}
+    <details class="mt-3">
+      <summary class="small">Change the Wi-Fi list</summary>
+      <form method="POST" action="{{ url_for('wifi_signs.save_view') }}" class="mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <p class="small mb-1" id="wifiListNotChange"><b>This list is only for printing signs.</b> Saving it does not
+          rename or change any Wi-Fi; that is done in the access point's own app (for example UniFi).</p>
+        <p class="small text-muted">Type each name exactly as it shows in a phone's Wi-Fi list (capitals and spaces
+          count). Leave a row empty to remove it. The operators' Wi-Fi password is never saved here: it is asked
+          for each time its sign is printed.</p>
+        {% for i in range(max_networks) %}{% set net = nets[i] if i < nets|length else none %}
+        <div class="row g-2 mb-2">
+          <div class="col-sm-7">
+            <input class="form-control form-control-sm" name="name{{ i }}" maxlength="32"
+                   value="{{ net.name if net else '' }}" placeholder="Wi-Fi name" aria-label="Wi-Fi name {{ i + 1 }}">
+          </div>
+          <div class="col-sm-5">
+            <select class="form-select form-select-sm" name="kind{{ i }}" aria-label="Kind of Wi-Fi {{ i + 1 }}">
+              {% for key, label in kinds.items() %}
+              <option value="{{ key }}" {% if net and net.kind == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-sm btn-primary" title="Keep this list of Wi-Fi names for the signs">Save the Wi-Fi list</button>
+        {% if changed.at %}<span class="small text-muted ms-2">Last changed {{ changed.at }}{% if changed.by %} by {{ changed.by }}{% endif %}.</span>{% endif %}
+      </form>
+    </details>
+    {% endif %}
+  </div>
+</div>

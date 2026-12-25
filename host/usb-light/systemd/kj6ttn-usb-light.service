@@ -1,0 +1,16 @@
+[Unit]
+Description=KJ6TTN stick light: the Raspberry Pi's green light shows the CARRY stick (solid, slow blink, fast blink)
+After=multi-user.target
+
+[Service]
+Environment=KJ6TTN_HANDOFF_DIR=@DATA@/forms/submissions/manager/handoff
+ExecStart=/usr/bin/python3 /usr/local/lib/kj6ttn/kj6ttn-usb-light
+Restart=always
+RestartSec=5
+# root only to drive the light; it reads two small files and writes nothing else.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

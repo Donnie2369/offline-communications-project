@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weather Radio</title>
+<meta name="description" content="Live NOAA Weather Radio: National Weather Service forecasts and warnings, played on this network.">
+<style>
+  :root { --bg: #eef1ee; --panel: #ffffff; --ink: #1d2832; --soft: #56646d; --line: #d5dbd7; --teal: #1d5c66;
+          --go: #1e3a8a; --go-ink: #ffffff; --warn: #8a5a00; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+      --teal: #7cc4cc; --go: #7aa2ff; --go-ink: #0d1530; --warn: #f0c060; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --bg: #151c22; --panel: #1d2730; --ink: #e9eef0; --soft: #9fb0b8; --line: #2e3b45;
+    --teal: #7cc4cc; --go: #7aa2ff; --go-ink: #0d1530; --warn: #f0c060; color-scheme: dark; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 40px; }
+  .home { color: var(--teal); text-decoration: none; font-weight: 600; }
+  h1 { font-size: 26px; margin: 14px 0 4px; }
+  .lede { color: var(--soft); margin: 0 0 18px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 16px; text-align: center; }
+  #station { font-weight: 600; margin: 0 0 4px; min-height: 1.5em; }
+  #state { color: var(--soft); margin: 0 0 16px; min-height: 1.5em; }
+  #state.off { color: var(--warn); }
+  button { font: inherit; font-size: 20px; font-weight: 700; border: 0; border-radius: 999px; padding: 16px 34px; min-width: 220px;
+           background: var(--go); color: var(--go-ink); cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  .note { color: var(--soft); font-size: 15px; margin: 16px 0 0; }
+  .links { margin-top: 22px; text-align: center; }
+  .links a { color: var(--teal); margin: 0 8px; }
+</style>
+<link rel="icon" href="/info/look/favicon.png">
+<link rel="stylesheet" href="/info/look/station.css">
+<script src="/info/look/station.js"></script>
+</head>
+<body class="st-page">
+<!-- station-look -->
+<div class="st-wrap">
+  <nav class="st-menu" aria-label="Menu" data-st-auto>
+    <h2>Menu</h2>
+    <a href="/info/">Information resources</a>
+    <a href="/forms/login">Staff sign-in</a>
+  </nav>
+  <main class="st-main"><div class="st-inner">
+    <button class="st-toggle" type="button" aria-label="Menu" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <header class="st-header">
+      <a class="st-brand" href="/"><svg viewBox="0 0 132 132" role="img" aria-label="Civil defense badge"><circle cx="66" cy="66" r="65" fill="#003080"/><path d="M66,5 L118,95 L14,95 Z" fill="#ffffff"/><circle cx="66" cy="67" r="22" fill="none" stroke="#c8000c" stroke-width="9.5"/><clipPath id="stCD"><circle cx="66" cy="67" r="26.75"/></clipPath><rect x="61" y="39" width="4.6" height="56" fill="#ffffff"/><rect x="65.6" y="39" width="9" height="56" fill="#c8000c" clip-path="url(#stCD)"/></svg> Communication Center</a>
+      <p class="st-site" data-st-title>Shelter information</p>
+    </header>
+
+<div class="wrap">
+  <h1>NOAA Weather Radio</h1>
+  <p class="lede">Live forecasts and warnings from the National Weather Service, repeated around the clock. Works with no internet.</p>
+
+  <div class="panel">
+    <p id="station">&nbsp;</p>
+    <p id="state">Checking…</p>
+    <button id="play" type="button" disabled>&#9654; Listen</button>
+    <audio id="audio" preload="none"></audio>
+    <p class="note">It can take up to 10 seconds to start. Turn your volume up; the voice is computer-read.</p>
+  </div>
+
+  <p class="note">In a real emergency, always follow instructions from shelter staff and local officials.</p>
+  <div class="links"><a href="/">Shelter home</a> · <a href="/info/">All information</a></div>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('play'), audio = document.getElementById('audio');
+  var station = document.getElementById('station'), state = document.getElementById('state');
+  var on = false, playing = false;
+
+  function show(s) {
+    on = !!(s && s.enabled);
+    station.textContent = on ? (s.station || '') : '';
+    if (!on) {
+      state.textContent = 'Turned off right now. Ask shelter staff.';
+      state.className = 'off';
+      if (playing) stop();
+    } else if (!playing) {
+      state.textContent = s.source === 'internet' ? 'On (coming over the internet)' : 'On';
+      state.className = '';
+    }
+    btn.disabled = !on && !playing;
+  }
+  function poll() {
+    fetch('/noaa/status.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; })
+      .then(show).catch(function () { show(null); });
+  }
+  function start() {
+    audio.src = '/noaa/stream?t=' + Date.now();
+    playing = true;
+    btn.textContent = '■ Stop';
+    state.textContent = 'Starting…';
+    state.className = '';
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () { stop(); state.textContent = 'Could not start. Tap Listen again.'; });
+  }
+  function stop() {
+    playing = false;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    btn.textContent = '▶ Listen';
+    poll();
+  }
+  btn.addEventListener('click', function () { playing ? stop() : start(); });
+  audio.addEventListener('playing', function () { state.textContent = 'Playing'; state.className = ''; });
+  audio.addEventListener('waiting', function () { if (playing) state.textContent = 'Waiting for sound…'; });
+  audio.addEventListener('error', function () {
+    if (!playing) return;
+    stop();
+    state.textContent = 'The sound stopped. Tap Listen to try again.';
+  });
+  poll();
+  setInterval(poll, 15000);
+})();
+</script>
+    <footer class="st-foot"><a href="/info/source/">Source code and licence</a></footer>
+  </div></main>
+</div>
+</body>
+</html>

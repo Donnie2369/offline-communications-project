@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic-tac-toe</title><link rel="stylesheet" href="../games.css">
+<style>
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 8px; gap: 8px; max-width: 330px; margin: 0 auto; }
+  .board button { aspect-ratio: 1; font-size: 48px; font-weight: 800; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; }
+  .board button.o { color: var(--teal); } .board button.x { color: var(--lamp); }
+  .board button.win { background: var(--teal-soft); }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="/info/entertainment/#games">&#8592; Games</a>
+  <h1>Tic-tac-toe</h1>
+  <p class="how">You are X. Get three in a row. The computer plays O.</p>
+  <div class="bar"><button class="ghost" id="level">Level: Easy</button><button class="ghost" id="new">New game</button>
+    <span class="stat"><small>You</small><span id="w">0</span></span><span class="stat"><small>Draws</small><span id="d">0</span></span><span class="stat"><small>Computer</small><span id="l">0</span></span></div>
+  <div class="board" id="board"></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+</div>
+<script>
+'use strict';
+var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+var b, done, hard = false, tally = {w: 0, d: 0, l: 0}, boardEl = document.getElementById('board');
+function winner(s) { for (var i = 0; i < 8; i++) { var L = LINES[i]; if (s[L[0]] && s[L[0]] === s[L[1]] && s[L[1]] === s[L[2]]) return L; } return null; }
+function full(s) { return s.every(Boolean); }
+function minimax(s, player) {
+  var w = winner(s); if (w) return {score: s[w[0]] === 'O' ? 10 : -10};
+  if (full(s)) return {score: 0};
+  var best = {score: player === 'O' ? -99 : 99};
+  for (var i = 0; i < 9; i++) if (!s[i]) {
+    s[i] = player; var r = minimax(s, player === 'O' ? 'X' : 'O'); s[i] = '';
+    r.score += (r.score > 0 ? -1 : r.score < 0 ? 1 : 0);
+    if ((player === 'O' && r.score > best.score) || (player === 'X' && r.score < best.score)) best = {score: r.score, move: i};
+  }
+  return best;
+}
+function computer() {
+  var free = []; b.forEach(function (v, i) { if (!v) free.push(i); });
+  var m = (hard || Math.random() < 0.5) ? minimax(b.slice(), 'O').move : free[Math.floor(Math.random() * free.length)];
+  b[m] = 'O';
+}
+function finish() {
+  var w = winner(b);
+  if (w) { done = true; var who = b[w[0]]; tally[who === 'X' ? 'w' : 'l']++; draw(w, who === 'X' ? 'You win!' : 'The computer wins.'); return true; }
+  if (full(b)) { done = true; tally.d++; draw(null, 'A draw.'); return true; }
+  return false;
+}
+function play(i) {
+  if (done || b[i]) return;
+  b[i] = 'X'; if (finish()) return;
+  computer(); if (finish()) return;
+  draw(null, 'Your turn.');
+}
+function draw(win, msg) {
+  boardEl.textContent = '';
+  b.forEach(function (v, i) {
+    var btn = document.createElement('button');
+    btn.textContent = v; btn.className = (v ? v.toLowerCase() : '') + (win && win.indexOf(i) !== -1 ? ' win' : '');
+    btn.setAttribute('aria-label', 'Square ' + (i + 1) + (v ? ', ' + v : ', empty'));
+    btn.onclick = function () { play(i); };
+    boardEl.appendChild(btn);
+  });
+  ['w', 'd', 'l'].forEach(function (k) { document.getElementById(k).textContent = tally[k]; });
+  document.getElementById('msg').textContent = msg;
+}
+function start() { b = ['', '', '', '', '', '', '', '', '']; done = false; draw(null, 'Your turn.'); }
+document.getElementById('new').onclick = start;
+document.getElementById('level').onclick = function () { hard = !hard; this.textContent = 'Level: ' + (hard ? 'Hard' : 'Easy'); start(); };
+start();
+</script><script src="../aspect.js"></script><script>kjAspect([['.board button', 1]]);</script>
+</body></html>

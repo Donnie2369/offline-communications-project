@@ -1,0 +1,83 @@
+{# ONE list layout for both cards on Waiting to Send (2026-10-29, note 26): "both have the same columns, no
+   matter any changes in the future".  Served Agency and Public Health and Welfare rows are drawn here, so a column
+   added or changed here is in both lists.  tests/test_samecolumns_20261029.py fails if the two ever differ.
+   Params: rows; rid (unique id); kind = 'agency' or 'public'; where_text (public: where these messages are now);
+   can_edit.  Up to 10 rows show; more scroll inside the box, with "find" above (2026-10-17). #}
+{% set many = rows|length > 10 %}
+{% if many %}
+<div class="d-flex flex-wrap align-items-center gap-2 px-2 pt-2">
+  <input type="search" class="form-control form-control-sm out-find" style="max-width: 18rem"
+         placeholder="Find by number or name" aria-label="Find by number or name" data-target="{{ rid }}">
+  <span class="small text-muted out-count" data-for="{{ rid }}" data-total="{{ rows|length }}">{{ rows|length }} messages, scroll for more</span>
+</div>
+{% endif %}
+<div class="out-scroll{% if many %} out-scroll-capped{% endif %}">
+  <table class="table table-sm align-middle mb-0 out-inner out-sortable msg-table">
+    <thead><tr>
+      <th class="out-sort" data-type="num" style="width:4.5rem">No.</th>
+      <th class="out-sort" data-type="text">Precedence</th>
+      <th class="out-sort" data-type="text">Form</th>
+      <th class="out-sort" data-type="text">Last name</th>
+      <th class="out-sort" data-type="text">Agency</th>
+      <th class="out-sort" data-type="text">ID #</th>
+      <th class="out-sort" data-type="text">For</th>
+      <th class="out-sort" data-type="text">Saved</th>
+      <th class="out-sort" data-type="num">Waiting</th>
+      <th class="out-sort" data-type="text">{{ 'Where it is' if (pat_route is defined and not pat_route) else 'Winlink outbox' }}</th>
+      <th class="text-end">Actions</th>
+    </tr></thead>
+    <tbody id="{{ rid }}">
+      {% for m in rows %}
+      {% set pr = (m.precedence or '')|upper %}
+      {% if kind == 'agency' %}
+        {% set nm_last, nm_first, ag, agid = m.last, m.first, m.agency, m.agency_id %}
+        {% set form_label, saved = m.form, m.modified %}
+      {% else %}
+        {% set parts = (m['from'] or '').split() %}
+        {% set nm_last = parts[-1] if parts else '' %}
+        {% set nm_first = parts[:-1]|join(' ') if parts|length > 1 else '' %}
+        {% set ag, agid = 'Public', '' %}
+        {% set form_label, saved = 'Welfare radiogram', m.saved %}
+      {% endif %}
+      <tr>
+        <td data-sort="{{ m.seq if m.seq is not none else '' }}">{{ m.seq if m.seq is not none else '—' }}</td>
+        <td class="text-nowrap" data-sort="{{ pr }}">{% if pr %}<span class="badge {% if pr.startswith('TEST') %}bg-warning text-dark{% elif pr == 'EMERGENCY' %}bg-danger{% else %}bg-light text-dark border{% endif %}" title="{{ 'A test: not real traffic' if pr.startswith('TEST') else ('The form\'s own urgency' if kind == 'agency' else 'Real traffic') }}">{{ pr }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td data-sort="{{ form_label }}"><strong>{{ form_label }}</strong>
+          {% if kind == 'agency' and m.subject and m.subject != m.form %}<div class="small">{{ m.subject }}</div>{% endif %}
+          {% if kind == 'agency' %}<div class="small text-muted text-break">{{ m.filename }}</div>{% endif %}</td>
+        <td data-sort="{{ (nm_last or '')|lower }}">{{ nm_last or '—' }}{% if nm_first %}<div class="small text-muted">{{ nm_first }}</div>{% endif %}</td>
+        <td data-sort="{{ (ag or '')|lower }}">{{ ag or '—' }}</td>
+        <td data-sort="{{ agid or '' }}">{{ agid or '—' }}</td>
+        <td data-sort="{{ (m.to or '')|lower }}">{{ m.to or '—' }} {% if m.place %}<span class="text-muted small">({{ m.place }})</span>{% endif %}
+          {% if m.forward_to %}<div class="small text-muted" title="When forwarding from Winlink Express, send to this RRI liaison address and keep RRI-ARCHIVE as Cc, as the RRI Welfare Radiogram form does">Forward to <strong>{{ m.forward_to }}</strong>, Cc RRI-ARCHIVE</div>{% endif %}</td>
+        <td class="small text-nowrap" data-sort="{{ m.saved_iso or saved or '' }}">{% if saved %}{{ saved|ktime }}{% else %}—{% endif %}{% if kind == 'agency' and m.size %} <span class="text-muted">({{ m.size }})</span>{% endif %}</td>
+        <td data-sort="{{ (m.wait.minutes if m.wait and m.wait.minutes is not none else -1) }}">{% if m.wait and m.wait.waited %}<span class="badge {% if m.wait.level == 'red' %}bg-danger{% elif m.wait.level == 'yellow' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">{{ m.wait.waited }}</span>{% endif %}</td>
+        <td class="small" data-sort="{{ m.pat_state if kind == 'agency' else where_text }}">
+          {% if kind == 'agency' %}
+            {% if m.pat_state == 'in' %}<span class="text-success"><i class="bi bi-check-circle-fill"></i> {{ m.pat_text }}</span>
+            {% elif m.pat_state == 'out' %}<span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> {{ m.pat_text }}</span>
+            {% else %}<span class="text-muted">{{ m.pat_text }}</span>{% endif %}
+          {% else %}<span class="text-muted">{{ where_text }}</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          {% if kind == 'agency' %}
+          <a title="Open this form as it was filled in" class="btn btn-link btn-sm p-0 me-2" href="{{ url_for('form_view.view_agency', name=m.filename, back=url_for('manager', tab='waiting')) }}" target="_blank" rel="noopener">View</a>
+          <a class="btn btn-link btn-sm p-0 me-2" href="{{ url_for('agency_edit.edit_agency', name=m.filename) }}" title="Change it in the form it was made with">Edit</a>
+          <form method="POST" action="{{ url_for('download_file', filename=m.filename) }}" class="d-inline m-0">{{ csrf_field() if csrf_field is defined else '' }}<button type="submit" class="btn btn-sm btn-outline-primary" title="Download it by hand (its Winlink copy is then taken back)" aria-label="Download {{ m.filename }}"><i class="bi bi-download"></i></button></form>
+          <form method="POST" action="{{ url_for('agency_queue.delete_agency', name=m.filename) }}" class="d-inline out-delete"
+                data-what="{{ m.form }} from {{ (m.first ~ ' ' ~ m.last)|trim or 'unknown' }}">{{ csrf_field() if csrf_field is defined else '' }}
+            <input type="hidden" name="reason" value="">
+            <button class="btn btn-sm btn-outline-danger ms-1" type="submit" title="Delete: it will not be sent"><i class="bi bi-trash"></i></button>
+          </form>
+          {% elif m.file %}
+          <a title="Open this message in its form" class="btn btn-link btn-sm p-0" href="{{ url_for('form_view.view_public', filename=m.file, back=url_for('manager', tab='waiting')) }}" target="_blank" rel="noopener">View</a>{% if can_edit %} <a class="btn btn-link btn-sm p-0 ms-2" href="{{ url_for('edit_view.edit_public', filename=m.file) }}" title="Change it in the real radiogram form">Edit</a>{% endif %} <a class="btn btn-link btn-sm p-0 ms-2" href="{{ url_for('form_view.winlink_public', filename=m.file) }}" title="The file to LOAD in Winlink Express (RRI Welfare Radiogram form, LOAD). A copy: the message stays here, and the copy is written down with your login.">Winlink file</a>
+          <form method="POST" action="{{ url_for('agency_queue.delete_public', filename=m.file) }}" class="d-inline out-delete"
+                data-what="message {{ m.seq }} for {{ m.to }}">{{ csrf_field() if csrf_field is defined else '' }}
+            <input type="hidden" name="reason" value="">
+            <button class="btn btn-sm btn-outline-danger ms-2" type="submit" title="Delete: it will not be sent"><i class="bi bi-trash"></i></button>
+          </form>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

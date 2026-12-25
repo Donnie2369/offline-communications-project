@@ -1,0 +1,73 @@
+RESTORING THE KJ6TTN SHELTER SERVER FROM A SYSTEM BACKUP
+=========================================================
+
+This file came out of a system backup made on the Manager's General tab.
+It holds everything needed to rebuild the server EXCEPT the big data
+(library books, File Browser's files, the Recovery Kit), which are listed
+by name in lists/ and come back from the data backup drive or by
+downloading again.
+
+IT HOLDS PASSWORDS AND CERTIFICATES IN PLAIN FORM.  Keep it where only you
+can get at it.
+
+What is inside
+--------------
+  auxcomm/         the whole Docker folder: compose files, settings (.env),
+                   code, nginx config and certificates, every saved message
+                   and record, Pat, Grav, File Browser's settings, netwatch,
+                   network device settings files added on the Manager
+  host/            settings from Ubuntu itself: WeeWX (settings, weather
+                   history, web pages), Samba, Tailscale, SSH, Docker's
+                   daemon.json, package sources, network/disk/host-name
+                   files (for reading only), cron jobs, home-folder scripts
+  docker/          how every container was run, image versions, volumes;
+                   run-by-hand.sh for containers not made by a compose file
+  lists/           every library book, File Browser file and Recovery Kit
+                   file by name and size; the installed Ubuntu packages
+  MANIFEST.json    what was found, what was missing, any warnings
+  restore.sh       the restore script (below)
+
+On a new computer
+-----------------
+ 1. Install Ubuntu Server 26.04 LTS (from the Recovery Kit if there is no
+    internet).  Any user name is fine.  Turn on the SSH server.
+ 2. Copy the backup file over with WinSCP and unpack it in your home folder:
+        tar xzf system-backup-YYYYMMDD-HHMMZ.tar.gz
+ 3. Look first.  This changes nothing and lists what it would do:
+        sudo bash system-backup-*/restore.sh
+ 4. Do it.  It asks before every step:
+        sudo bash system-backup-*/restore.sh --do
+    With the data backup drive plugged in and mounted:
+        sudo bash system-backup-*/restore.sh --do --data /media/<drive>/kj6ttn-data
+ 5. Do the "Left to do by hand" list it prints at the end.  Usually:
+      - in UniFi, give the new computer the old fixed address
+        (192.168.208.83) using its new network card's MAC, which the script
+        prints;  or let the script use the new address and update UniFi's
+        DNS record and firewall rules;
+      - add Samba users again (sudo smbpasswd -a <name>);
+      - check Tailscale (tailscale status);
+      - containers that were started by hand: read docker/run-by-hand.sh;
+      - BIOS: power on after power loss.
+
+A different user name or folder is handled: the script changes the folder
+written in the compose files.  A different address is handled the same way
+if you choose it.  Nothing is ever deleted; replaced files are kept with
+".before-restore" added to the name.
+
+Test it once on a spare PC or a virtual machine before it is needed.
+
+Network device settings (if a router, node or switch is lost or reset)
+----------------------------------------------------------------------
+The settings files added on the Manager's Backups card are inside, in
+  auxcomm/data/forms/submissions/manager/backup/devices/<kind>/
+(older UniFi files in .../backup/unifi/).  Each name starts with the date
+and time it was added (UTC).  To load one back:
+  unifi       UniFi: Settings, Control Plane, Backups, Restore, and choose
+              the .unifi (or .unf) file
+  aredn       AREDN node: Setup, Administration, Restore Configuration
+              (same model and firmware version)
+  mikrotik    WinBox: drag the .backup into Files, then Files, Restore;
+              an .rsc export is loaded with /import file=<name>.rsc
+  edgeswitch  EdgeSwitch: System, Configuration Backup, Upload
+  other       the device's own restore page
+These files hold network passwords.

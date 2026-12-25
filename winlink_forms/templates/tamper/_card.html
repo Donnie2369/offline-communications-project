@@ -1,0 +1,52 @@
+{# Tamper check (2026-10-26): tamper_view.py shows what host/tamper/kj6ttn-tamper.py found.
+   2026-10-28: refreshes itself every 10 s while an Accept waits, and says how long it takes. #}
+{% from '_refresh_macros.html' import working, why_grey, self_updating %}
+{% set every = 10 if t.pending else 0 %}
+<div class="card mb-4" id="tamperCard" data-fold="tamper" data-refresh="tamper" data-refresh-every="{{ every }}">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-shield-check"></i> Tamper check: program files</strong>
+    {% if not t.installed %}<span class="badge bg-secondary">Not running yet</span>
+    {% elif not t.alive %}<span class="badge bg-warning text-dark">Not reporting</span>
+    {% elif t.count %}<span class="badge bg-danger">{{ t.count }} changed</span>
+    {% else %}<span class="badge bg-success">No changes</span>{% endif %}
+  </div>
+  <div class="card-body fold-body small">
+    <p class="mb-2">Every 5 minutes the server checks its programs, website settings, timed jobs, SSH and sudo settings,
+      and which Docker image each part runs ({{ t.watched or 0 }} files, {{ t.containers or 0 }} running parts). Messages,
+      the library and File Browser are not watched: they change all the time.
+      {% if t.updated %}Last check {{ t.updated|ktime }}.{% endif %}
+      {% if t.baseline_at %}Approved fingerprints from {{ t.baseline_at|ktime }} ({{ t.baseline_why }}).{% endif %}</p>
+    {% if t.count %}
+    <div class="alert alert-danger py-2 mb-2">
+      <strong>Changed since the last approved check.</strong> After an install this is expected: check the names match what
+      you installed, then accept. If you did not install anything, do not accept: tell your radio lead.
+      <ul class="mb-0 mt-1">
+        {% for f in t.changed[:30] %}<li>changed: <code>{{ f }}</code></li>{% endfor %}
+        {% for f in t.added[:30] %}<li>new: <code>{{ f }}</code></li>{% endfor %}
+        {% for f in t.removed[:30] %}<li>gone: <code>{{ f }}</code></li>{% endfor %}
+        {% for n in t.images_changed %}<li>different Docker image: <code>{{ n }}</code></li>{% endfor %}
+        {% for n in t.images_new %}<li>new running part: <code>{{ n }}</code></li>{% endfor %}
+        {% set more = (t.changed|length - 30 if t.changed|length > 30 else 0) + (t.added|length - 30 if t.added|length > 30 else 0) %}
+        {% if more > 0 %}<li>… and {{ more }} more</li>{% endif %}
+      </ul>
+    </div>
+    {% if is_admin %}
+    <form method="POST" action="{{ url_for('tamper.accept') }}" class="d-flex flex-wrap gap-2 align-items-center mb-2"
+          onsubmit="return confirm('Accept these changes as the new approved programs?\n\nOnly if you (or the project team) just installed them.')">{{ csrf_field() if csrf_field is defined else '' }}
+      <input type="text" name="why" maxlength="120" class="form-control form-control-sm" style="max-width:22rem"
+             placeholder="What was installed (e.g. searchbar-20261026)">
+      <button type="submit" class="btn btn-sm btn-outline-danger" title="Accept these changes as approved" {% if t.pending %}disabled{% endif %}>
+        <i class="bi bi-check2-square"></i> {% if t.pending %}Accepting…{% else %}Accept these changes{% endif %}</button>
+    </form>
+    {% if t.pending %}{{ working('Accepting the new fingerprints', 'the check picks this up at its next run, within 5 minutes; then this card turns green') }}{% endif %}
+    {% endif %}
+    {% endif %}
+    {% if t.unread %}<p class="text-warning mb-2">Could not read: {{ t.unread|join(', ') }}</p>{% endif %}
+    {% if t.history %}
+    <details><summary class="text-muted">Recent events</summary>
+      <ul class="mb-0">{% for e in t.history %}<li>{{ e.at|ktime }}: {% if e.event == 'accepted' %}accepted ({{ e.why }}){% else %}found {{ e.count }} change{{ '' if e.count == 1 else 's' }}{% endif %}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    {{ self_updating(every) }}
+  </div>
+</div>

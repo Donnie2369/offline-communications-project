@@ -1,0 +1,21 @@
+{# Served-agency sign-in on the Manager (2026-10-18). #}
+<div class="card mb-4" id="agencySignin">
+  <div class="card-header"><strong><i class="bi bi-person-badge"></i> Served agency sign-in</strong></div>
+  <div class="card-body">
+    <p class="text-muted small mb-2">Agency staff open the forms at <code>kj6ttn.com/forms/</code> from any Wi-Fi or the internet.
+      They sign in with name, agency and ID number (no password; lasts {{ hours }} hours). It opens only the forms, not the Manager.</p>
+    {% if session.role == 'admin' %}
+    <form method="POST" action="{{ url_for('agency.save_list') }}" class="mb-3">{{ csrf_field() if csrf_field is defined else '' }}
+      <label class="form-label small mb-0" for="agencyList">Agencies in the list (one per line; "Other" with a box is always added)</label>
+      <textarea id="agencyList" name="agencies" class="form-control form-control-sm" rows="6">{{ agencies|join('\n') }}</textarea>
+      <button title="Save the agency list people choose from when they sign in" class="btn btn-sm btn-primary mt-2" type="submit">Save list</button>
+    </form>
+    {% else %}
+    <p class="small mb-2">Agencies: {{ agencies|join(', ') }}, Other.</p>
+    {% endif %}
+    <div class="small fw-semibold">Latest sign-ins</div>
+    {% if recent %}
+    <ul class="small mb-0">{% for e in recent %}<li>{{ e.at|ktime }}: {{ e.first }} {{ e.last }}, {{ e.agency }} (ID {{ e.id }}){% if e.ip %} <span class="text-muted">from {{ e.ip }}</span>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="small text-muted mb-0">None yet.</p>{% endif %}
+  </div>
+</div>

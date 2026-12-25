@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 262" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="640" height="262" fill="#ffffff"/>
+  <!-- Shift key -->
+  <rect x="20" y="60" width="150" height="70" rx="10" fill="#f4f4f4" stroke="#333" stroke-width="2.5"/>
+  <text x="95" y="103" font-size="22" text-anchor="middle" fill="#222">⇧ Shift</text>
+  <!-- plus -->
+  <text x="200" y="107" font-size="34" text-anchor="middle" fill="#222">+</text>
+  <!-- Pipe / backslash key, highlighted -->
+  <rect x="230" y="50" width="90" height="90" rx="10" fill="#fff4cc" stroke="#c9a227" stroke-width="4"/>
+  <text x="275" y="90" font-size="34" text-anchor="middle" fill="#222">|</text>
+  <text x="275" y="127" font-size="30" text-anchor="middle" fill="#222">\</text>
+  <text x="170" y="175" font-size="17" text-anchor="middle" fill="#222">Hold Shift and press the \ key: it types  |</text>
+  <!-- Where it is: a slice of a US keyboard -->
+  <g transform="translate(360,22)">
+    <text x="130" y="0" font-size="13" text-anchor="middle" fill="#555" dy="12">Where it is (US keyboard)</text>
+    <!-- row with backspace -->
+    <rect x="0" y="22" width="44" height="40" rx="5" fill="#f4f4f4" stroke="#666"/><text x="22" y="48" font-size="15" text-anchor="middle">=</text>
+    <rect x="48" y="22" width="212" height="40" rx="5" fill="#f4f4f4" stroke="#666"/><text x="154" y="48" font-size="15" text-anchor="middle">Backspace</text>
+    <!-- row with brackets and pipe -->
+    <rect x="0" y="66" width="44" height="40" rx="5" fill="#f4f4f4" stroke="#666"/><text x="22" y="92" font-size="15" text-anchor="middle">[</text>
+    <rect x="48" y="66" width="44" height="40" rx="5" fill="#f4f4f4" stroke="#666"/><text x="70" y="92" font-size="15" text-anchor="middle">]</text>
+    <rect x="96" y="66" width="164" height="40" rx="5" fill="#fff4cc" stroke="#c9a227" stroke-width="3"/><text x="178" y="92" font-size="17" text-anchor="middle">|  \</text>
+    <!-- row with enter -->
+    <rect x="0" y="110" width="44" height="40" rx="5" fill="#f4f4f4" stroke="#666"/><text x="22" y="136" font-size="15" text-anchor="middle">'</text>
+    <rect x="48" y="110" width="212" height="40" rx="5" fill="#f4f4f4" stroke="#666"/><text x="154" y="136" font-size="15" text-anchor="middle">Enter</text>
+    <text x="130" y="178" font-size="13" text-anchor="middle" fill="#555">Above Enter, below Backspace</text>
+  </g>
+  <text x="320" y="230" font-size="13" text-anchor="middle" fill="#555">On some keyboards the \ key sits left of Enter or beside the left Shift.</text><text x="320" y="248" font-size="13" text-anchor="middle" fill="#555">Look for the key showing | over \.</text>
+</svg>

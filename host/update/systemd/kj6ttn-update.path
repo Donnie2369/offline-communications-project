@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN update: update from the project hub when an admin presses Install now on the Manager
+
+[Path]
+PathExistsGlob=@DATA@/forms/submissions/manager/update/requests/*.json
+Unit=kj6ttn-update.service
+
+[Install]
+WantedBy=multi-user.target

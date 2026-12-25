@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN Wi-Fi for phones: watch for an on or off request from the Manager
+
+[Path]
+PathExistsGlob=@DATA@/forms/submissions/manager/wifi/requests/*.json
+Unit=kj6ttn-wifi-switch.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,757 @@
+#!/usr/bin/env python3
+"""Make a boot stick from the Manager (17 Nov 2026; reviewed and hardened the same night).
+
+The Manager (in Docker) cannot write a USB stick.  It leaves one small request file in
+<data>/forms/submissions/manager/bootstick/requests/; systemd starts this helper at once
+(kj6ttn-bootstick-writer.path).  Requests:
+
+  {"action": "list"}       lists the USB sticks and the boot stick images this server keeps
+  {"action": "write", "path": "/dev/sdX", "serial": "...", "size": N, "version": "2026.11.17-test",
+   "batching": "locked" | "unlocked", "forms_zip": "<id>.zip", "parent": "<station serial>", "by": "<user>"}
+
+This helper is the one that decides.  It refuses, with the problem and the solution in plain words,
+a stick that:
+  - is not on USB, or is not the same stick (path, serial and size must match what the admin chose,
+    and the opened device must be that same device: its device number and size, and the serial the
+    system reports for that name once it is open and locked; a stick with no serial is refused);
+  - is under 14.5 GB (a "16 GB" stick is about 15 GB), or smaller than the image;
+  - holds the computer's own system, or anything mounted outside the USB stick folder;
+  - is an approved message stick (.kj6ttn-handoff), a backup drive (KJ6TTN-backup), holds
+    KJ6TTN-handoff messages, or has a filesystem it cannot read to check.
+The order is: say "running" at once, check the signed image (SHA256SUMS with the release key's
+signature, and the image's fingerprint), then list and check the stick again, release it from the
+server's automatic USB opening (systemd-umount, checked in the host's own mount list), open it
+exclusively and lock it (so nothing else opens it), confirm it is the same device, write, read back
+through the same handle and compare, add the forms, the batching choice and the stick's own record,
+and release it again.  Nothing is written if any check fails.  Progress goes to status.json (with a
+heartbeat); every stick made goes to log.jsonl.  A write request older than the last finished write,
+or older than 10 minutes, is dropped.
+"""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+DATA = os.environ.get('KJ6TTN_DATA', '/home/kj6ttn/docker/auxcomm/data')
+FOLDER = os.path.join(DATA, 'forms', 'submissions', 'manager', 'bootstick')
+REQ = os.path.join(FOLDER, 'requests')
+IMAGES = os.environ.get('KJ6TTN_BOOTSTICK_IMAGES', os.path.join(DATA, 'recovery-kit', 'boot-sticks'))
+FORMS_ZIPS = os.path.join(DATA, 'forms', 'submissions', 'manager', 'forms_versions')
+KEYS = os.environ.get('KJ6TTN_RELEASE_KEYS', '/usr/local/lib/kj6ttn/release-keys.pub')
+LIB = os.environ.get('KJ6TTN_LIB', '/usr/local/lib/kj6ttn')
+USB_TOP = '/media/kj6ttn-usb'
+MIN_SIZE = 14_500_000_000
+MAX_AGE = 600
+CHUNK = 4 * 1024 * 1024
+BLKGETSIZE64 = 0x80081272
+VERSION_OK = re.compile(r'^\d{4}\.\d{1,2}\.\d{1,4}(\.\d{1,3})?(-test)?$')
+TEST_MODE = os.environ.get('KJ6TTN_BOOTSTICK_TEST') == '1'     # the test file only; never set by the service
+
+
+def now():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def _plain(text, n=60):
+    """Names and words that go into our files: letters, digits and a few marks only."""
+    return re.sub(r'[^A-Za-z0-9 ._@:/()-]', '', str(text or ''))[:n]
+
+
+# ---------- our own files (no links followed, ever) ----------
+def _safe_folder():
+    for p in (os.path.dirname(FOLDER), FOLDER, REQ):
+        try:
+            st = os.lstat(p)
+        except FileNotFoundError:
+            os.mkdir(p, 0o755)
+            st = os.lstat(p)
+        if not stat.S_ISDIR(st.st_mode):
+            return False
+    return True
+
+
+def _write_json(name, d):
+    fd, tmp = tempfile.mkstemp(prefix='.' + name + '.', dir=FOLDER)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(d, f, indent=1)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, os.path.join(FOLDER, name))     # replace never follows a link at the target
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def _read_json(name):
+    try:
+        fd = os.open(os.path.join(FOLDER, name), os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, encoding='utf-8') as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def status(**d):
+    d['at'] = now()
+    d['beat'] = time.time()
+    _write_json('status.json', d)
+
+
+def log(entry):
+    entry['at'] = now()
+    try:
+        fd = os.open(os.path.join(FOLDER, 'log.jsonl'), os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+        with os.fdopen(fd, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(entry) + '\n')
+    except OSError:
+        pass
+
+
+# ---------- what is plugged in ----------
+def run(cmd, timeout=60):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as e:
+        return subprocess.CompletedProcess(cmd, 1, '', str(e))
+
+
+def lsblk():
+    r = run(['lsblk', '-J', '-b', '-o',
+             'NAME,PATH,TYPE,SIZE,TRAN,RM,HOTPLUG,MODEL,VENDOR,SERIAL,MOUNTPOINTS,LABEL,FSTYPE,MAJ:MIN'])
+    try:
+        return json.loads(r.stdout or '{}').get('blockdevices', [])
+    except ValueError:
+        return []
+
+
+def system_disks():
+    """The disks holding / (and /boot, /home and the data folder): never written.  None when / can't be
+    traced to a disk (then nothing is written at all: fail closed)."""
+    out = set()
+    for where in ('/', '/boot', '/boot/efi', '/home', os.path.realpath(DATA)):
+        src = run(['findmnt', '-n', '-o', 'SOURCE', '--target', where]).stdout.strip()
+        src = re.sub(r'\[.*\]$', '', src)                      # btrfs: /dev/sda2[/@]
+        if not src.startswith('/dev/'):
+            if where == '/':
+                return None
+            continue
+        found = False
+        for line in run(['lsblk', '-n', '-s', '-o', 'PATH,TYPE', src]).stdout.split('\n'):
+            bits = line.split()
+            if len(bits) == 2 and bits[1] == 'disk':
+                out.add(bits[0])
+                found = True
+        if where == '/' and not found:
+            return None
+    return out
+
+
+def _mounts(dev):
+    out = [m for m in (dev.get('mountpoints') or []) if m]
+    for ch in dev.get('children') or []:
+        out.extend(_mounts(ch))
+    return out
+
+
+def _parts(dev):
+    return dev.get('children') or []
+
+
+def _peek(part):
+    """What a partition holds: 'handoff', 'backup', 'boot', '' (nothing of ours) or 'unreadable'
+    (it has a filesystem we cannot open to check, so it is refused)."""
+    mounts = [m for m in (part.get('mountpoints') or []) if m]
+    tmp = None
+    try:
+        if mounts:
+            top = mounts[0]
+        else:
+            if not part.get('fstype'):
+                return ''
+            tmp = tempfile.mkdtemp(prefix='kj6ttn-peek-')
+            r = run(['mount', '-o', 'ro,nosuid,nodev,noexec', part['path'], tmp], timeout=30)
+            if r.returncode != 0:
+                os.rmdir(tmp)
+                tmp = None
+                return 'unreadable'
+            top = tmp
+        try:
+            names = [n.lower() for n in os.listdir(top)]
+        except OSError:
+            return 'unreadable'
+        uncollected = _uncollected_logs(top)
+        if '.kj6ttn-handoff' in names or 'kj6ttn-handoff' in names:
+            part['_messages'] = _message_files(top)
+            part['_owner'] = _owner(top)
+    finally:
+        if tmp:
+            run(['umount', tmp], timeout=60)
+            try:
+                os.rmdir(tmp)
+            except OSError:
+                pass
+    if '.kj6ttn-handoff' in names or 'kj6ttn-handoff' in names:
+        return 'handoff'
+    if 'kj6ttn-backup' in names:
+        return 'backup'
+    if (part.get('label') or '').upper() == 'KJ6TTNBOOT' or 'kj6ttn-boot-stick' in names:
+        return 'boot-logs' if uncollected else 'boot'
+    return ''
+
+
+MSG_NAME = re.compile(r'^\d{3,6}\b')
+MSG_TOPS = ('KJ6TTN-handoff', os.path.join('KJ6TTN-messages', 'Waiting to send'))
+
+
+def _message_files(top):
+    """22 Nov 2026: how many message files a message stick holds that no server has taken yet (files named by their
+    message number, under the hand-off trips and the backup copy's Waiting to send; a folder named ALREADY-SENT...
+    is left out).  Counted only, never opened."""
+    n = 0
+    for sub in MSG_TOPS:
+        start = os.path.join(top, sub)
+        for root, dirs, files in os.walk(start):
+            dirs[:] = [d for d in dirs if not d.upper().startswith('ALREADY-SENT') and not d.startswith('.')]
+            n += sum(1 for f in files if MSG_NAME.match(f))
+            if n > 100000:
+                return n
+    return n
+
+
+def _owner(top):
+    """The stick's own name and the laptop or server it belongs to, from its tag (plain words, short)."""
+    try:
+        with open(os.path.join(top, '.kj6ttn-handoff'), encoding='utf-8', errors='replace') as f:
+            tag = json.loads(f.read(20000))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(tag, dict):
+        return {}
+    return {'label': _plain(tag.get('label'), 20), 'server': _plain(tag.get('server_short') or tag.get('server'), 30)}
+
+
+def _uncollected_logs(top):
+    """19 Nov 2026: how many of a boot stick's logs the station has not collected yet (not in logs/collected.txt)."""
+    d = os.path.join(top, 'KJ6TTN-boot-stick', 'logs')
+    try:
+        logs = [n for n in os.listdir(d) if n.endswith('.txt') and n != 'collected.txt' and not n.startswith('.')]
+    except OSError:
+        return 0
+    done = set()
+    try:
+        with open(os.path.join(d, 'collected.txt'), encoding='utf-8', errors='replace') as f:
+            for line in f.read(2000000).splitlines():
+                done.add(line.split(' ', 1)[0])
+    except OSError:
+        pass
+    return len([n for n in logs if n not in done])
+
+
+def describe(dev, sysdisks):
+    """One stick, and whether a boot stick may be written on it."""
+    size = int(dev.get('size') or 0)
+    name = ' '.join(x for x in ((dev.get('vendor') or '').strip(), (dev.get('model') or '').strip()) if x) or 'USB drive'
+    labels = [_plain(p.get('label'), 20) for p in _parts(dev) if p.get('label')]
+    d = {'path': dev.get('path'), 'serial': (dev.get('serial') or '').strip(), 'size': size, 'name': _plain(name, 40),
+         'labels': labels, 'gb': round(size / 1e9, 1), 'majmin': dev.get('maj:min') or '', 'kind': '',
+         'problem': '', 'solution': ''}
+    if sysdisks is None:
+        d.update(kind='system', problem='The server could not tell which drive it runs from, so it erases nothing.',
+                 solution='Tell the project team. Meanwhile write the stick with Rufus from the same image.')
+        return d
+    if dev.get('path') in sysdisks:
+        d.update(kind='system', problem='This is the drive the server itself runs from.',
+                 solution='Never erase it. Plug in a spare USB stick.')
+        return d
+    if (dev.get('tran') or '') != 'usb':
+        d.update(kind='not-usb', problem='This drive is not on USB.', solution='Use a USB stick.')
+        return d
+    outside = [m for m in _mounts(dev) if not m.startswith(USB_TOP + '/')]
+    if outside:
+        d.update(kind='in-use', problem='This drive is in use by the server (%s).' % _plain(', '.join(outside[:2])),
+                 solution='Use a spare USB stick that nothing else is using.')
+        return d
+    for p in _parts(dev):
+        k = _peek(p)
+        if k == 'handoff':
+            # 22 Nov 2026 (the owner, 19 Nov): don't just stop: say why, and let an admin override after ticking a
+            # box that names the stick and its message count (the boot stick left in as a laptop's backup stick)
+            n = int(p.get('_messages') or 0)
+            who = p.get('_owner') or {}
+            name = _plain(p.get('label'), 20) or who.get('label') or 'KJ6TTN'
+            d.update(kind='message-stick', messages=n, owner=who.get('server', ''),
+                     problem='This is a message stick (%s%s). It holds %s.' % (
+                         name, (', from %s' % who['server']) if who.get('server') else '',
+                         ('%d message file%s no server has taken yet' % (n, '' if n == 1 else 's')) if n
+                         else 'no message files that are still waiting'),
+                     solution=('Use a different, spare stick. To use this one anyway, take its messages to a radio '
+                               'operator or a server first, or tick the box naming this stick and its %d message%s '
+                               '(they are erased).' % (n, '' if n == 1 else 's')) if n else
+                              'To use it anyway, tick the box naming this stick (it holds no waiting messages).')
+            return d
+        if k == 'backup':
+            d.update(kind='backup-drive', problem='This is a backup drive (%s).' % (_plain(p.get('label'), 20) or 'KJ6TTN-backup'),
+                     solution='Backup drives are never erased. Use a spare stick.')
+            return d
+        if k == 'unreadable':
+            d.update(kind='cant-check', problem='The server could not open this stick to check what is on it.',
+                     solution='Use a different, spare stick (or empty this one on another computer first).')
+            return d
+        if k == 'boot-logs':
+            d.update(kind='boot-logs', problem='This boot stick holds laptop logs the station has not collected yet.',
+                     solution='Leave it plugged in for a minute (the station collects them by itself), then press '
+                              'Look for sticks again.')
+            return d
+        if k == 'boot':
+            d['kind'] = 'boot-stick'
+    if not d['serial']:
+        d.update(kind='no-serial', problem='This stick does not report a serial number, so the server can\'t be sure it is '
+                 'still the same stick when it writes.', solution='Use a different stick, or write this one with Rufus.')
+        return d
+    if size < MIN_SIZE:
+        d.update(kind='too-small', problem='This stick is %.0f GB. A boot stick needs 16 GB or larger.' % (size / 1e9),
+                 solution='Use a bigger stick.')
+        return d
+    d['kind'] = d['kind'] or 'spare'
+    return d
+
+
+def _candidates():
+    return [dev for dev in lsblk() if dev.get('type') == 'disk'
+            and ((dev.get('tran') or '') == 'usb' or dev.get('rm') or dev.get('hotplug'))]
+
+
+def sticks():
+    sysdisks = system_disks()
+    return [describe(dev, sysdisks) for dev in _candidates()]
+
+
+# ---------- the images this server keeps ----------
+def _verify_sums(folder):
+    """(sums dict, '') when SHA256SUMS is signed by a release key, else ({}, reason)."""
+    if LIB not in sys.path:
+        sys.path.insert(0, LIB)
+    try:
+        import release_verify
+    except ImportError:
+        return {}, 'the signature checker is missing: run bash setup/setup.sh host once'
+    sums = os.path.join(folder, 'SHA256SUMS')
+    sig = sums + '.minisig'
+    if not os.path.isfile(sums) or not os.path.isfile(sig):
+        return {}, 'no signed fingerprint list (SHA256SUMS and SHA256SUMS.minisig)'
+    try:
+        keys = release_verify.read_keys(KEYS)
+        data = open(sums, 'rb').read(1 << 20)
+        why, _kid, _trusted = release_verify.verify_minisig(data, open(sig, encoding='utf-8').read(4096), keys)
+    except Exception:
+        return {}, 'the release keys or the signature file could not be read: run bash setup/setup.sh host once'
+    if why:
+        return {}, why
+    out = {}
+    for line in data.decode('utf-8', 'replace').splitlines():
+        m = re.match(r'^([0-9a-fA-F]{64})\s+\*?(\S+)$', line.strip())
+        if m:
+            out[os.path.basename(m.group(2))] = m.group(1).lower()
+    return out, ''
+
+
+def images():
+    out = []
+    try:
+        names = sorted(os.listdir(IMAGES))
+    except OSError:
+        return out
+    for ver in names:
+        folder = os.path.join(IMAGES, ver)
+        img = os.path.join(folder, 'kj6ttn-bootstick-%s.img' % ver)
+        if not VERSION_OK.match(ver) or os.path.islink(folder) or not os.path.isfile(img):
+            continue
+        sums, why = _verify_sums(folder)
+        ok = not why and os.path.basename(img) in sums
+        out.append({'version': ver, 'size': os.path.getsize(img), 'signed': ok,
+                    'problem': why or ('' if ok else 'the image is not in the signed fingerprint list')})
+    return out
+
+
+def do_list():
+    _write_json('devices.json', {'at': now(), 'sticks': sticks(), 'images': images()})
+
+
+# ---------- releasing a stick from the server's automatic USB opening ----------
+def _host_mounts_of(majmins):
+    """Mount points (in the host's own view, /proc/1/mountinfo) of any of these devices."""
+    out = []
+    try:
+        with open('/proc/1/mountinfo', encoding='utf-8', errors='replace') as f:
+            for line in f:
+                bits = line.split()
+                if len(bits) > 4 and bits[2] in majmins:
+                    out.append(bits[4].replace('\\040', ' '))
+    except OSError:
+        pass
+    return out
+
+
+def _majmins(dev):
+    out = {dev.get('maj:min')} if dev.get('maj:min') else set()
+    for p in _parts(dev):
+        if p.get('maj:min'):
+            out.add(p['maj:min'])
+    return out
+
+
+def _release(dev, tries=3):
+    """'' when nothing on the stick is open on the host any more, else what is still open."""
+    path = dev.get('path')
+    for _ in range(tries):
+        fresh = [d for d in lsblk() if d.get('path') == path] or [dev]
+        mm = _majmins(fresh[0])
+        left = _host_mounts_of(mm) or _mounts(fresh[0])
+        if not left:
+            return ''
+        for where in sorted(set(left), key=len, reverse=True):
+            run(['systemd-umount', where], timeout=120)
+            run(['umount', where], timeout=60)
+        time.sleep(1)
+    fresh = [d for d in lsblk() if d.get('path') == path] or [dev]
+    left = _host_mounts_of(_majmins(fresh[0]))
+    return ', '.join(left[:3])
+
+
+# ---------- writing ----------
+def fail(problem, solution, req=None):
+    status(state='failed', problem=problem, solution=solution, version=_plain((req or {}).get('version'), 30),
+           path=_plain((req or {}).get('path'), 20), ended=time.time())
+    log({'done': 'refused', 'problem': problem, 'by': _plain((req or {}).get('by'), 40),
+         'path': _plain((req or {}).get('path'), 20), 'version': _plain((req or {}).get('version'), 30)})
+    return 1
+
+
+def _sha256_file(path, size, beat=None):
+    h = hashlib.sha256()
+    done = 0
+    with open(path, 'rb', buffering=0) as f:
+        while done < size:
+            b = f.read(min(CHUNK, size - done))
+            if not b:
+                break
+            h.update(b)
+            done += len(b)
+            if beat:
+                beat(done)
+    return h.hexdigest(), done
+
+
+def _same_device(fd, chosen):
+    """'' when the open handle is the stick that was checked: device number, size and serial."""
+    st = os.fstat(fd)
+    if not stat.S_ISBLK(st.st_mode):
+        if TEST_MODE and stat.S_ISREG(st.st_mode):
+            return ''
+        return 'it is not a disk'
+    mm = '%d:%d' % (os.major(st.st_rdev), os.minor(st.st_rdev))
+    if chosen.get('majmin') and mm != chosen['majmin']:
+        return 'its device number changed'
+    buf = fcntl.ioctl(fd, BLKGETSIZE64, b'\0' * 8)
+    if struct.unpack('Q', buf)[0] != int(chosen['size']):
+        return 'its size is different'
+    return ''
+
+
+def _devpath(path):
+    """The device to open.  The test file points a fake /dev/ name at a plain file, only in test mode."""
+    if TEST_MODE:
+        return os.environ.get('KJ6TTN_TEST_DEV_' + os.path.basename(path), path)
+    return path
+
+
+def _put_files(mnt, req, record):
+    """Our files on the written stick's own partition: the forms, the batching choice, the stick's record."""
+    added = []
+    z = os.path.basename(str(req.get('forms_zip') or ''))
+    zpath = os.path.join(FORMS_ZIPS, z)
+    if z and z.endswith('.zip') and os.path.isfile(zpath) and not os.path.islink(zpath):
+        os.makedirs(os.path.join(mnt, 'forms'), exist_ok=True)
+        for old in os.listdir(os.path.join(mnt, 'forms')):
+            if old.lower().endswith('.zip'):
+                os.unlink(os.path.join(mnt, 'forms', old))     # one forms library on the stick: this server's
+        shutil.copyfile(zpath, os.path.join(mnt, 'forms', 'winlink-forms.zip'))
+        added.append('the Winlink forms')
+    if record['batching'] == 'unlocked':
+        with open(os.path.join(mnt, 'BATCHING-TEST.txt'), 'w') as f:
+            f.write('')
+        added.append('batching unlocked')
+    os.makedirs(os.path.join(mnt, 'KJ6TTN-boot-stick'), exist_ok=True)
+    with open(os.path.join(mnt, 'KJ6TTN-boot-stick', 'stick-record.json'), 'w') as f:
+        json.dump(record, f, indent=1)
+    return added
+
+
+def _add_files(path, req, record):
+    """Mount the new stick's partition, add our files, unmount.  (added, '') or ([], reason)."""
+    part = path + '1'
+    for _ in range(40):
+        if os.path.exists(part):
+            break
+        time.sleep(0.5)
+    mnt = tempfile.mkdtemp(prefix='kj6ttn-bootstick-')
+    try:
+        r = run(['mount', '-t', 'vfat', '-o', 'nosuid,nodev,noexec', part, mnt], timeout=60)
+        if r.returncode != 0:
+            return [], (r.stderr.strip()[:120] or 'the stick did not open')
+        try:
+            added = _put_files(mnt, req, record)
+            os.sync()
+            return added, ''
+        except OSError as e:
+            return [], str(e.strerror or e)
+    finally:
+        run(['umount', mnt], timeout=120)
+        try:
+            os.rmdir(mnt)
+        except OSError:
+            pass
+
+
+def do_write(req):
+    path = str(req.get('path') or '')
+    ver = str(req.get('version') or '')
+    status(state='running', step='Starting', pct=0, version=_plain(ver, 30), path=_plain(path, 20))
+    if not re.match(r'^/dev/sd[a-z]{1,3}$', path):
+        return fail('The stick was not named the way the server expects.', 'Press Look for sticks again.', req)
+    if not VERSION_OK.match(ver):
+        return fail('The boot stick version was not understood.', 'Press Look for sticks again.', req)
+    # 1. the image, signed and matching its fingerprint (first: it takes a minute)
+    folder = os.path.join(IMAGES, ver)
+    img = os.path.join(folder, 'kj6ttn-bootstick-%s.img' % ver)
+    if os.path.islink(folder) or not os.path.isfile(img):
+        return fail('This server has no boot stick image for %s.' % ver,
+                    'Put the signed image in the Recovery Kit (boot-sticks/%s), then try again.' % ver, req)
+    sums, why = _verify_sums(folder)
+    want = sums.get(os.path.basename(img), '')
+    if why or not want:
+        return fail('The boot stick image is not signed by the release key (%s).' % (why or 'not in the list'),
+                    'Copy the signed image, SHA256SUMS and SHA256SUMS.minisig again.', req)
+    size = os.path.getsize(img)
+    beat_at = [0.0]
+
+    def beat(step, pct):
+        if time.time() - beat_at[0] > 2:
+            beat_at[0] = time.time()
+            status(state='running', step=step, pct=pct, version=ver, path=path)
+
+    got, n = _sha256_file(img, size, lambda d: beat('Checking the image (about a minute)', int(d * 10 / size)))
+    if got != want or n != size:
+        return fail('The boot stick image does not match its signed fingerprint (damaged or changed).',
+                    'Copy the signed image again, then try again.', req)
+    # 2. the stick, listed and checked again now, just before it is opened
+    sysdisks = system_disks()
+    devs = [d for d in _candidates() if d.get('path') == path]
+    if not devs:
+        return fail('That stick is no longer plugged in.', 'Plug it in again and press Look for sticks.', req)
+    dev = devs[0]
+    chosen = describe(dev, sysdisks)
+    if not chosen['serial'] or chosen['serial'] != str(req.get('serial') or '') \
+            or int(chosen['size']) != int(req.get('size') or -1):
+        return fail('A different stick is in that place now (it is not the one you chose), or the stick has no serial number.',
+                    'Press Look for sticks and choose again. A stick with no serial number can\'t be used here: use Rufus.', req)
+    override = chosen['kind'] == 'message-stick' and req.get('override') == 'yes' \
+        and str(req.get('ack_messages')) == str(chosen.get('messages', 0)) and chosen.get('serial')
+    if chosen['kind'] not in ('spare', 'boot-stick') and not override:
+        if chosen['kind'] == 'message-stick' and req.get('override') == 'yes':
+            return fail('The stick holds %d message file%s now, not the number ticked.' % (
+                chosen.get('messages', 0), '' if chosen.get('messages', 0) == 1 else 's'),
+                'Press Look for sticks and look again before overriding.', req)
+        return fail(chosen['problem'] or 'This stick can\'t be used.', chosen['solution'] or 'Use a spare stick.', req)
+    if override:
+        # who, when, which stick and how many message files were on it; never what was in them
+        log({'done': 'override', 'by': _plain(req.get('by'), 40), 'serial': _plain(chosen.get('serial'), 40),
+             'labels': chosen.get('labels'), 'messages': chosen.get('messages', 0), 'owner': chosen.get('owner', ''),
+             'at': now()})
+    if size > chosen['size']:
+        return fail('The image (%.1f GB) is bigger than this stick.' % (size / 1e9), 'Use a bigger stick.', req)
+    # 3. release it from the server's automatic opening, then open it exclusively and lock it
+    left = _release(dev)
+    if left:
+        return fail('The server could not let go of the stick (still open at %s).' % _plain(left),
+                    'Pull it out, plug it in again, wait a few seconds, and try again.', req)
+    # A plain handle holds the lock for the whole job (udev and the USB helper leave a locked disk alone);
+    # a second, exclusive handle does the writing and the read-back and is closed before the files are added
+    # (while it is open, the stick's partition can't be mounted).
+    try:
+        lockfd = os.open(_devpath(path), os.O_RDONLY)
+    except OSError as e:
+        return fail('The stick could not be opened (%s).' % (e.strerror or e),
+                    'Pull it out, plug it in again, wait a few seconds, and try again.', req)
+    fd = -1
+    started = time.time()
+    try:
+        try:
+            fcntl.flock(lockfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return fail('Something else is using the stick right now.', 'Wait a minute and try again.', req)
+        try:
+            fd = os.open(_devpath(path), os.O_RDWR | os.O_EXCL)
+        except OSError as e:
+            return fail('The stick could not be opened for writing (%s).' % (e.strerror or e),
+                        'Pull it out, plug it in again, wait a few seconds, and try again.', req)
+        wrong = _same_device(fd, chosen)
+        if not wrong:
+            now_serial = [(d.get('serial') or '').strip() for d in lsblk() if d.get('path') == path]
+            if now_serial != [chosen['serial']]:
+                wrong = 'its serial number is different'
+        if wrong:
+            return fail('The stick changed after it was checked (%s). Nothing was written.' % wrong,
+                        'Press Look for sticks and choose again.', req)
+        # 4. write it
+        done = 0
+        with open(img, 'rb', buffering=0) as src:
+            while True:
+                b = src.read(CHUNK)
+                if not b:
+                    break
+                view = memoryview(b)
+                while view:
+                    k = os.write(fd, view)
+                    if k <= 0:
+                        raise OSError(5, 'the stick stopped taking data')
+                    view = view[k:]
+                done += len(b)
+                if done % (64 * 1024 * 1024) < CHUNK:
+                    os.fdatasync(fd)                        # so progress is real and the last flush is short
+                if time.time() - beat_at[0] > 2:
+                    beat_at[0] = time.time()
+                    rate = done / max(time.time() - started, 1)
+                    status(state='running', step='Writing the stick. Don\'t pull it.', pct=10 + int(done * 75 / size),
+                           left_s=int((size - done) / max(rate, 1) * 1.4), version=ver, path=path)
+        status(state='running', step='Finishing the write (the stick saves what it was sent). Don\'t pull it.',
+               pct=85, version=ver, path=path)
+        os.fsync(fd)
+        # 5. read it back through the same handle, past the computer's cache
+        try:
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        except (AttributeError, OSError):
+            pass
+        if not TEST_MODE:
+            try:
+                fcntl.ioctl(fd, 0x1261)                         # BLKFLSBUF: drop the cached copy of the stick
+            except OSError:
+                pass
+        h = hashlib.sha256()
+        off = 0
+        while off < size:
+            b = os.pread(fd, min(CHUNK, size - off), off)
+            if not b:
+                break
+            h.update(b)
+            off += len(b)
+            beat('Reading the stick back to check it', 85 + int(off * 10 / size))
+        if h.hexdigest() != want or off != size:
+            return fail('The stick did not read back the same as the image. It may be faulty.',
+                        'Try a different stick.', req)
+        # 6. our files: forms, batching choice, the stick's own record (still holding the lock)
+        status(state='running', step='Adding the forms and the stick\'s record', pct=96, version=ver, path=path)
+        os.close(fd)
+        fd = -1
+        if not TEST_MODE:
+            try:
+                fcntl.ioctl(lockfd, 0x125f)                     # BLKRRPART: read the new partition table
+            except OSError:
+                pass
+        stick_id = 'b-' + secrets.token_hex(4)
+        batching = 'unlocked' if req.get('batching') == 'unlocked' else 'locked'
+        logging = req.get('logging') if req.get('logging') in ('full', 'light', 'off') else 'off'
+        record = {'stick_id': stick_id, 'version': ver, 'batching': batching, 'logging': logging, 'made_at': now(),
+                  'made_by': _plain(req.get('by'), 40), 'parent': _plain(req.get('parent'), 40),
+                  'hardware_serial': _plain(chosen['serial'], 60)}
+        added, why = _add_files(path, req, record)
+        if why:
+            return fail('The stick was written, but its files could not be added (%s).' % _plain(why, 120),
+                        'Try again. If it happens twice, write it with Rufus from the same image.', req)
+    except OSError as e:
+        return fail('Writing stopped part way (%s). The stick is not usable as it is.' % _plain(e.strerror or e, 80),
+                    'Try again, or try a different stick.', req)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            fcntl.flock(lockfd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        os.close(lockfd)
+    run(['sync'])
+    run(['udevadm', 'settle'], timeout=60)
+    status(state='running', step='Letting go of the stick', pct=99, version=ver, path=path)
+    time.sleep(3)                                                # the USB helper may open it again once unlocked
+    for d in [d for d in lsblk() if d.get('path') == path]:
+        _release(d, tries=5)                                     # nothing left open on the host before "OK to pull"
+    took = int(time.time() - started)
+    status(state='done', pct=100, version=ver, path=path, stick_id=stick_id, batching=batching, added=added,
+           took_s=took, ended=time.time(),
+           message='Done: boot stick %s, batching %s, checked. OK to pull.' % (ver, batching))
+    log(dict(record, done='made', path=path, took_s=took, added=added))
+    return 0
+
+
+def main():
+    try:
+        if not _safe_folder():
+            return 1
+    except OSError:
+        return 1
+    rc = 0
+    for name in sorted(f for f in os.listdir(REQ) if f.endswith('.json')):
+        p = os.path.join(REQ, name)
+        req = {}
+        try:
+            fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(fd, encoding='utf-8') as f:
+                d = json.loads(f.read(4096))
+            req = d if isinstance(d, dict) else {}
+        except (OSError, ValueError):
+            req = {}
+        finally:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+        try:
+            ts = float(req.get('ts') or 0)
+        except (TypeError, ValueError):
+            ts = 0.0
+        if abs(time.time() - ts) > MAX_AGE:
+            continue                      # an old request (from before a power cut) or one dated ahead: dropped
+        if req.get('action') == 'list':
+            try:
+                do_list()
+            except Exception:
+                pass
+        elif req.get('action') == 'write':
+            last = _read_json('status.json')
+            if ts <= float(last.get('ended') or 0):
+                log({'done': 'dropped', 'problem': 'asked before the last boot stick finished (a resent click)',
+                     'by': _plain(req.get('by'), 40)})
+                continue                  # asked before the last write finished (a resent click): dropped
+            try:
+                rc = do_write(req) or rc
+            except Exception as e:        # never leave the card saying "running"
+                rc = fail('The boot stick writer stopped unexpectedly (%s).' % _plain(type(e).__name__, 40),
+                          'Try again. If it happens twice, write it with Rufus and tell the project team.', req)
+            do_list()
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main())

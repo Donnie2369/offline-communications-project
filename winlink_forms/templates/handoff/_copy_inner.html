@@ -1,0 +1,46 @@
+{# The copy of every message (2026-10-30: back inside the USB sticks card, one card for every copy of the
+   messages: on this server, on a Server Message Backup USB, on a Message Transfer USB).  c = usb_copy.status(). #}
+<div id="copyPart" class="mb-3">
+    <p class="text-muted small mb-2">Every message, public and served-agency, is kept on this server, one file per message,
+      ready to <strong>Load</strong> in Winlink Express. Always on. A <strong>Server Message Backup USB</strong> (below) keeps it off the server too.</p>
+    <div class="border rounded p-2 mb-2 small d-flex flex-wrap align-items-center gap-2" id="fullCopy">
+      <i class="bi bi-hdd" aria-hidden="true"></i>
+      <strong>Full copy on this server:</strong>
+      <span>{{ '{:,}'.format(c.total) }} message{{ '' if c.total == 1 else 's' }}</span>
+      <span class="ms-auto d-flex flex-wrap gap-1 align-items-center">
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('handoff.full_copy_zip') }}" title="Every message as its Load-ready file, the whole event's ICS-309 and the times list, in one zip file"><i class="bi bi-file-earmark-zip"></i> Download the full copy (zip)</a>
+        <span class="text-muted ms-1">Whole event ICS-309:</span>
+        {# One page picker and three worded buttons (28 Oct: 7 pages x 3 icons was a confusing row). #}
+        {% set ev = usb_event309_pages() %}
+        {% set v1 = url_for('handoff.event_309_form', n=1) %}{% set d1 = url_for('handoff.event_309_file', n=1) %}{% set p1 = url_for('handoff.event_309_form', n=1, print=1) %}
+        <span class="d-inline-flex flex-wrap gap-1 align-items-center" id="ev309">
+          {% if ev > 1 %}
+          <label class="visually-hidden" for="ev309Page">ICS-309 page</label>
+          <select class="form-select form-select-sm w-auto" id="ev309Page" data-no-dirty title="The ICS-309 holds a set number of messages a page; pick the page"
+                  onchange="window.kjEv309=this.value;window.kjEv309Apply&&window.kjEv309Apply();">
+            {% for n in range(1, ev + 1) %}<option value="{{ n }}">Page {{ n }} of {{ ev }}</option>{% endfor %}
+          </select>
+          {% endif %}
+          <a class="btn btn-sm btn-outline-secondary" data-u="{{ v1 }}" href="{{ v1 }}" target="_blank" rel="noopener" title="Open the ICS-309 as the Winlink form, to look at"><i class="bi bi-eye" aria-hidden="true"></i> View</a>
+          <a class="btn btn-sm btn-outline-secondary" data-u="{{ d1 }}" href="{{ d1 }}" title="Download for Winlink Express (ICS 309 > Load Form 309 Data)"><i class="bi bi-download" aria-hidden="true"></i> Download</a>
+          <a class="btn btn-sm btn-outline-secondary" data-u="{{ p1 }}" href="{{ p1 }}" target="_blank" rel="noopener" title="Open it ready to print"><i class="bi bi-printer" aria-hidden="true"></i> Print</a>
+        </span>
+        <script>
+        /* The chosen page points the three buttons at it, and stays chosen when the card updates itself. */
+        window.kjEv309Apply = function () {
+          var b = document.getElementById('ev309'), s = document.getElementById('ev309Page');
+          if (!b || !s) { return; }
+          var n = window.kjEv309 || '1';
+          if (!s.querySelector('option[value="' + n + '"]')) { n = '1'; }
+          s.value = n;
+          b.querySelectorAll('a[data-u]').forEach(function (a) {
+            a.href = a.getAttribute('data-u').replace('/1/', '/' + n + '/').replace('-1.txt', '-' + n + '.txt');
+          });
+        };
+        window.kjEv309Apply();
+        </script>
+      </span>
+      <div class="w-100 text-muted">The zip can take a few seconds to make on a busy event (about a second per thousand messages).</div>
+    </div>
+    {% if c.text %}<p class="small mb-2 {{ 'text-danger' if c.level == 'red' else 'text-warning-emphasis' }}" role="alert"><i class="bi bi-exclamation-triangle"></i> {{ c.text }}</p>{% endif %}
+</div>

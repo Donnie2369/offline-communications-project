@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2048</title><link rel="stylesheet" href="../games.css">
+<style>
+  .board { position: relative; background: var(--teal); border-radius: 14px; padding: 8px; display: grid;
+    grid-template-columns: repeat(4, 1fr); grid-gap: 8px; gap: 8px; touch-action: none; user-select: none; max-width: 420px; margin: 0 auto; }
+  .cell { aspect-ratio: 1; border-radius: 10px; background: rgba(255,255,255,.18); display: grid; place-items: center;
+    font-weight: 800; font-size: 26px; font-size: clamp(18px, 7vw, 32px); color: #1d2832; }
+  .v2 { background:#f3efe4 } .v4 { background:#efe4c8 } .v8 { background:#f5c27a } .v16 { background:#f2a65a }
+  .v32 { background:#ee8a5a } .v64 { background:#e5683f; color:#fff } .v128 { background:#edd673 } .v256 { background:#edcf5a }
+  .v512 { background:#e8c53f } .v1024 { background:#e3b92a; color:#fff; font-size: 20px; font-size: clamp(14px,5.5vw,26px) }
+  .v2048 { background:#e3a21a; color:#fff; font-size: 20px; font-size: clamp(14px,5.5vw,26px) } .vbig { background:#3c3a32; color:#fff; font-size: clamp(12px,4.5vw,22px) }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="/info/entertainment/#games">&#8592; Games</a>
+  <h1>2048</h1>
+  <p class="how">Swipe (or use the arrow buttons or keys). Matching numbers join. Reach 2048.</p>
+  <div class="bar"><span class="stat"><small>Score</small><span id="score">0</span></span>
+    <span class="stat"><small>Best</small><span id="best">0</span></span><button class="ghost" id="new">New game</button></div>
+  <div class="board" id="board" aria-label="Game board"></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="pad"><span></span><button data-d="up" aria-label="Up">&#9650;</button><span></span>
+    <button data-d="left" aria-label="Left">&#9664;</button><button data-d="down" aria-label="Down">&#9660;</button><button data-d="right" aria-label="Right">&#9654;</button></div>
+</div>
+<script>
+'use strict';
+var N = 4, grid, score, over, boardEl = document.getElementById('board');
+function best(v) { try { if (v !== undefined) localStorage.setItem('g2048-best', v); return +localStorage.getItem('g2048-best') || 0; } catch (e) { return 0; } }
+function empty() { var out = []; for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (!grid[r][c]) out.push([r, c]); return out; }
+function add() { var e = empty(); if (!e.length) return; var p = e[Math.floor(Math.random() * e.length)]; grid[p[0]][p[1]] = Math.random() < 0.9 ? 2 : 4; }
+function start() { grid = []; for (var r = 0; r < N; r++) grid.push([0, 0, 0, 0]); score = 0; over = false; add(); add(); draw(''); }
+function draw(msg) {
+  boardEl.textContent = '';
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+    var v = grid[r][c], d = document.createElement('div');
+    d.className = 'cell' + (v ? ' ' + (v > 2048 ? 'vbig' : 'v' + v) : ''); d.textContent = v || '';
+    boardEl.appendChild(d);
+  }
+  document.getElementById('score').textContent = score;
+  if (score > best()) best(score);
+  document.getElementById('best').textContent = best();
+  document.getElementById('msg').textContent = msg;
+}
+function slide(row) {
+  var a = row.filter(Boolean), out = [];
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] === a[i + 1]) { out.push(a[i] * 2); score += a[i] * 2; i++; } else out.push(a[i]);
+  }
+  while (out.length < N) out.push(0);
+  return out;
+}
+function move(dir) {
+  if (over) return;
+  var before = JSON.stringify(grid), r, c, line;
+  for (var i = 0; i < N; i++) {
+    if (dir === 'left' || dir === 'right') {
+      line = grid[i].slice(); if (dir === 'right') line.reverse();
+      line = slide(line); if (dir === 'right') line.reverse(); grid[i] = line;
+    } else {
+      line = []; for (r = 0; r < N; r++) line.push(grid[r][i]);
+      if (dir === 'down') line.reverse();
+      line = slide(line); if (dir === 'down') line.reverse();
+      for (r = 0; r < N; r++) grid[r][i] = line[r];
+    }
+  }
+  if (JSON.stringify(grid) === before) return;
+  add();
+  var won = grid.some(function (row) { return row.indexOf(2048) !== -1; });
+  var stuck = !empty().length && !canMerge();
+  if (stuck) over = true;
+  draw(stuck ? 'No more moves. Score ' + score + '. Tap New game.' : (won ? 'You made 2048! Keep going if you like.' : ''));
+}
+function canMerge() {
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+    if (c < N - 1 && grid[r][c] === grid[r][c + 1]) return true;
+    if (r < N - 1 && grid[r][c] === grid[r + 1][c]) return true;
+  }
+  return false;
+}
+document.addEventListener('keydown', function (e) {
+  var m = {ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down'}[e.key];
+  if (m) { e.preventDefault(); move(m); }
+});
+Array.prototype.forEach.call(document.querySelectorAll('.pad button'), function (b) { b.onclick = function () { move(b.dataset.d); }; });
+var sx, sy;
+boardEl.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
+boardEl.addEventListener('touchend', function (e) {
+  var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+});
+document.getElementById('new').onclick = start;
+start();
+</script><script src="../aspect.js"></script><script>kjAspect([['.cell', 1]]);</script>
+</body></html>

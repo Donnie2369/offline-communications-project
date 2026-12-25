@@ -1,0 +1,75 @@
+{# Every download on the server at a glance, with one Pause / Resume switch (2026-10-16).
+   Data from downloads_view.render_bar(). #}
+<div class="card mb-4 {% if dl.paused %}border-warning{% endif %}" id="downloadsBar" data-help-title="Downloads now">
+  <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="small">
+      {% if dl.paused %}
+      <strong style="color: #8a5a00" data-help-here><i class="bi bi-pause-circle"></i> All downloads are paused</strong>
+      <span class="text-muted">since {{ dl.at|ktime }}{% if dl.by %} by {{ dl.by }}{% endif %}. Nothing downloads until you resume.</span>
+      {% else %}
+      <strong data-help-here><i class="bi bi-cloud-arrow-down"></i> Downloads now:</strong>
+      {% endif %}
+      <div class="text-muted">
+        Library: {{ act.library }} &middot; ZIM copies: {{ act.zim }} &middot; Operating systems: {{ act.kit }}
+      </div>
+    </div>
+    {% if can_control %}
+    {% if dl.paused %}
+    <form method="POST" action="{{ url_for('downloads.resume_all') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+      <button title="Carry on with all downloads" type="submit" class="btn btn-primary btn-sm"><i class="bi bi-play-fill"></i> Resume all downloads</button>
+    </form>
+    {% else %}
+    <form method="POST" action="{{ url_for('downloads.pause_all') }}" class="m-0"
+          title="Pauses library books, ZIM copies and the Recovery Kit, for example before using a metered connection">{{ csrf_field() if csrf_field is defined else '' }}
+      <button title="Pause all downloads, for example before using a metered connection" type="submit" class="btn btn-outline-warning btn-sm text-dark"><i class="bi bi-pause-fill"></i> Pause all downloads</button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+  <div class="card-footer py-1 small" id="dlPending" hidden aria-live="polite"></div>
+</div>
+{# Pause / Resume / Cancel answer at once (2026-10-17): the button greys out with
+   "Pausing…", and the tab redraws by itself when the helper has done it. #}
+<script>
+(function () {
+  var url = {{ url_for('downloads.pending_json')|tojson }};
+  var box = document.getElementById('dlPending');
+  var BUSY = [[/^\s*Pause all/i, 'Pausing all…'], [/^\s*Resume all/i, 'Resuming all…'], [/^\s*Pause/i, 'Pausing…'],
+              [/^\s*Resume/i, 'Resuming…'], [/^\s*Cancel/i, 'Cancelling…'], [/^\s*Stop/i, 'Stopping…']];
+  var ACTION = /\/(pause|resume|cancel|pause-all|resume-all|control)$/;
+  document.querySelectorAll('form').forEach(function (f) {
+    if (!ACTION.test((f.getAttribute('action') || '').replace(/[?#].*$/, ''))) return;
+    f.addEventListener('submit', function (e) {
+      if (e.defaultPrevented) return;
+      var b = e.submitter || f.querySelector('button');
+      if (!b) return;
+      var text = b.textContent, label = null;
+      BUSY.forEach(function (w) { if (!label && w[0].test(text)) label = w[1]; });
+      if (!label) return;
+      setTimeout(function () {         // after the form has been sent, so the button's value goes with it
+        b.disabled = true;
+        b.innerHTML = '<span class="spinner-border spinner-border-sm"></span> ' + label;
+      }, 0);
+    });
+  });
+  var seen = false, started = Date.now();
+  function check() {
+    fetch(url, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (p) {
+      if (p.any) {
+        seen = true;
+        box.hidden = false;
+        if (Date.now() - started > 60000) {
+          box.innerHTML = '<span class="text-danger"><i class="bi bi-exclamation-triangle"></i> That did not go through yet. ' +
+                          'Press the button again; if it still does not change, the helper may be stopped.</span>';
+          return;
+        }
+        box.innerHTML = '<span class="spinner-border spinner-border-sm text-primary"></span> Doing it now… this page updates by itself.';
+        setTimeout(check, 1500);
+      } else if (seen) {
+        location.reload();
+      }
+    }).catch(function () { setTimeout(check, 3000); });
+  }
+  check();
+})();
+</script>

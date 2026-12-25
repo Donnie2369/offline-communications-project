@@ -1,0 +1,6 @@
+{# Shared, public system notice (2026-10-19): wherever files can be uploaded or added.
+   2026-10-29 (note 31): nothing is sent to the project; documents and library books are copied only by "Share with a new
+   server".  share_kind = 'copied' (documents, library) or unset (videos). #}
+<div class="alert alert-warning py-1 px-2 small mb-2 share-notice"><i class="bi bi-people"></i>
+  <strong>Shared, public system:</strong> anything you add here can be seen by everyone on this network{% if share_kind == 'copied' %}, and is
+  copied to any new server you share this station with{% endif %}. Don't add anything you aren't willing to share.</div>

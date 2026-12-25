@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% if station_name %}{{ station_name }} - {% endif %}{{ s.title }}</title>
+<style>
+  /* Everything is in this one file on purpose: the pop-up window on a phone
+     must not have to fetch anything else before it can show the page.
+     Look agreed 2026-10-17 (captivelook-20261017); Calls + Info wording added by captivecalls-20261017. */
+  :root { --page: #eef1f5; --card: #ffffff; --ink: #14202e; --soft: #3d4a59; --muted: #4a5868;
+          --line: #d5dbe3; --band: #13294b; --band-ink: #ffffff; --band-soft: #c9d6ea;
+          --go: #0b5cad; --go-ink: #ffffff; --icon: #0b5cad;
+          --note: #fff6e0; --note-ink: #5c4200; --note-icon: #8a6200; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #0f161f; --card: #19232f; --ink: #f1f4f8; --soft: #c3cdd8; --muted: #a9b5c2;
+            --line: #2c3a4a; --band: #0b1a30; --band-soft: #9fb3cc;
+            --go: #5aa9f5; --go-ink: #06121f; --icon: #7dbcf7;
+            --note: #2f2610; --note-ink: #f3dc9e; --note-icon: #e7c35c; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; min-height: 100vh; background: var(--page); color: var(--ink);
+         font: 18px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  header { background: var(--band); color: var(--band-ink); padding: 22px 20px 30px; }
+  .tag { display: flex; align-items: center; font-size: 14px; font-weight: 700;
+         letter-spacing: 0.08em; text-transform: uppercase; color: var(--band-soft); }
+  .logo { display: block; margin: 14px auto 0; height: 64px; width: auto; max-width: 70%; object-fit: contain; border-radius: 10px; }
+  .plate-light { background: #fff; padding: 4px; }
+  .plate-dark { background: #2f383e; padding: 4px; }
+  h1 { margin: 12px 0 0; font-size: 30px; line-height: 1.15; font-weight: 800; text-align: center; text-wrap: balance; }
+  main { margin: -16px 12px 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+         padding: 24px 18px 20px; display: flex; flex-direction: column; }
+  .lead { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--page); color: var(--ink);
+          text-align: center; font-size: 19px; line-height: 1.3; }
+  .lead span { display: block; text-wrap: balance; }
+  .intro { margin: 0; color: var(--soft); text-align: center; }
+  .intro span { display: block; text-wrap: balance; }
+  .intro strong { color: var(--ink); }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  li { display: flex; align-items: flex-start; }
+  li svg { flex: none; stroke: var(--icon); }
+  .note { display: flex; padding: 12px 14px; border-radius: 10px; background: var(--note);
+          color: var(--note-ink); font-size: 16px; line-height: 1.4; }
+  .note svg { flex: none; stroke: var(--note-icon); }
+  form { margin: 0; }
+  button { display: block; width: 100%; min-height: 64px; padding: 14px 18px; border: 0; border-radius: 12px;
+           background: var(--go); color: var(--go-ink); font: inherit; font-size: 21px; font-weight: 700; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .help { margin: 18px 20px 24px; font-size: 15px; color: var(--muted); text-align: center; }
+  svg { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* 2026-10-19: spacing by margins, not flex gap (iPhones/iPads before iOS 14.1 and older Android ignore gap). */
+  .tag > svg { margin-right: 10px; }
+  .tag .wifi { font-weight: 400; opacity: .85; }
+  .later { margin: 10px 0 0; text-align: center; font-size: 16px; color: var(--soft); }
+  .place { margin: 12px 0 0; font-size: 30px; line-height: 1.15; font-weight: 800; text-align: center; text-wrap: balance; }
+  .place + .sub, h1 + .sub { margin: 4px 0 0; font-size: 17px; font-weight: 600; text-align: center; }
+  main > *:not(:first-child) { margin-top: 20px; }
+  ul > li:not(:first-child) { margin-top: 14px; }
+  li > svg { margin-right: 12px; }
+  .note > svg { margin-right: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag">
+    <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path d="M12 20v-9"/><circle cx="12" cy="9" r="1.6"/><path d="M8.5 5.5a5 5 0 0 0 0 7"/><path d="M15.5 5.5a5 5 0 0 1 0 7"/><path d="M5.6 2.8a9 9 0 0 0 0 12.4"/><path d="M18.4 2.8a9 9 0 0 1 0 12.4"/></svg>
+    <span>{{ project }}{% if calls %}<br><span class="wifi">Calls + Info Wi-Fi</span>{% endif %}</span>
+  </div>
+  {# 22 Nov 2026: the line under the name is the Wi-Fi the phone joined, when the server knows it (wifi_label) #}
+  {% if logo %}<img class="logo plate-{{ plate }}" src="{{ logo }}" alt="">{% endif %}
+  {% if station_name %}<h1 class="place">{{ station_name }}</h1>{% if joined %}<p class="sub">{{ joined }}</p>{% elif 'shelter' not in station_name|lower %}<p class="sub">{{ s.title }}</p>{% endif %}{% else %}<h1>{{ s.title }}</h1>{% if joined %}<p class="sub">{{ joined }}</p>{% endif %}{% endif %}
+</header>
+<main>
+  {# First thing: say that "No internet" is expected, so nobody thinks it is broken (wellbeing guidance; the owner, 26 Oct). #}
+  {% if calls %}
+  <p class="lead"><span>Websites won't open on this Wi-Fi.</span> <span><strong>That's expected</strong>: it is kept clear for calls and texts.</span></p>
+  <p class="intro"><span>Run by volunteer radio operators. Use it for <strong>calls and texts</strong>, and you can:</span></p>
+  {% else %}
+  <p class="lead"><span>Your phone will say <strong>"No internet"</strong>.</span> <span><strong>That's expected here.</strong> Nothing is broken.</span></p>
+  <p class="intro"><span>Run by volunteer radio operators. Here is what works:</span></p>
+  {% endif %}
+  <ul>
+    {% for key, text in works %}<li><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">{% if key == 'message' %}<path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/>{% elif key == 'library' %}<path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/>{% else %}<path d="M4 4h16v13H7l-3 3z"/><path d="M8 9h8"/><path d="M8 13h5"/>{% endif %}</svg><span>{{ text }}</span></li>
+    {% endfor %}
+  </ul>
+  <div class="note">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5v.01"/></svg>
+    {% if calls %}<span><strong>Turn on Wi-Fi Calling.</strong> iPhone: Settings &rsaquo; Phone &rsaquo; Wi-Fi Calling. Android: Settings &rsaquo; Connections (or Network) &rsaquo; Wi-Fi Calling. When it's on, you'll see "Wi-Fi" next to your carrier's name.</span>{% else %}<span>If your phone asks, choose "Stay connected" to keep using these pages.</span>{% endif %}
+  </div>
+  {# 26 Nov 2026: over Wi-Fi calling a 911 call may carry the address saved with the carrier, not the shelter #}
+  {% if calls %}<div class="note">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 9v5"/><path d="M12 17v.01"/></svg>
+    <span><strong>Calling 911?</strong> Tell them where you are. Over Wi-Fi your phone may send your home address, not this shelter.</span>
+  </div>{% endif %}
+  <form method="post" action="/captive/release">
+    <button type="submit">{{ s.button }}</button>
+  </form>
+  {# 22 Nov 2026: how to come back later (an iPhone's pop-up window closes with Done) #}
+  <p class="later">Later, open your browser and type <strong>{{ s.site_name }}</strong></p>
+</main>
+<p class="help">Need help? Ask for the ham radio table.</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,9 @@
+[Unit]
+Description=KJ6TTN station link: this station's own 169.254 address, so other stations can reach it offline
+After=network.target
+
+[Service]
+Type=oneshot
+Environment=KJ6TTN_DATA=@DATA@
+Environment=KJ6TTN_APP=@APP@
+ExecStart=/usr/bin/python3 /usr/local/lib/kj6ttn/kj6ttn-stationlink

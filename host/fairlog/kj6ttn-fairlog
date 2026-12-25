@@ -1,0 +1,1258 @@
+#!/usr/bin/env python3
+"""kj6ttn-fairlog - the day recorder for a public event (built for the 24 Oct 2026 street fair).
+
+Switched on for a day, it writes one line a minute of COUNTS ONLY, so the day can be studied afterwards:
+  - devices on each kit network (from the kit's DHCP leases), new devices, device kinds (from the name a
+    phone gives itself, never kept);
+  - the welcome pop-up: phones asking, pop-ups shown, Continue tapped;
+  - page visits by area, response times (median and 95th percentile), errors, data sent;
+  - data moved on each network (the kit's network interfaces);
+  - processor, temperatures, memory, disk, open connections;
+  - internet (Starlink) up/down and its delay;
+  - the access point, read from the kit's UniFi controller with a view-only account: clients per radio,
+    channel busy %, satisfaction, signal;
+  - netwatch problems and container restarts;
+  - notes typed by the operator (power readings, observations).
+
+Privacy: no names, no form contents, no addresses are written.  Devices are counted by a scrambled ID made
+with a random key that exists only while recording and is deleted at stop (so IDs can't be traced later).
+nginx writes one short line per request (with the kit address the request came from) to
+data/fairlog/nginx/fair.log; this program reads it each minute and keeps only counts.  stop deletes that
+file and the key.  (nginx's normal container log holds addresses as it always has.)
+
+    sudo kj6ttn-fairlog start [--until 23:59]   start recording (stops itself at --until, default midnight)
+    sudo kj6ttn-fairlog stop                   stop now (deletes the key)
+    kj6ttn-fairlog status                      is it on, last minute's figures
+    sudo kj6ttn-fairlog note "12.8 V 3.1 A"    add a timestamped note
+    sudo kj6ttn-fairlog set-unifi              store the controller's view-only account (asks; root-only file)
+    sudo kj6ttn-fairlog report [YYYY-MM-DD]    write the day's report (HTML with charts)
+    kj6ttn-fairlog tick                        one minute's sample (run by the systemd timer)
+
+From the Manager (2026-10-27, eventlog-20261027): System > Event recorder writes
+data/forms/submissions/manager/eventlog/request.json (start / stop / note); the next tick (within a minute)
+carries it out.  This program writes status.json there for the card, and when a recording stops (by hand,
+from the Manager, or at its end time) it writes the recording's report into eventlog/reports/; the newest
+2 reports are kept, older ones are removed.
+
+Settings: /etc/kj6ttn/fairlog.conf (KEY=value): DATA (the server's data folder), LAN1, LAN2, and optional
+NETS (this station's networks: name:address/size[:interface], comma separated; default the kit's) and
+UNIFI_URL (the controller, used with netwatch's view-only account when set-unifi was never run).
+Python standard library only.
+"""
+import glob
+import hashlib
+import html
+import http.cookiejar
+import ipaddress
+import json
+import os
+import re
+import secrets
+import ssl
+import stat
+import statistics
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import datetime, timedelta
+
+CONF = os.environ.get('FAIRLOG_CONF', '/etc/kj6ttn/fairlog.conf')
+UNIFI_CONF = os.environ.get('FAIRLOG_UNIFI_CONF', '/etc/kj6ttn/fairlog-unifi.json')
+LEASES = os.environ.get('FAIRLOG_LEASES', '/var/lib/misc/kj6ttn-kit.leases')
+PROC = os.environ.get('FAIRLOG_PROC', '/proc')
+SYS = os.environ.get('FAIRLOG_SYS', '/sys')
+DOCKER = os.environ.get('FAIRLOG_DOCKER', 'docker')
+PING_HOST = os.environ.get('FAIRLOG_PING', '1.1.1.1')
+
+# The kit's networks (setup/kit_network.py).  Interface names: LAN2 itself is the untagged devices network.
+NETS = [('devices', '192.168.223.0/24', 'LAN2'), ('ops', '192.168.210.0/24', 'kit-ops'),
+        ('info', '192.168.212.0/22', 'kit-info'), ('calling', '192.168.216.0/22', 'kit-call')]
+NET_OBJS = [(n, ipaddress.ip_network(c)) for n, c, _ in NETS]
+KEEP_REPORTS = 2
+CFG = {}
+
+
+def apply_nets(cfg):
+    """NETS=info:192.168.212.0/22:kit-info,calling:192.168.216.0/22 (2026-10-27, for the QTH)."""
+    global NETS, NET_OBJS
+    spec = (cfg.get('NETS') or '').strip()
+    if not spec:
+        return
+    out = []
+    for part in spec.split(','):
+        f = [x.strip() for x in part.split(':')]
+        if len(f) < 2 or not re.match(r'^[a-z][a-z0-9_-]{0,19}$', f[0]):
+            continue
+        try:
+            ipaddress.ip_network(f[1])
+        except ValueError:
+            continue
+        out.append((f[0], f[1], f[2] if len(f) > 2 else ''))
+    if out:
+        NETS = out
+        NET_OBJS = [(n, ipaddress.ip_network(c)) for n, c, _ in NETS]
+
+# Page areas, in order: the first match wins.
+AREAS = [('popup', r'^/captive/'), ('forms', r'^/forms(-public)?/'), ('library', r'^/resources/'),
+         ('info', r'^/info/'), ('media', r'^/media/'), ('recovery', r'^/recovery/'), ('files', r'^/filebrowser/'),
+         ('pat', r'^/pat/'), ('weather', r'^/weather'), ('noaa', r'^/noaa/'), ('admin', r'^/(admin|protected)'),
+         ('site', r'.')]
+AREA_RES = [(a, re.compile(p)) for a, p in AREAS]
+KIND_RES = [('apple', re.compile(r'(?i)iphone|ipad|ipod|macbook|imac|apple')),
+            ('android', re.compile(r'(?i)android|galaxy|pixel|samsung|sm-|moto|oneplus|redmi|xiaomi|oppo|huawei')),
+            ('windows', re.compile(r'(?i)desktop-|laptop-|windows|^pc-')),
+            ('chromebook', re.compile(r'(?i)chromebook')),
+            ('linux', re.compile(r'(?i)raspberry|ubuntu|linux'))]
+
+
+# --- small helpers ---------------------------------------------------------------------------------------
+
+def now():
+    return datetime.now()
+
+
+def read_conf():
+    cfg = {'DATA': '/home/kj6ttn/docker/auxcomm/data', 'LAN1': 'enp1s0', 'LAN2': 'enp2s0'}
+    try:
+        for line in open(CONF):
+            line = line.strip()
+            if line and not line.startswith('#') and '=' in line:
+                k, v = line.split('=', 1)
+                cfg[k.strip()] = v.strip().strip('"')
+    except OSError:
+        pass
+    return cfg
+
+
+def paths(cfg):
+    _STOP[:] = [os.path.abspath(cfg['DATA']), '/']
+    base = os.path.join(cfg['DATA'], 'fairlog')
+    pub = os.path.join(cfg['DATA'], 'info', '.fairlog')   # served at /fairlog/ to ops and devices only
+    return {'base': base, 'pub': pub, 'state': os.path.join(base, 'state.json'),
+            'key': os.path.join(base, '.key'), 'on': os.path.join(base, 'ON'),
+            'notes': os.path.join(base, 'notes.jsonl'),
+            'mgr': os.path.join(cfg['DATA'], 'forms', 'submissions', 'manager', 'eventlog')}
+
+
+# --- files, never through a link (security read 8 Nov 2026, H4) ----------------------------------------------
+# This runs as root, and some of its folders are shared with Docker containers (nginx writes fair.log; the
+# Manager and others can write manager/eventlog).  So a folder that is (or sits under) a link is refused, files
+# are opened with O_NOFOLLOW, and modes and owners are set on the open file, never by name.
+NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
+_STOP = ['/']
+
+
+def _no_links(folder):
+    p = os.path.abspath(folder)
+    while p not in _STOP:
+        if os.path.islink(p):
+            raise OSError('refusing a linked folder: %s' % p)
+        parent = os.path.dirname(p)
+        if parent == p:
+            break
+        p = parent
+
+
+def _makedirs(folder, mode=0o777):
+    _no_links(folder)
+    os.makedirs(folder, mode=mode, exist_ok=True)
+    _no_links(folder)
+
+
+def _plain_file(fd):
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink > 1:
+        os.close(fd)
+        raise OSError('refusing something that is not a plain file')
+    return st
+
+
+def read_bytes(path):
+    _no_links(os.path.dirname(path))
+    fd = os.open(path, os.O_RDONLY | NOFOLLOW)
+    _plain_file(fd)
+    with os.fdopen(fd, 'rb') as f:
+        return f.read()
+
+
+def read_text(path):
+    return read_bytes(path).decode('utf-8', 'replace')
+
+
+def _owner_of(folder):
+    """The owner of a folder (not followed), or None."""
+    try:
+        st = os.lstat(folder)
+    except OSError:
+        return None
+    return (st.st_uid, st.st_gid) if stat.S_ISDIR(st.st_mode) else None
+
+
+def write_file(path, data, mode=0o640, owner=None):
+    """The whole file, written to a new .tmp beside it and renamed into place; owner = (uid, gid) or None."""
+    _makedirs(os.path.dirname(path))
+    tmp = path + '.tmp'
+    try:
+        os.unlink(tmp)                              # a left-over (or a planted link): gone, never followed
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW, 0o600)
+    try:
+        os.write(fd, data.encode('utf-8') if isinstance(data, str) else data)
+        os.fchmod(fd, mode)
+        if owner:
+            try:
+                os.fchown(fd, owner[0], owner[1])
+            except OSError:
+                pass
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+
+
+def load(path, default):
+    try:
+        return json.loads(read_bytes(path))
+    except (OSError, ValueError):
+        return default
+
+
+def save(path, data, mode=0o640, owner=None):
+    write_file(path, json.dumps(data, separators=(',', ':')), mode, owner)
+
+
+def append(path, record):
+    _makedirs(os.path.dirname(path))
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | NOFOLLOW, 0o640)
+    _plain_file(fd)
+    with os.fdopen(fd, 'a') as f:
+        f.write(json.dumps(record, separators=(',', ':')) + '\n')
+
+
+def empty_file(path):
+    """Empty a file in place (nginx keeps it open), never through a link."""
+    _no_links(os.path.dirname(path))
+    fd = os.open(path, os.O_WRONLY | NOFOLLOW)
+    size = _plain_file(fd).st_size
+    try:
+        if size:
+            os.ftruncate(fd, 0)
+    finally:
+        os.close(fd)
+
+
+def make_key(path):
+    _makedirs(os.path.dirname(path))
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW, 0o600)
+    key = secrets.token_bytes(32)
+    try:
+        os.write(fd, key)
+        os.fchmod(fd, 0o600)
+    finally:
+        os.close(fd)
+    return key
+
+
+def net_of(addr):
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return 'other'
+    for name, net in NET_OBJS:
+        if ip in net:
+            return name
+    return 'other'
+
+
+def scramble(key, text):
+    return hashlib.sha256(key + text.encode()).hexdigest()[:16]
+
+
+def pct(values, p):
+    if not values:
+        return None
+    v = sorted(values)
+    k = (len(v) - 1) * p / 100.0
+    lo, hi = int(k), min(int(k) + 1, len(v) - 1)
+    return round(v[lo] + (v[hi] - v[lo]) * (k - lo), 3)
+
+
+def run(cmd, timeout=20):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+# --- sources ---------------------------------------------------------------------------------------------
+
+def read_leases(key, at):
+    """Active DHCP leases per network; scrambled IDs; device kinds.  The lease file: expiry mac ip name id."""
+    per, kinds, ids = {n: 0 for n, _, _ in NETS}, {}, {}
+    try:
+        lines = open(LEASES).read().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        try:
+            expiry = int(parts[0])
+        except ValueError:
+            continue
+        if expiry and expiry < at:
+            continue
+        net = net_of(parts[2])
+        if net not in per:
+            continue
+        per[net] += 1
+        kind = 'other'
+        for k, rx in KIND_RES:
+            if rx.search(parts[3]):
+                kind = k
+                break
+        kinds[kind] = kinds.get(kind, 0) + 1
+        ids[scramble(key, parts[1].lower())] = net
+    return {'per_net': per, 'kinds': kinds, 'ids': ids}
+
+
+def read_ifaces(cfg):
+    names = {'internet': cfg['LAN1'], 'devices': cfg['LAN2'], 'ops': 'kit-ops', 'info': 'kit-info',
+             'calling': 'kit-call'}
+    out = {}
+    try:
+        for line in open(os.path.join(PROC, 'net', 'dev')).read().splitlines()[2:]:
+            name, rest = line.split(':', 1)
+            f = rest.split()
+            out[name.strip()] = (int(f[0]), int(f[8]))      # bytes received, bytes sent (by the server)
+    except (OSError, ValueError, IndexError):
+        return {}
+    return {label: out[dev] for label, dev in names.items() if dev in out}
+
+
+def read_cpu():
+    try:
+        f = open(os.path.join(PROC, 'stat')).readline().split()[1:]
+        vals = [int(x) for x in f]
+        idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+        return sum(vals), idle
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def read_system(cfg):
+    s = {}
+    try:
+        s['load'] = [float(x) for x in open(os.path.join(PROC, 'loadavg')).read().split()[:3]]
+    except (OSError, ValueError):
+        pass
+    try:
+        mem = {}
+        for line in open(os.path.join(PROC, 'meminfo')):
+            k, v = line.split(':', 1)
+            mem[k] = int(v.split()[0])
+        s['mem_avail_mb'] = mem.get('MemAvailable', 0) // 1024
+        s['mem_total_mb'] = mem.get('MemTotal', 0) // 1024
+    except (OSError, ValueError):
+        pass
+    temps = []
+    for p in glob.glob(os.path.join(SYS, 'class', 'thermal', 'thermal_zone*', 'temp')) + \
+            glob.glob(os.path.join(SYS, 'class', 'hwmon', 'hwmon*', 'temp*_input')):
+        try:
+            t = int(open(p).read().strip()) / 1000.0
+            if 0 < t < 130:
+                temps.append(t)
+        except (OSError, ValueError):
+            pass
+    if temps:
+        s['temp_max_c'] = round(max(temps), 1)
+    try:
+        st = os.statvfs(cfg['DATA'])
+        s['disk_free_gb'] = round(st.f_bavail * st.f_frsize / 1e9, 1)
+    except OSError:
+        pass
+    try:
+        s['conntrack'] = int(open(os.path.join(PROC, 'sys', 'net', 'netfilter', 'nf_conntrack_count')).read())
+    except (OSError, ValueError):
+        pass
+    return s
+
+
+def ping():
+    r = run(['ping', '-n', '-c', '3', '-i', '0.3', '-W', '2', PING_HOST], timeout=10)
+    if not r:
+        return {'up': None}
+    loss = re.search(r'(\d+)% packet loss', r.stdout)
+    avg = re.search(r'= [\d.]+/([\d.]+)/', r.stdout)
+    return {'up': r.returncode == 0, 'loss_pct': int(loss.group(1)) if loss else None,
+            'ms': float(avg.group(1)) if avg else None}
+
+
+def read_nginx(P, st, key, day):
+    """nginx's new FAIRLOG lines since the last minute (nginx.conf, log_format fairlog, written to
+    data/fairlog/nginx/fair.log).  Reads from where it stopped last time; starts the file again each day
+    or past 50 MB (rename, then nginx reopens its log).  The addresses in it are scrambled at once and
+    only counts are written anywhere else."""
+    path = os.path.join(P['base'], 'nginx', 'fair.log')
+    try:
+        _no_links(os.path.dirname(path))
+        fd = os.open(path, os.O_RDONLY | NOFOLLOW)
+        size = _plain_file(fd).st_size
+    except OSError:
+        return None
+    off = st.get('nginx_off', 0)
+    if off > size:                                  # the file was started again
+        off = 0
+    with os.fdopen(fd, 'rb') as f:
+        f.seek(off)
+        data = f.read(size - off)
+    # only whole lines
+    cut = data.rfind(b'\n') + 1
+    st['nginx_off'] = off + cut
+    rows = []
+    for line in data[:cut].decode('utf-8', 'replace').splitlines():
+        if not line.startswith('FAIRLOG\t'):
+            continue
+        f = line.split('\t')
+        if len(f) < 12:
+            continue
+        try:
+            rows.append({'t': float(f[1]), 'net': net_of(f[2]), 'id': scramble(key, f[2]), 'srv': f[3],
+                         'method': f[5], 'uri': f[6], 'status': int(f[7]), 'bytes': int(f[8] or 0),
+                         'rt': float(f[9] or 0), 'ua': f[11]})
+        except ValueError:
+            continue
+    if st.get('nginx_day') != day or st['nginx_off'] > 50 * 1000 * 1000:
+        try:
+            _no_links(os.path.dirname(path))
+            os.replace(path, path + '.1')
+            run([DOCKER, 'exec', 'nginx', 'nginx', '-s', 'reopen'])
+        except OSError:
+            pass
+        st['nginx_off'], st['nginx_day'] = 0, day
+    return rows
+
+
+def summarize_visits(rows):
+    if rows is None:
+        return None
+    out = {'requests': sum(1 for r in rows if r['srv'] != '_'), 'by_area': {}, 'by_net': {}, 'ua': {}, 'status': {'2xx': 0, '3xx': 0, '4xx': 0,
+           '5xx': 0}, 'bytes': 0, 'popup': {'asked': 0, 'shown': 0, 'tapped': 0}, 'visitors': 0}
+    times, visitors = [], set()
+    for r in rows:
+        if r['srv'] == '_':                       # the captive server: a phone's "is there internet?" check
+            out['popup']['asked'] += 1
+            continue
+        area = next(a for a, rx in AREA_RES if rx.search(r['uri']))
+        if r['uri'].startswith('/captive/welcome'):
+            out['popup']['shown'] += 1
+        elif r['uri'].startswith('/captive/release'):
+            out['popup']['tapped'] += 1
+        elif r['uri'].startswith('/captive/api'):
+            out['popup']['asked'] += 1
+        out['by_area'][area] = out['by_area'].get(area, 0) + 1
+        out['by_net'][r['net']] = out['by_net'].get(r['net'], 0) + 1
+        out['ua'][r['ua']] = out['ua'].get(r['ua'], 0) + 1
+        cls = '%dxx' % (r['status'] // 100) if 200 <= r['status'] < 600 else '5xx'
+        out['status'][cls] = out['status'].get(cls, 0) + 1
+        out['bytes'] += r['bytes']
+        if area != 'popup' and r['status'] < 400:
+            times.append(r['rt'])
+        if r['net'] in ('info', 'calling', 'ops'):
+            visitors.add(r['id'])
+    out['visitors'] = len(visitors)
+    out['visitor_ids'] = sorted(visitors)
+    out['rt_median_ms'] = round(statistics.median(times) * 1000) if times else None
+    out['rt_p95_ms'] = round(pct(times, 95) * 1000) if times else None
+    out['rt_max_ms'] = round(max(times) * 1000) if times else None
+    return out
+
+
+def captive_shown(rows):
+    """Pop-ups shown: a phone on a welcome network whose check got the welcome page (not the success
+    answer).  The captive server answers the check itself; nginx logs the size: the welcome page is big."""
+    n = 0
+    for r in rows or []:
+        if r['srv'] == '_' and r['net'] in ('info', 'calling') and r['bytes'] > 600:
+            n += 1
+    return n
+
+
+class Unifi:
+    """The kit's UniFi Network Application (classic API, /api/...), or UniFi OS (/proxy/network/...)."""
+
+    def __init__(self, conf):
+        self.base = conf.get('url', 'https://192.168.223.1:8443').rstrip('/')
+        self.user, self.pw = conf.get('user', ''), conf.get('password', '')
+        self.site = conf.get('site', 'default')
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE                # the controller's own self-signed certificate, on the kit
+        self.jar = http.cookiejar.CookieJar()
+        self.op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx),
+                                              urllib.request.HTTPCookieProcessor(self.jar))
+        self.prefix = ''
+        self.csrf = ''
+
+    def _req(self, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(self.base + path, data=data, headers={'Content-Type': 'application/json'})
+        if self.csrf:
+            req.add_header('X-CSRF-Token', self.csrf)
+        with self.op.open(req, timeout=15) as r:
+            tok = r.headers.get('X-CSRF-Token')
+            if tok:
+                self.csrf = tok
+            return json.loads(r.read() or b'{}')
+
+    def login(self):
+        try:
+            self._req('/api/login', {'username': self.user, 'password': self.pw})
+            self.prefix = ''
+        except Exception:
+            self._req('/api/auth/login', {'username': self.user, 'password': self.pw})
+            self.prefix = '/proxy/network'
+
+    def get(self, what):
+        return self._req('%s/api/s/%s/%s' % (self.prefix, self.site, what)).get('data', [])
+
+
+def read_unifi(key=None):
+    conf = load(UNIFI_CONF, None)
+    if not conf and CFG.get('DATA'):                # 2026-10-27: the station's netwatch account (view only)
+        nw = load(os.path.join(CFG['DATA'], 'netwatch', 'unifi.json'), None)
+        if nw and nw.get('user'):
+            conf = {'url': CFG.get('UNIFI_URL') or 'https://192.168.208.1', 'user': nw['user'],
+                    'password': nw.get('password', ''), 'site': CFG.get('UNIFI_SITE') or 'default'}
+    if not conf:
+        return {'state': 'not set up (sudo kj6ttn-fairlog set-unifi)'}
+    try:
+        u = Unifi(conf)
+        u.login()
+        devices, clients = u.get('stat/device'), u.get('stat/sta')
+    except Exception as e:                          # noqa: BLE001 - any failure is reported, never fatal
+        return {'state': 'error: %s' % str(e)[:120]}
+    radios = []
+    for d in devices:
+        for r in d.get('radio_table_stats', []) or []:
+            radios.append({'ap': d.get('name') or d.get('model', 'ap'), 'band': {'ng': '2.4', 'na': '5',
+                           '6e': '6'}.get(r.get('radio'), r.get('radio')), 'channel': r.get('channel'),
+                           'clients': r.get('num_sta'), 'busy_pct': r.get('cu_total'),
+                           'satisfaction': r.get('satisfaction'), 'tx_retries_pct': r.get('tx_retries')})
+    by_wifi, signals, ids = {}, [], []
+    for c in clients:
+        if c.get('is_wired'):
+            continue
+        w = c.get('essid') or '?'
+        by_wifi[w] = by_wifi.get(w, 0) + 1
+        if key and c.get('mac'):
+            ids.append(scramble(key, str(c['mac']).lower()))
+        if isinstance(c.get('signal'), (int, float)):
+            signals.append(c['signal'])
+    return {'state': 'ok', 'radios': radios, 'clients_by_wifi': by_wifi, 'clients': sum(by_wifi.values()),
+            'signal_median_dbm': round(statistics.median(signals)) if signals else None,
+            'signal_worst_dbm': min(signals) if signals else None,
+            'ap_up': [d.get('name') or d.get('model') for d in devices if d.get('state') == 1], '_ids': ids}
+
+
+def read_containers():
+    r = run([DOCKER, 'ps', '-a', '--format', '{{.Names}}\t{{.State}}\t{{.Status}}'])
+    if not r or r.returncode:
+        return None
+    out = {}
+    for line in r.stdout.splitlines():
+        f = line.split('\t')
+        if len(f) >= 3:
+            out[f[0]] = {'state': f[1], 'unhealthy': '(unhealthy)' in f[2]}
+    ids = run([DOCKER, 'inspect', '-f', '{{.Name}}\t{{.RestartCount}}'] + list(out))
+    if ids and ids.returncode == 0:
+        for line in ids.stdout.splitlines():
+            f = line.split('\t')
+            if len(f) == 2 and f[0].lstrip('/') in out:
+                out[f[0].lstrip('/')]['restarts'] = int(f[1] or 0)
+    return out
+
+
+def read_netwatch(cfg):
+    st = load(os.path.join(cfg['DATA'], 'forms', 'submissions', 'manager', 'netwatch', 'status.json'), None)
+    if not st:
+        return None
+    return {'problems': [p.get('what', p.get('key')) for p in st.get('problems', [])][:10],
+            'open_incidents': len(st.get('open_incidents', []))}
+
+
+# --- one minute ------------------------------------------------------------------------------------------
+
+def tick(cfg):
+    P = paths(cfg)
+    handle_request(cfg)
+    try:
+        return _tick(cfg, P)
+    finally:
+        write_mgr_status(cfg)
+
+
+def _tick(cfg, P):
+    on = load(P['on'], None)
+    if not on:
+        fair = os.path.join(P['base'], 'nginx', 'fair.log')
+        try:                                        # not recording: keep nothing nginx wrote
+            empty_file(fair)
+        except OSError:
+            pass
+        return 0
+    t = now()
+    if on.get('until') and t.strftime('%Y-%m-%d %H:%M') >= on['until']:
+        stop(cfg, reason='reached %s' % on['until'])
+        return 0
+    try:
+        key = read_bytes(P['key'])
+    except OSError:
+        key = make_key(P['key'])
+    st = load(P['state'], {})
+    at = time.time()
+    since = st.get('last_at', at - 60)
+    day = t.strftime('%Y-%m-%d')
+    if st.get('day') != day:                       # a new day: counters start again
+        st = {'day': day, 'seen': {}, 'visitors': [], 'totals': {}}
+    rec = {'at': t.strftime('%Y-%m-%dT%H:%M:%S'), 'secs': round(at - since)}
+
+    leases = read_leases(key, int(at))
+    if leases is not None:
+        new = {}
+        for i, net in leases['ids'].items():
+            if i not in st['seen']:
+                st['seen'][i] = net
+                new[net] = new.get(net, 0) + 1
+        rec['devices'] = leases['per_net']
+        rec['devices_new'] = new
+        rec['device_kinds'] = leases['kinds']
+        rec['devices_seen_today'] = len(st['seen'])
+
+    rows = read_nginx(P, st, key, day)
+    v = summarize_visits(rows)
+    if v is not None:
+        v['popup']['shown'] += captive_shown(rows)
+        known = set(st.get('visitors', []))
+        known.update(v.pop('visitor_ids'))
+        st['visitors'] = sorted(known)
+        v['visitors_today'] = len(known)
+        rec['visits'] = v
+
+    ifs = read_ifaces(cfg)
+    prev = st.get('ifs', {})
+    if ifs:
+        rec['bytes'] = {k: {'in': max(0, ifs[k][0] - prev[k][0]), 'out': max(0, ifs[k][1] - prev[k][1])}
+                        for k in ifs if k in prev}
+        st['ifs'] = ifs
+    cpu = read_cpu()
+    sysd = read_system(cfg)
+    if cpu and st.get('cpu'):
+        dt, di = cpu[0] - st['cpu'][0], cpu[1] - st['cpu'][1]
+        if dt > 0:
+            sysd['cpu_pct'] = round(100.0 * (dt - di) / dt, 1)
+    if cpu:
+        st['cpu'] = cpu
+    rec['system'] = sysd
+    rec['internet'] = ping()
+    rec['wifi'] = read_unifi(key)
+    wids = rec['wifi'].pop('_ids', None) or []
+    if leases is None and rec['wifi'].get('state') == 'ok':
+        # 2026-10-27: a station whose Wi-Fi addresses are handed out by its router (the QTH): devices per
+        # Wi-Fi name from the controller instead of the kit's lease file.
+        new = {}
+        for i in wids:
+            if i not in st['seen']:
+                st['seen'][i] = 'wifi'
+                new['wifi'] = new.get('wifi', 0) + 1
+        rec['devices'] = dict(rec['wifi'].get('clients_by_wifi') or {})
+        rec['devices_new'] = new
+        rec['devices_seen_today'] = len(st['seen'])
+    cons = read_containers()
+    if cons is not None:
+        old = st.get('restarts', {})
+        rec['containers'] = {'not_running': sorted(n for n, c in cons.items() if c['state'] != 'running'
+                                                   and not n.startswith('kiwix_server_programming')),
+                             'unhealthy': sorted(n for n, c in cons.items() if c['unhealthy']),
+                             'restarted': sorted(n for n, c in cons.items()
+                                                 if c.get('restarts', 0) > old.get(n, c.get('restarts', 0)))}
+        st['restarts'] = {n: c.get('restarts', 0) for n, c in cons.items()}
+    nw = read_netwatch(cfg)
+    if nw is not None:
+        rec['netwatch'] = nw
+
+    # running totals for the day
+    tot = st.setdefault('totals', {})
+    vv = rec.get('visits') or {}
+    for k in ('requests', 'bytes'):
+        tot[k] = tot.get(k, 0) + (vv.get(k) or 0)
+    for k in ('asked', 'shown', 'tapped'):
+        tot['popup_' + k] = tot.get('popup_' + k, 0) + ((vv.get('popup') or {}).get(k) or 0)
+    tot['errors_5xx'] = tot.get('errors_5xx', 0) + ((vv.get('status') or {}).get('5xx') or 0)
+    devs = sum((rec.get('devices') or {}).values())
+    if devs >= tot.get('devices_peak', 0):
+        tot['devices_peak'], tot['devices_peak_at'] = devs, rec['at'][11:16]
+    if sysd.get('temp_max_c') and sysd['temp_max_c'] >= tot.get('temp_peak_c', 0):
+        tot['temp_peak_c'], tot['temp_peak_at'] = sysd['temp_max_c'], rec['at'][11:16]
+    if rec['internet'].get('up') is False:
+        tot['internet_down_min'] = tot.get('internet_down_min', 0) + 1
+    tot['minutes'] = tot.get('minutes', 0) + 1
+
+    append(os.path.join(P['base'], '%s.jsonl' % day), rec)
+    st['last_at'] = at
+    save(P['state'], st, 0o600)
+    summary = {'recording': True, 'until': on.get('until'), 'started': on.get('started'), 'last': rec,
+               'today': tot, 'devices_seen_today': len(st['seen']), 'visitors_today': len(st.get('visitors', [])),
+               'notes': tail_notes(P, 5)}
+    save(os.path.join(P['pub'], 'latest.json'), summary, 0o644)
+    return 0
+
+
+def tail_notes(P, n):
+    try:
+        return [json.loads(l) for l in read_text(P['notes']).splitlines()[-n:]]
+    except (OSError, ValueError):
+        return []
+
+
+# --- commands --------------------------------------------------------------------------------------------
+
+def parse_until(until, t=None):
+    """'HH:MM' (today, or tomorrow if already past) or 'YYYY-MM-DD HH:MM', at most 3 days ahead; None if not."""
+    t = t or now()
+    try:
+        if re.match(r'^\d\d:\d\d$', until or ''):
+            u = t.replace(hour=int(until[:2]), minute=int(until[3:]), second=0, microsecond=0)
+            if u <= t:
+                u += timedelta(days=1)
+        elif re.match(r'^\d{4}-\d\d-\d\d[ T]\d\d:\d\d$', until or ''):
+            u = datetime.strptime(until.replace('T', ' '), '%Y-%m-%d %H:%M')
+        else:
+            return None
+    except ValueError:
+        return None
+    if u <= t or u > t + timedelta(days=3):
+        return None
+    return u.strftime('%Y-%m-%d %H:%M')
+
+
+def start(cfg, until=None, by=None):
+    P = paths(cfg)
+    _makedirs(P['base'], mode=0o750)
+    t = now()
+    if not until:
+        until = (t.replace(hour=23, minute=59)).strftime('%Y-%m-%d %H:%M')
+    elif re.match(r'^\d\d:\d\d$', until):
+        u = t.replace(hour=int(until[:2]), minute=int(until[3:]))
+        if u <= t:
+            u += timedelta(days=1)
+        until = u.strftime('%Y-%m-%d %H:%M')
+    if not os.path.lexists(P['key']):
+        make_key(P['key'])
+    on = {'started': t.strftime('%Y-%m-%d %H:%M'), 'until': until}
+    if by:
+        on['by'] = by
+    save(P['on'], on, 0o644)
+    st = load(P['state'], {})
+    st['last_at'] = time.time() - 60
+    save(P['state'], st, 0o600)
+    print('Recording ON until %s. One line a minute in %s/%s.jsonl' % (until, P['base'], t.strftime('%Y-%m-%d')))
+    print('Summary for the ops laptop: http://192.168.208.83/fairlog/latest.json (ops and devices networks only).')
+    if not os.path.exists(UNIFI_CONF):
+        print('Access point figures are off: run  sudo kj6ttn-fairlog set-unifi  to add them.')
+    return 0
+
+
+def stop(cfg, reason='stopped by hand'):
+    P = paths(cfg)
+    was = load(P['on'], None)
+    fair = os.path.join(P['base'], 'nginx', 'fair.log')
+    for p in (P['on'], P['key'], fair + '.1'):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+    try:                                            # nginx keeps the file open: empty it in place
+        empty_file(fair)
+    except OSError:
+        pass
+    st = load(P['state'], {})
+    st['seen'], st['visitors'] = {}, []           # the scrambled IDs go with the key
+    save(P['state'], st, 0o600)
+    latest = load(os.path.join(P['pub'], 'latest.json'), {})
+    latest.update({'recording': False, 'stopped': now().strftime('%Y-%m-%d %H:%M'), 'stop_reason': reason})
+    save(os.path.join(P['pub'], 'latest.json'), latest, 0o644)
+    print('Recording OFF (%s). The key and device IDs are deleted; the counts stay.' % reason)
+    if was:
+        print('Making the report for this recording (a few seconds)...')
+        try:
+            out = session_report(cfg, was, now(), reason)
+        except OSError as e:                        # 8 Nov 2026: e.g. a linked eventlog folder, refused
+            out = None
+            print('The report could not be written (%s). The minutes are kept in %s.' % (e, P['base']))
+        if out:
+            print('Report: %s (also in the Manager: System > Event recorder)' % out)
+    return 0
+
+
+def status(cfg):
+    P = paths(cfg)
+    # 2026-10-24 (street fair): run without sudo it could not read the recorder's (root-only) files and
+    # printed "Recording: off" with old numbers.  Say so plainly instead.
+    if os.geteuid() != 0 and not os.access(os.path.dirname(P['on']) or '.', os.R_OK | os.X_OK):
+        print('Run it with sudo:  sudo kj6ttn-fairlog status')
+        print("(the recorder's files can only be read by the administrator account)")
+        return 1
+    on = load(P['on'], None)
+    latest = load(os.path.join(P['pub'], 'latest.json'), {})
+    print('Recording: %s' % ('ON until %s (since %s)' % (on['until'], on['started']) if on else 'off'))
+    last = latest.get('last') or {}
+    if last:
+        print('Last minute %s: devices %s, visits %s, temp %s C, internet %s' % (
+            last.get('at'), last.get('devices'), (last.get('visits') or {}).get('requests'),
+            (last.get('system') or {}).get('temp_max_c'), (last.get('internet') or {}).get('up')))
+        print('Access point: %s' % (last.get('wifi') or {}).get('state'))
+    print('Today: %s' % json.dumps(latest.get('today', {})))
+    return 0
+
+
+def note(cfg, text, by=None):
+    P = paths(cfg)
+    text = ' '.join(text).strip()[:300]
+    if not text:
+        print('Nothing to note.')
+        return 1
+    rec = {'at': now().strftime('%Y-%m-%dT%H:%M:%S'), 'note': text}
+    if by:
+        rec['by'] = by
+    append(P['notes'], rec)
+    print('Noted.')
+    return 0
+
+
+def set_unifi():
+    import getpass
+    print('The kit controller view-only account (Settings -> Admins & Users -> add admin, local access only,')
+    print('role View Only).  Stored in %s, readable by root only.' % UNIFI_CONF)
+    url = input('Controller address [https://192.168.223.1:8443]: ').strip() or 'https://192.168.223.1:8443'
+    user = input('Username: ').strip()
+    pw = getpass.getpass('Password (not shown): ')
+    conf = {'url': url, 'user': user, 'password': pw, 'site': 'default'}
+    save(UNIFI_CONF, conf, 0o600)
+    try:
+        u = Unifi(conf)
+        u.login()
+        print('OK: the controller answered; %d access point(s), %d client(s) now.' % (
+            len(u.get('stat/device')), len(u.get('stat/sta'))))
+    except Exception as e:                          # noqa: BLE001
+        print('Saved, but the test failed: %s' % str(e)[:200])
+        return 1
+    return 0
+
+
+# --- the day's report ------------------------------------------------------------------------------------
+
+def svg_lines(title, xs, series, unit='', height=180, width=860):
+    """A small line chart: series = [(name, [values or None])].  Plain SVG, no scripts."""
+    vals = [v for _, s in series for v in s if isinstance(v, (int, float))]
+    if not xs or not vals:
+        return '<h3>%s</h3><p class="muted">No data.</p>' % html.escape(title)
+    lo, hi = min(vals), max(vals)
+    lo = 0 if lo >= 0 else lo * 1.1                 # negative figures (signal in dBm) get their own range
+    top = hi * 1.1 if hi > 0 else 0
+    if top == lo:
+        top = lo + 1
+    pad_l, pad_b, pad_t = 52, 22, 10
+    w, h = width - pad_l - 10, height - pad_b - pad_t
+    n = len(xs)
+    colors = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#0891b2']
+    out = ['<h3>%s</h3><svg viewBox="0 0 %d %d" class="chart" role="img" aria-label="%s">' % (
+        html.escape(title), width, height, html.escape(title))]
+    for i in range(5):
+        y = pad_t + h - h * i / 4
+        out.append('<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" class="grid"/>' % (pad_l, width - 10, y, y))
+        out.append('<text x="%d" y="%.1f" class="ax" text-anchor="end">%s</text>' % (
+            pad_l - 4, y + 4, ('%.0f' % (lo + (top - lo) * i / 4)) + unit))
+    step = max(1, n // 8)
+    for i in range(0, n, step):
+        x = pad_l + w * i / max(1, n - 1)
+        out.append('<text x="%.1f" y="%d" class="ax" text-anchor="middle">%s</text>' % (x, height - 6, xs[i]))
+    for ci, (name, s) in enumerate(series):
+        pts, segs = [], []
+        for i, v in enumerate(s):
+            if isinstance(v, (int, float)):
+                pts.append('%.1f,%.1f' % (pad_l + w * i / max(1, n - 1), pad_t + h - h * (v - lo) / (top - lo)))
+            elif pts:
+                segs.append(pts)
+                pts = []
+        if pts:
+            segs.append(pts)
+        for p in segs:
+            out.append('<polyline fill="none" stroke="%s" stroke-width="1.6" points="%s"/>' % (
+                colors[ci % len(colors)], ' '.join(p)))
+    out.append('</svg><p class="legend">' + ' '.join(
+        '<span style="color:%s">&#9632;</span> %s' % (colors[i % len(colors)], html.escape(nm))
+        for i, (nm, _) in enumerate(series)) + '</p>')
+    return '\n'.join(out)
+
+
+def bucket(recs, minutes=15):
+    """Group minute records into blocks of N minutes (keeps charts readable for a whole day)."""
+    groups = {}
+    for r in recs:
+        t = datetime.strptime(r['at'], '%Y-%m-%dT%H:%M:%S')
+        k = t.replace(minute=t.minute - t.minute % minutes, second=0)
+        groups.setdefault(k, []).append(r)
+    days = {k.date() for k in groups}
+    fmt = '%a %H:%M' if len(days) > 1 else '%H:%M'
+    return [(k.strftime(fmt), groups[k]) for k in sorted(groups)]
+
+
+def report(cfg, day=None):
+    P = paths(cfg)
+    day = day or now().strftime('%Y-%m-%d')
+    src = os.path.join(P['base'], '%s.jsonl' % day)
+    try:
+        recs = [json.loads(l) for l in read_text(src).splitlines() if l.strip()]
+    except OSError:
+        print('No recording for %s (%s).' % (day, src))
+        return 1
+    if not recs:
+        print('The recording for %s is empty.' % day)
+        return 1
+    notes = [n for n in tail_notes(P, 1000) if n.get('at', '').startswith(day)]
+    text = build_page(recs, 'Event day report, %s' % day, notes, src)
+    outp = os.path.join(P['base'], 'report-%s.html' % day)
+    write_file(outp, text, 0o640)
+    pub = os.path.join(P['pub'], 'report.html')
+    write_file(pub, text, 0o644)
+    print('Report: %s\nOn the ops laptop: http://192.168.208.83/fairlog/report.html' % outp)
+    return 0
+
+
+def session_records(P, started, stopped):
+    """The minute lines between two times ('YYYY-MM-DD HH:MM' and a datetime), across days."""
+    try:
+        t0 = datetime.strptime(started, '%Y-%m-%d %H:%M')
+    except (TypeError, ValueError):
+        return []
+    lo, hi = t0.strftime('%Y-%m-%dT%H:%M'), stopped.strftime('%Y-%m-%dT%H:%M:%S')
+    recs, d = [], t0.date()
+    while d <= stopped.date():
+        try:
+            for line in read_text(os.path.join(P['base'], '%s.jsonl' % d.isoformat())).splitlines():
+                if line.strip():
+                    try:
+                        r = json.loads(line)
+                    except ValueError:
+                        continue
+                    if lo <= r.get('at', '') <= hi:
+                        recs.append(r)
+        except OSError:
+            pass
+        d += timedelta(days=1)
+    return recs
+
+
+def _chown_folder(folder, owner):
+    """Give a folder an owner (the Manager's account), on the open folder: a link is refused, never followed."""
+    if not owner:
+        return
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | NOFOLLOW)
+    try:
+        st = os.fstat(fd)
+        if (st.st_uid, st.st_gid) != owner:
+            os.fchown(fd, owner[0], owner[1])
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def mgr_owner(P):
+    """The owner of the Manager's folder (manager/), so the Manager can read what is written for it."""
+    return _owner_of(os.path.dirname(P['mgr']))
+
+
+def mgr_folder(P):
+    _makedirs(os.path.join(P['mgr'], 'reports'))
+    owner = mgr_owner(P)
+    _chown_folder(P['mgr'], owner)
+    _chown_folder(os.path.join(P['mgr'], 'reports'), owner)
+    return P['mgr']
+
+
+def list_reports(P):
+    folder = os.path.join(P['mgr'], 'reports')
+    try:
+        names = sorted((n for n in os.listdir(folder) if re.match(r'^event-\d{8}-\d{4}\.html$', n)), reverse=True)
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        try:
+            st = os.lstat(os.path.join(folder, n))
+        except OSError:
+            continue
+        if not stat.S_ISREG(st.st_mode):
+            continue
+        out.append({'name': n, 'bytes': st.st_size, 'made': datetime.fromtimestamp(st.st_mtime).strftime('%Y-%m-%d %H:%M')})
+    return out
+
+
+def session_report(cfg, was, stopped, reason=''):
+    """The report for one recording, into the Manager's reports folder; keep the newest KEEP_REPORTS."""
+    P = paths(cfg)
+    recs = session_records(P, was.get('started'), stopped)
+    if not recs:
+        print('No minutes were recorded, so there is no report.')
+        return None
+    lo = (was.get('started') or '').replace(' ', 'T')
+    notes = [n for n in tail_notes(P, 5000) if lo <= n.get('at', '') <= stopped.strftime('%Y-%m-%dT%H:%M:%S')]
+    title = 'Event report, %s to %s' % (was.get('started'), stopped.strftime('%Y-%m-%d %H:%M'))
+    extra = 'Started%s; ended: %s.' % (' by %s' % was['by'] if was.get('by') else '', reason or 'stopped')
+    text = build_page(recs, title, notes, 'kj6ttn-fairlog', extra)
+    folder = os.path.join(mgr_folder(P), 'reports')
+    name = 'event-%s.html' % datetime.strptime(was['started'], '%Y-%m-%d %H:%M').strftime('%Y%m%d-%H%M')
+    path = os.path.join(folder, name)
+    write_file(path, text, 0o644, mgr_owner(P))
+    for old in list_reports(P)[KEEP_REPORTS:]:      # The owner, 27 Oct: keep up to 2
+        try:
+            os.remove(os.path.join(folder, old['name']))
+        except OSError:
+            pass
+    append(os.path.join(P['mgr'], 'history.jsonl'), {'at': now().strftime('%Y-%m-%dT%H:%M:%S'),
+                                                     'event': 'report', 'name': name, 'minutes': len(recs)})
+    return path
+
+
+def handle_request(cfg):
+    """One request from the Manager card (request.json), carried out and removed.  Only start, stop and note
+    are understood; everything in it is checked, never passed to a shell."""
+    P = paths(cfg)
+    path = os.path.join(P['mgr'], 'request.json')
+    if not os.path.lexists(path):
+        return None
+    req = load(path, None)
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    if not isinstance(req, dict):
+        return None
+    action = req.get('action')
+    by = re.sub(r'[^A-Za-z0-9 _.@-]', '', str(req.get('by') or '')).strip()[:40] or None
+    result = {'at': now().strftime('%Y-%m-%dT%H:%M:%S'), 'event': action, 'by': by}
+    on = load(P['on'], None)
+    if action == 'start':
+        if on:
+            result['result'] = 'already recording'
+        else:
+            until = parse_until(str(req.get('until') or '')) if req.get('until') else None
+            if req.get('until') and not until:
+                result['result'] = 'end time not understood'
+            else:
+                start(cfg, until, by)
+                result['result'] = 'started'
+    elif action == 'stop':
+        if not on:
+            result['result'] = 'was not recording'
+        else:
+            stop(cfg, reason='stopped from the Manager%s' % (' by %s' % by if by else ''))
+            result['result'] = 'stopped'
+    elif action == 'note':
+        text = str(req.get('text') or '')[:300]
+        result['result'] = 'noted' if text.strip() and note(cfg, [text], by) == 0 else 'empty note'
+    else:
+        result['result'] = 'not understood'
+    try:
+        mgr_folder(P)
+        append(os.path.join(P['mgr'], 'history.jsonl'), result)
+    except OSError:
+        pass
+    return result
+
+
+def write_mgr_status(cfg):
+    """status.json for the Manager card: on or off, the last minute, the day's totals, the reports."""
+    P = paths(cfg)
+    try:
+        folder = mgr_folder(P)
+    except OSError:
+        return
+    on = load(P['on'], None)
+    latest = load(os.path.join(P['pub'], 'latest.json'), {})
+    last = latest.get('last') or {}
+    out = {'updated': now().strftime('%Y-%m-%dT%H:%M:%S'), 'updated_epoch': int(time.time()), 'recording': bool(on),
+           'started': (on or {}).get('started'), 'until': (on or {}).get('until'), 'by': (on or {}).get('by'),
+           'stopped': None if on else latest.get('stopped'), 'stop_reason': None if on else latest.get('stop_reason'),
+           'reports': list_reports(P), 'keep': KEEP_REPORTS, 'unifi': (last.get('wifi') or {}).get('state')}
+    if on and last:
+        out['last'] = {'at': last.get('at'), 'devices': sum((last.get('devices') or {}).values()),
+                       'requests': (last.get('visits') or {}).get('requests'),
+                       'temp_c': (last.get('system') or {}).get('temp_max_c'),
+                       'cpu_pct': (last.get('system') or {}).get('cpu_pct'),
+                       'internet_up': (last.get('internet') or {}).get('up')}
+        out['today'] = latest.get('today', {})
+        out['notes'] = [{'at': n.get('at'), 'note': n.get('note'), 'by': n.get('by')} for n in tail_notes(P, 3)]
+    try:
+        save(os.path.join(folder, 'status.json'), out, 0o644, mgr_owner(P))
+    except OSError:
+        pass
+
+
+def build_page(recs, title, notes, src, extra=''):
+    g5 = bucket(recs, 5)
+    xs = [k for k, _ in g5]
+
+    def mx(group, f):
+        vals = [f(r) for r in group]
+        vals = [v for v in vals if isinstance(v, (int, float))]
+        return max(vals) if vals else None
+
+    def sm(group, f):
+        vals = [f(r) for r in group]
+        vals = [v for v in vals if isinstance(v, (int, float))]
+        return sum(vals) if vals else None
+
+    dev = lambda net: [mx(g, lambda r: (r.get('devices') or {}).get(net)) for _, g in g5]
+    dnames = [n for n, _, _ in NETS if any(n in (r.get('devices') or {}) for r in recs)]
+    dnames += sorted({k for r in recs for k in (r.get('devices') or {})} - set(dnames))
+    charts = [svg_lines('Devices on each network (highest in each 5 minutes)', xs,
+                        [(n, dev(n)) for n in dnames])]
+    charts.append(svg_lines('Welcome pop-up per 5 minutes', xs, [
+        ('phones asking', [sm(g, lambda r: ((r.get('visits') or {}).get('popup') or {}).get('asked')) for _, g in g5]),
+        ('pop-ups shown', [sm(g, lambda r: ((r.get('visits') or {}).get('popup') or {}).get('shown')) for _, g in g5]),
+        ('Continue tapped', [sm(g, lambda r: ((r.get('visits') or {}).get('popup') or {}).get('tapped')) for _, g in g5])]))
+    charts.append(svg_lines('Page visits per 5 minutes', xs, [
+        ('requests', [sm(g, lambda r: (r.get('visits') or {}).get('requests')) for _, g in g5]),
+        ('server errors (5xx)', [sm(g, lambda r: ((r.get('visits') or {}).get('status') or {}).get('5xx')) for _, g in g5])]))
+    charts.append(svg_lines('Page response time (worst minute in each 5)', xs, [
+        ('95th percentile', [mx(g, lambda r: (r.get('visits') or {}).get('rt_p95_ms')) for _, g in g5]),
+        ('median', [mx(g, lambda r: (r.get('visits') or {}).get('rt_median_ms')) for _, g in g5])], ' ms'))
+    mb = lambda net, d: [sm(g, lambda r: (((r.get('bytes') or {}).get(net) or {}).get(d) or 0) / 1e6) for _, g in g5]
+    charts.append(svg_lines('Data sent to each network per 5 minutes (MB)', xs,
+                            [(n, mb(n, 'out')) for n in ('info', 'calling', 'ops', 'devices')]))
+    charts.append(svg_lines('Internet (Starlink) per 5 minutes (MB)', xs,
+                            [('down (received)', mb('internet', 'in')), ('up (sent)', mb('internet', 'out'))]))
+    charts.append(svg_lines('Internet delay (ms, worst minute)', xs,
+                            [('ping', [mx(g, lambda r: (r.get('internet') or {}).get('ms')) for _, g in g5])], ' ms'))
+    charts.append(svg_lines('Server: processor and temperature (highest in each 5)', xs, [
+        ('processor %', [mx(g, lambda r: (r.get('system') or {}).get('cpu_pct')) for _, g in g5]),
+        ('temperature C', [mx(g, lambda r: (r.get('system') or {}).get('temp_max_c')) for _, g in g5])]))
+    radios = sorted({'%s %s GHz' % (x.get('ap'), x.get('band')) for r in recs
+                     for x in ((r.get('wifi') or {}).get('radios') or [])})
+    if radios:
+        def radio(name, field):
+            return [mx(g, lambda r: next((x.get(field) for x in ((r.get('wifi') or {}).get('radios') or [])
+                                          if '%s %s GHz' % (x.get('ap'), x.get('band')) == name), None))
+                    for _, g in g5]
+        charts.append(svg_lines('Access point: clients per radio', xs, [(n, radio(n, 'clients')) for n in radios]))
+        charts.append(svg_lines('Access point: channel busy %', xs, [(n, radio(n, 'busy_pct')) for n in radios], '%'))
+        def mn(group, f):
+            vals = [f(r) for r in group]
+            vals = [v for v in vals if isinstance(v, (int, float))]
+            return min(vals) if vals else None
+        charts.append(svg_lines('Access point: client signal (dBm; closer to 0 is better)', xs, [
+            ('weakest client', [mn(g, lambda r: (r.get('wifi') or {}).get('signal_worst_dbm')) for _, g in g5]),
+            ('median client', [mn(g, lambda r: (r.get('wifi') or {}).get('signal_median_dbm')) for _, g in g5])]))
+
+    # tables
+    areas, kinds, uas, nets = {}, {}, {}, {}
+    for r in recs:
+        for k, v in ((r.get('visits') or {}).get('by_area') or {}).items():
+            areas[k] = areas.get(k, 0) + v
+        for k, v in ((r.get('visits') or {}).get('ua') or {}).items():
+            uas[k] = uas.get(k, 0) + v
+        for k, v in ((r.get('visits') or {}).get('by_net') or {}).items():
+            nets[k] = nets.get(k, 0) + v
+    peak_kinds = max((r for r in recs if r.get('device_kinds')), key=lambda r: sum(r['device_kinds'].values()),
+                     default=None)
+    kinds = (peak_kinds or {}).get('device_kinds', {})
+    last = recs[-1]
+    problems, restarted = {}, set()
+    for r in recs:
+        for p in (r.get('netwatch') or {}).get('problems', []):
+            problems[p] = problems.get(p, 0) + 1
+        restarted.update((r.get('containers') or {}).get('restarted', []))
+    def table(title, d, unit=''):
+        if not d:
+            return ''
+        rows = ''.join('<tr><td>%s</td><td class="n">%s%s</td></tr>' % (html.escape(str(k)), v, unit)
+                       for k, v in sorted(d.items(), key=lambda kv: -kv[1]))
+        return '<h3>%s</h3><table>%s</table>' % (html.escape(title), rows)
+
+    first, lastt = recs[0]['at'][11:16], last['at'][11:16]
+    peak = max(recs, key=lambda r: sum((r.get('devices') or {}).values()))
+    total_req = sum(areas.values())
+    shown = sum(((r.get('visits') or {}).get('popup') or {}).get('shown', 0) for r in recs)
+    tapped = sum(((r.get('visits') or {}).get('popup') or {}).get('tapped', 0) for r in recs)
+    temps = [(r.get('system') or {}).get('temp_max_c') for r in recs if (r.get('system') or {}).get('temp_max_c')]
+    down_min = sum(1 for r in recs if (r.get('internet') or {}).get('up') is False)
+    head = [('Recorded', '%s to %s (%d minutes)' % (first, lastt, len(recs))),
+            ('Most devices at once', '%d at %s' % (sum((peak.get('devices') or {}).values()), peak['at'][11:16])),
+            ('Different devices seen', str(max((r.get('devices_seen_today') or 0) for r in recs))),
+            ('Different visitors to the site', str(max(((r.get('visits') or {}).get('visitors_today') or 0)
+                                                       for r in recs))),
+            ('Page requests', str(total_req)),
+            ('Pop-ups shown / Continue tapped', '%d / %d' % (shown, tapped)),
+            ('Hottest', '%.0f C' % max(temps) if temps else '-'),
+            ('Internet down', '%d minutes' % down_min),
+            ('Containers restarted', ', '.join(sorted(restarted)) or 'none')]
+    page = ['<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
+            '<title>%s</title><style>' % html.escape(title),
+            'body{font:15px system-ui,sans-serif;max-width:900px;margin:20px auto;padding:0 14px;color:#111}',
+            'h1{font-size:22px}h3{font-size:15px;margin:22px 0 4px}table{border-collapse:collapse}',
+            'td{border-bottom:1px solid #ddd;padding:3px 12px 3px 0}td.n{text-align:right}.muted{color:#777}',
+            '.chart{width:100%;height:auto}.grid{stroke:#e5e7eb}.ax{font-size:10px;fill:#555}.legend{font-size:12px}',
+            '</style></head><body>',
+            '<h1>%s</h1>' % html.escape(title),
+            '<p class="muted">Counts only: no names, addresses or form contents were recorded. %s</p><table>'
+            % html.escape(extra)]
+    page += ['<tr><td>%s</td><td><b>%s</b></td></tr>' % (html.escape(k), html.escape(v)) for k, v in head]
+    page.append('</table>')
+    page += charts
+    page.append(table('Page requests by area', areas))
+    page.append(table('Page requests by network', nets))
+    page.append(table('Page requests by device kind (browser)', uas))
+    page.append(table('Devices by kind (at the busiest minute)', kinds))
+    page.append(table('Problems netwatch reported (minutes)', problems))
+    if notes:
+        page.append('<h3>Notes</h3><table>' + ''.join('<tr><td>%s</td><td>%s</td></tr>' % (
+            html.escape(n.get('at', '')[5:16].replace('T', ' ')),
+            html.escape(n.get('note', '') + (' (%s)' % n['by'] if n.get('by') else ''))) for n in notes) + '</table>')
+    page.append('<p class="muted">Made by kj6ttn-fairlog from %s.</p></body></html>' % html.escape(src))
+    return '\n'.join(page)
+
+
+def main(argv):
+    cfg = read_conf()
+    CFG.update(cfg)
+    apply_nets(cfg)
+    if not argv or argv[0] in ('-h', '--help', 'help'):
+        print(__doc__)
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    if cmd == 'tick':
+        return tick(cfg)
+    if cmd == 'start':
+        until = rest[rest.index('--until') + 1] if '--until' in rest and len(rest) > rest.index('--until') + 1 else None
+        return start(cfg, until)
+    if cmd == 'stop':
+        return stop(cfg)
+    if cmd == 'status':
+        return status(cfg)
+    if cmd == 'note':
+        return note(cfg, rest)
+    if cmd == 'set-unifi':
+        return set_unifi()
+    if cmd == 'report':
+        return report(cfg, rest[0] if rest else None)
+    print('Unknown command %r. Try --help.' % cmd)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

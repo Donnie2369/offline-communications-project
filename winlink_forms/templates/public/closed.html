@@ -1,0 +1,42 @@
+{% extends "public/base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body text-center py-5">
+        {% if forms_missing %}
+        <h2 class="mb-3">Unable to take messages on this laptop right now</h2>
+        <p class="lead mb-4">
+          Please tell a radio operator: <strong>"The message form says the Winlink forms are missing."</strong>
+          They can fix it in a few minutes.
+        </p>
+        <p class="small text-muted border rounded p-2 text-start">
+          <strong>For the radio operator:</strong> this station has no Winlink standard forms, so it cannot write
+          messages to the USB stick. Put the forms zip in the boot stick's <strong>forms</strong> folder (or a
+          <strong>KJ6TTN-forms</strong> folder on any stick) and restart the laptop, or on a server use
+          Manager &gt; General &gt; Winlink standard forms.
+        </p>
+        {% elif no_location %}
+        <h2 class="mb-3">Not open yet</h2>
+        <p class="lead mb-4">
+          This station hasn't set its location yet, so it cannot take welfare messages on this page.
+        </p>
+        {% else %}
+        <h2 class="mb-3">Messages are not being accepted right now</h2>
+        <p class="lead mb-4">
+          This station is not taking welfare messages on this page at the moment.
+        </p>
+        {% endif %}
+        <p class="text-muted">
+          Please speak to a radio operator or a member of the shelter staff.
+          They can tell you when messages will be accepted again.
+        </p>
+        <div class="mt-4">
+          <a href="/" class="btn btn-outline-secondary">Back to Website</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{# Every message number filed in the ICS-309's period, and where it is (2026-10-17). #}
+{% set nc = numbers_for_period(header.start, header.end) %}
+{% if nc and nc.rows %}
+<table style="margin-top: -1px">
+  <tr><th colspan="3">9. Message numbers {{ nc.start }}&ndash;{{ nc.end }}:
+    {% if nc.counts.missing %}<span style="color:#b00020">{{ nc.counts.missing }} UNACCOUNTED FOR</span>{% else %}all accounted for{% endif %}
+    ({{ nc.counts.gone }} gone out, {{ nc.counts.waiting }} still here{% if nc.counts.attention %}, {{ nc.counts.attention }} needing an operator{% endif %}{% if nc.counts.dropped %}, {{ nc.counts.dropped }} dropped{% endif %})</th></tr>
+  {% for r in nc.rows if r.level in ('missing', 'attention', 'dropped') %}
+  <tr{% if r.level == 'missing' %} style="color:#b00020;font-weight:600"{% endif %}>
+    <td class="nowrap" style="width:10%">{{ r.seq }}</td>
+    <td style="width:30%">{{ r['from'] }}{% if r.to %} &rarr; {{ r.to }}{% endif %}</td>
+    <td>{{ r.where }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}

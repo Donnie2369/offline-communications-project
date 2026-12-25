@@ -1,0 +1,13 @@
+[Unit]
+Description=KJ6TTN power: restart or shut down the server (asked on the Manager's System tab)
+
+[Service]
+Type=oneshot
+Environment=KJ6TTN_DATA=@DATA@
+Environment=KJ6TTN_UPDATE_LOCK=@HOME@/kj6ttn-updates/.update.lock
+TimeoutStartSec=30min
+ExecStart=/usr/bin/python3 /usr/local/lib/kj6ttn/kj6ttn-power
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+ReadWritePaths=-@DATA@/forms/submissions/manager/power

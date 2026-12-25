@@ -1,0 +1,15 @@
+# 5 Nov 2026: every package moved to its newest version (security fixes; Python 3.12 in the Dockerfile).
+Flask==3.1.3
+Werkzeug==3.1.9
+python-dotenv==1.2.4
+gunicorn==26.2.0
+Pillow==13.0.0
+tzdata==2026.6
+pillow-heif==1.8.1
+# 2026-10-30: count the real pages in a finished website copy (zim_maker.py); wheels for x86_64 and arm64 (Pi)
+libzim==4.1.0
+# 2026-10-31: read the radio operator's ICS-309 PDF from Winlink Express (operator309.py); pure Python
+pypdf==6.21.4
+# 24 Nov 2026 (security read M5): the safety code on every Manager button (csrf_guard.py)
+Flask-WTF==1.3.0
+WTForms==3.3.2

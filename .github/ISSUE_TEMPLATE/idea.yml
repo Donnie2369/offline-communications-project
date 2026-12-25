@@ -1,0 +1,12 @@
+name: Suggest an idea
+description: Something that would help in a shelter
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: Your idea }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: Who would it help, and how }
+    validations: { required: true }

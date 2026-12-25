@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup drive labels</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; color: #000; background: #fff; }
+  .labels { display: flex; flex-wrap: wrap; gap: 12px; }
+  .label { border: 2px solid #000; border-radius: 6px; padding: 10px 14px; width: 3.4in; box-sizing: border-box; }
+  .big { font-size: 22px; font-weight: 700; }
+  .small { font-size: 12px; }
+  @media print { .noprint { display: none; } body { margin: 0; } }
+</style></head>
+<body>
+<p class="noprint">Print, cut out and tape one label to each drive. <button title="Print the drive labels" onclick="window.print()">Print</button></p>
+<div class="labels">
+  {% for d in data.drives %}
+  <div class="label">
+    <div class="small">KJ6TTN server data backup &middot; set {{ data.set.id }}</div>
+    <div class="big">Drive {{ d.number }} of {{ data.drives|length }}</div>
+    <div class="small">{{ d.size }}{% if d.label %} &middot; {{ d.label }}{% endif %}<br>
+      Holds people's files: keep it safe. What is on it: CONTENTS.txt on the drive.</div>
+  </div>
+  {% endfor %}
+</div>
+</body></html>

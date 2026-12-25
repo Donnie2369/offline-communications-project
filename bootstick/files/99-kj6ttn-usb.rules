@@ -1,0 +1,7 @@
+# Boot stick (11 Nov 2026): open any USB stick at /media/kj6ttn-usb/<UUID> (same as the station).
+# The boot stick itself (label KJ6TTNBOOT) is opened only once the laptop runs from memory and has let go of it
+# (/run/kj6ttn/bootstick-free, written by kj6ttn-prepare, which then asks for it again).  19 Nov 2026: the boot stick
+# stays in and can be this laptop's backup or message stick, and holds the laptop's log.  In the low-memory choice
+# the system runs from the stick itself, so it is never opened a second time.
+ACTION=="add", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_UUID}=="?*", ENV{ID_FS_LABEL}!="KJ6TTNBOOT", RUN+="/usr/local/sbin/kj6ttn-usb-mount $env{DEVNAME} $env{ID_FS_UUID} $env{ID_FS_TYPE}"
+ACTION=="add", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_UUID}=="?*", ENV{ID_FS_LABEL}=="KJ6TTNBOOT", TEST=="/run/kj6ttn/bootstick-free", RUN+="/usr/local/sbin/kj6ttn-usb-mount $env{DEVNAME} $env{ID_FS_UUID} $env{ID_FS_TYPE}"

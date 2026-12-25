@@ -1,0 +1,5 @@
+name: Older Fine Offset USB console (WH1080, WH3080 and rebadged models)
+port: no
+driver: FineOffsetUSB (built into WeeWX)
+steps: Install WeeWX and choose the FineOffsetUSB driver (weectl station reconfigure).
+check: the WeeWX log shows a new record every archive interval.

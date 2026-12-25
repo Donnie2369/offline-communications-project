@@ -1,0 +1,49 @@
+{% extends "public/base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body text-center py-5">
+
+        {% if needs_review %}
+        <h2 class="mb-3">Your message has been received</h2>
+        {% else %}
+        <h2 class="mb-3">Your message has been accepted</h2>
+        {% endif %}
+
+        <p class="lead mb-4">
+          Message number <strong>{{ record.seq }}</strong>, for
+          <strong>{{ record.addressee.name }}</strong> in
+          {{ record.addressee.city }}{% if record.route.state %}, {{ record.route.state }}{% endif %}.
+        </p>
+
+        {% if needs_review %}
+        <div class="alert alert-warning text-start">
+          <strong>An operator will check the address.</strong>
+          Your message is held until someone sorts out where it should go &mdash;
+          it has not been lost.
+        </div>
+        {% else %}
+        <p class="text-muted">
+          A radio operator will send it on the next radio session.
+        </p>
+        {% endif %}
+
+        <div class="alert alert-secondary text-start small mt-4">
+          Please keep the message number above: take a photo of this screen with your phone, or write it down. If you need to ask about this
+          message later, that number and the date are how an operator will find it.
+          Remember there is no guarantee of delivery and no reply path &mdash; this
+          is a one-way message.
+        </div>
+
+        <div class="mt-4">
+          <a href="{{ url_for('public_intake.send') }}" class="btn btn-primary">Send another message</a>
+          <a href="/" class="btn btn-outline-secondary">Done</a>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

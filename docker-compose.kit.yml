@@ -1,0 +1,140 @@
+# Portable kit (gobox) additions to docker-compose.yml (2026-10-21).
+# setup.sh puts  COMPOSE_FILE=docker-compose.yml:docker-compose.kit.yml  in .env, so plain "docker compose"
+# uses both.  Values come from .env (written by setup.sh network; defaults = the kit plan in
+# setup/kit_network.py).  The QTH does not use this file.
+services:
+  # 23 Dec 2026 (owner): on a kit, operators' Winlink Express connects to Pat over the network (P2P telnet, 8774)
+  # from the Ops Wi-Fi or a wired ops/devices port.  The kit's own firewall (kj6ttn-kit-firewall, setup/kit_network.py)
+  # lets only Ops and the devices network reach it: the public Info and Calls networks get only the website and the
+  # pop-up, and 8774 is refused from LAN 1 (Starlink, an EOC or house network).  A kit that wants Pat on the server
+  # only sets PAT_P2P_BIND=127.0.0.1 in its .env.  (The main station keeps docker-compose.yml's localhost default.)
+  # 24 Dec 2026: only once that firewall is in: setup's network stage (or Apply the kit network again) writes
+  # KIT_PAT_P2P=0.0.0.0 with it.  A kit without it (Wi-Fi only, or before its network stage) keeps Pat on this computer.
+  pat:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+      - "${PAT_P2P_BIND:-${KIT_PAT_P2P:-127.0.0.1}}:8774:8774"
+  # The welcome pop-up and the name service use the same numbers as the QTH (192.168.212.0/22 Info Wi-Fi,
+  # name service on 192.168.208.83), so they need no kit values.
+  # The Wi-Fi monitor reads the kit's own controller (2026-10-22): the classic UniFi Network Application or
+  # Omada, per AP_TYPE; "other" and "basic" access points are counted from the kit's DHCP leases instead.
+  netwatch:
+    environment:
+      - NETWATCH_AP_TYPE=${AP_TYPE:-unifi}
+      - NETWATCH_UNIFI_URL=${KIT_CONTROLLER_URL:-}
+      - NETWATCH_LEASES=/kitleases/kj6ttn-kit.leases
+    volumes:
+      - /var/lib/misc:/kitleases:ro
+
+  # The backup helper must see the kit's data folder: on a kit, data is a link to the big drive
+  # (/srv/data/auxcomm-data), mounted here at the same path so the link works inside the container
+  # (22 Oct 2026: system backups held only the link, and the data backup found nothing to copy).
+  backup_helper:
+    volumes:
+      - ${KIT_DATA_DIR:-/srv/data/auxcomm-data}:${KIT_DATA_DIR:-/srv/data/auxcomm-data}:ro
+
+  # The certificate robot needs the QTH's Cloudflare token: not on a kit (it uses its own certificate).
+  certbot:
+    profiles: ["qth"]
+
+  # Name service for the Info Wi-Fi: every name points at the kit, so phones show the welcome pop-up.
+  # (The same program and the same address as the QTH's shelter-dns.)
+  kit_dns:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    build:
+      context: winlink_forms/
+      dockerfile: Dockerfile
+    container_name: kit-dns
+    restart: unless-stopped
+    network_mode: host
+    command: ["python", "shelter_dns.py"]
+    environment:
+      - SHELTER_DNS_ANSWER=${KIT_SERVER_ADDR:-192.168.208.83}
+      - SHELTER_DNS_BIND=${KIT_SERVER_ADDR:-192.168.208.83}
+      - SHELTER_DNS_PORT=53
+      - SHELTER_DNS_TTL=30
+    profiles: ["kitnet"]
+
+  # --- UniFi controller for the kit's access point (U7 Pro Outdoor), optional (profile "unifi") ----------
+  # The kit has no UniFi gateway, so the controller runs here.  It listens only on the kit's devices
+  # network (192.168.223.1): 8080 for the access point's check-ins (Pat holds 127.0.0.1:8080, no clash),
+  # 8443 for the controller's page (from the devices or ops network).  The access point finds it by itself:
+  # the kit answers the name "unifi" and hands out the UniFi DHCP hint.  See docs/KIT-NETWORK.md.
+  unifi-db:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    image: mongo:7.0
+    container_name: unifi-db
+    restart: unless-stopped
+    profiles: ["unifi"]
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=root
+      - MONGO_INITDB_ROOT_PASSWORD=${UNIFI_DB_ROOT_PASS:-}
+      - MONGO_USER=unifi
+      - MONGO_PASS=${UNIFI_DB_PASS:-}
+      - MONGO_DBNAME=unifi
+      - MONGO_AUTHSOURCE=admin
+    # 2026-10-22: the database's memory cache capped at 0.5 GB (by default it may take half the memory; the
+    # controller's data is a few MB).
+    command: ["--wiredTigerCacheSizeGB", "0.5"]
+    volumes:
+      - ./data/unifi/db:/data/db
+      - ./setup/unifi/init-mongo.sh:/docker-entrypoint-initdb.d/init-mongo.sh:ro
+    networks:
+      - unifi
+
+  unifi:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    image: lscr.io/linuxserver/unifi-network-application:latest
+    container_name: unifi
+    restart: unless-stopped
+    profiles: ["unifi"]
+    depends_on:
+      - unifi-db
+    environment:
+      - PUID=${KJ6TTN_UID:-1000}
+      - PGID=${KJ6TTN_GID:-1000}
+      - TZ=${STATION_TIMEZONE:-America/Los_Angeles}
+      - MONGO_USER=unifi
+      - MONGO_PASS=${UNIFI_DB_PASS:-}
+      - MONGO_HOST=unifi-db
+      - MONGO_PORT=27017
+      - MONGO_DBNAME=unifi
+      - MONGO_AUTHSOURCE=admin
+      - MEM_LIMIT=1024
+    volumes:
+      - ./data/unifi/config:/config
+    ports:
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:8080:8080"
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:8443:8443"
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:3478:3478/udp"
+    networks:
+      - unifi
+
+  # TP-Link Omada access points (2026-10-21; setup.sh network, access point type 2).  NOT YET TRIED ON
+  # HARDWARE.  Ports only on the kit's devices network; the access points find it through DHCP option 138.
+  omada:
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
+    image: mbentley/omada-controller:5.15
+    container_name: omada
+    restart: unless-stopped
+    stop_grace_period: 60s
+    profiles: ["omada"]
+    environment:
+      - TZ=${STATION_TIMEZONE:-America/Los_Angeles}
+      - MANAGE_HTTP_PORT=8088
+      - MANAGE_HTTPS_PORT=8043
+      - PORTAL_HTTP_PORT=8088
+      - PORTAL_HTTPS_PORT=8843
+    volumes:
+      - ./data/omada/data:/opt/tplink/EAPController/data
+      - ./data/omada/logs:/opt/tplink/EAPController/logs
+    ports:
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:8088:8088"
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:8043:8043"
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:8843:8843"
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:27001:27001/udp"
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:29810:29810/udp"
+      - "${KIT_DEVICES_ADDR:-192.168.223.1}:29811-29816:29811-29816"
+
+networks:
+  unifi:

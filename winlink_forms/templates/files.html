@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Messages Waiting to be sent</h2>
+                </div>
+                <div class="card-body">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+                                    {{ message }}
+                                    <button title="Close" type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <input type="checkbox" id="selectAll" class="form-check-input me-2">
+                                <label for="selectAll" class="form-check-label">Select All</label>
+                            </div>
+                            <div>
+                                <button title="Download the ticked forms as one zip file" id="downloadSelected" class="btn btn-success btn-sm me-2" disabled>
+                                    <i class="bi bi-download"></i> Download Selected
+                                </button>
+<form method="POST" action="{{ url_for('download_all') }}" class="d-inline m-0">{{ csrf_field() if csrf_field is defined else '' }}<button type="submit" title="Download every waiting form as one zip file" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-download"></i> Download All
+                                </button></form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if files %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="50px">
+                                            <input type="checkbox" id="headerCheckbox" class="form-check-input">
+                                        </th>
+                                        <th>Filename</th>
+                                        <th>Type</th>
+                                        <th>Size</th>
+                                        <th>Modified</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for file in files %}
+                                        <tr>
+                                            <td>
+                                                <input type="checkbox" class="file-checkbox form-check-input" data-filename="{{ file.filename }}">
+                                            </td>
+                                            <td>
+                                                <code class="text-muted">{{ file.filename }}</code>
+                                            </td>
+                                            <td>
+                                                {% if file.type == 'text' %}
+                                                    <span class="badge bg-success">Text File</span>
+                                                {% else %}
+                                                    <span class="badge bg-info">JSON Log</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <small class="text-muted">
+                                                    {% if file.size < 1024 %}
+                                                        {{ file.size }} B
+                                                    {% elif file.size < 1024 * 1024 %}
+                                                        {{ (file.size / 1024) | round(1) }} KB
+                                                    {% else %}
+                                                        {{ (file.size / (1024 * 1024)) | round(1) }} MB
+                                                    {% endif %}
+                                                </small>
+                                            </td>
+                                            <td>
+                                                <small class="text-muted">{{ file.modified }}</small>
+                                            </td>
+                                            <td>
+                                                {% if file.type == 'text' %}
+                                                    <form method="POST" action="{{ url_for('download_file', filename=file.filename) }}" class="d-inline m-0">{{ csrf_field() if csrf_field is defined else '' }}
+                                                    <button type="submit" title="Download this form" class="btn btn-outline-primary btn-sm">
+                                                        <i class="bi bi-download"></i> Download
+                                                    </button></form>
+                                                {% else %}
+                                                    <a title="Download this form" href="{{ url_for('download_saved_file', filename=file.filename) }}" 
+                                                       class="btn btn-outline-primary btn-sm">
+                                                        <i class="bi bi-download"></i> Download
+                                                    </a>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-warning">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            No messages waiting to be sent.
+                            <br>
+                            <small>Submit a form and save it to see messages appear here.</small>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAllCheckbox = document.getElementById('selectAll');
+    // The header tick box is only drawn when there are files; a stand-in keeps the script working on an empty list.
+    const headerCheckbox = document.getElementById('headerCheckbox') || document.createElement('input');
+    const fileCheckboxes = document.querySelectorAll('.file-checkbox');
+    const downloadSelectedBtn = document.getElementById('downloadSelected');
+    
+    function updateDownloadButton() {
+        const checkedBoxes = document.querySelectorAll('.file-checkbox:checked');
+        downloadSelectedBtn.disabled = checkedBoxes.length === 0;
+    }
+    
+    function syncCheckboxes(source, targets) {
+        targets.forEach(checkbox => {
+            checkbox.checked = source.checked;
+        });
+        updateDownloadButton();
+    }
+    
+    selectAllCheckbox.addEventListener('change', function() {
+        syncCheckboxes(this, fileCheckboxes);
+        headerCheckbox.checked = this.checked;
+    });
+    
+    headerCheckbox.addEventListener('change', function() {
+        syncCheckboxes(this, fileCheckboxes);
+        selectAllCheckbox.checked = this.checked;
+    });
+    
+    fileCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            updateDownloadButton();
+            
+            // Update select all checkboxes if all files are selected/deselected
+            const allChecked = Array.from(fileCheckboxes).every(cb => cb.checked);
+            const noneChecked = Array.from(fileCheckboxes).every(cb => !cb.checked);
+            
+            selectAllCheckbox.checked = allChecked;
+            headerCheckbox.checked = allChecked;
+            
+            if (noneChecked) {
+                selectAllCheckbox.checked = false;
+                headerCheckbox.checked = false;
+            }
+        });
+    });
+    
+    downloadSelectedBtn.addEventListener('click', function() {
+        const checkedBoxes = document.querySelectorAll('.file-checkbox:checked');
+        const filenames = Array.from(checkedBoxes).map(cb => cb.dataset.filename);
+        
+        if (filenames.length > 0) {
+            // Create a form to submit selected filenames
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ url_for("download_selected") }}';
+            
+            filenames.forEach(filename => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'filenames';
+                input.value = filename;
+                form.appendChild(input);
+            });
+            
+            const tok = document.createElement('input');      // 24 Nov 2026: the page's safety code (M5)
+            tok.type = 'hidden'; tok.name = 'csrf_token'; tok.value = '{{ csrf_token() if csrf_token is defined else '' }}';
+            form.appendChild(tok);
+            document.body.appendChild(form);
+            form.submit();
+        }
+    });
+});
+</script>
+{% endblock %}

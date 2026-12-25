@@ -1,0 +1,1403 @@
+{% extends "base.html" %}
+
+{# The Manager's tabs.  The tab bar itself is drawn by base.html (_manager_tabs.html).
+   Every tab's contents are in the page; only the chosen one is shown.
+   Layout as agreed on 2026-10-14 (demo versions 7 to 15). #}
+{% block content %}
+<style>
+  /* Each section clearly separate (2026-10-14). */
+  .mgr-tabs .card.mb-4 { margin-bottom: 1.75rem !important; border: 1px solid #c9d3e0;
+    border-radius: .5rem; box-shadow: 0 2px 6px rgba(29,53,87,.08); overflow: hidden; }
+  .mgr-tabs .card.mb-4 > .card-header { background: #e8eef6; border-bottom: 1px solid #c9d3e0;
+    border-left: 5px solid #1d3557; padding: .7rem 1rem; }
+  .mgr-tabs .card.mb-4 > .card-header strong { font-size: 1.05rem; color: #1d3557; }
+  .mgr-tabs .card.mb-4 > .card-header .bi { color: #1d3557; }
+  .form-category-card > .card-header { background: #f5f7fa; }
+  .out-section th { background: #f1f3f5; font-weight: 600; }
+  .out-table tbody + tbody { border-top-width: 2px; }
+  .out-inner { background: #fbfbfc; }
+  .out-inner thead th { font-weight: 500; color: #6c757d; font-size: .85em; }
+  .out-toggle .bi { display: inline-block; transition: transform .15s; }
+  .out-toggle:not(.collapsed) .bi { transform: rotate(90deg); }
+  .feed-row .text-truncate { min-width: 0; }
+  .feed-row form { display: inline; }
+</style>
+
+<div class="tab-content mgr-tabs">
+
+  <div class="tab-pane{% if manager_tab == 'general' %} show active{% endif %}" id="tab-general">
+
+  {# --------------------------------------------------------------- this site (2026-10-28) #}
+  {# "This site" (2026-10-27 20:52-21:03): one place for where this site is and what it is called; everything
+     reads from here (radiograms, the hand-off slip, the ICS-309, the stick files).  Was "Station on duty". #}
+  <div class="card mb-4 {% if not station.place %}border-danger{% endif %}" id="stationCard">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <strong><i class="bi bi-geo-alt"></i> This site</strong>
+      {% if station.place %}<span class="badge bg-success">Open: {{ station.place }}</span>
+      {% else %}<span class="badge bg-danger">Location not set: the public form says "Not open yet"</span>{% endif %}
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('manager') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="section" value="station">
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label for="originPlace" class="form-label">Location <span class="text-muted small">(city and state, needed)</span></label>
+            <input type="text" class="form-control text-uppercase" id="originPlace" name="origin_place"
+                   maxlength="25" autocomplete="off" value="{{ settings.origin_place }}" data-letters-only
+                   placeholder="{{ ('now: ' ~ station.default_place ~ ' (server default)') if station.default_place else 'e.g. SIMI VALLEY CA' }}">
+            {# 2026-10-28 : say where each value is filled in for you, so it is clear what the box is for. #}
+            <div class="form-text">This field is used to fill in:
+              <ul class="mb-1 ps-3"><li>every radiogram, as the <strong>place of origin</strong></li>
+              <li>the ICS-309, as the <strong>Task Name</strong> (when there is no site name)</li>
+              <li>the hand-off slip and the stick's README</li></ul>
+              Up to 25 letters and spaces (commas and dots are taken out as you type). Public messages can't be sent until this is filled in.
+              {% if not settings.origin_place and station.default_place %}
+              <strong>Now {{ station.default_place }}, from the server's setup file</strong> (STATION_PLACE); type here to change it.{% endif %}</div>
+          </div>
+          <div class="col-md-7">
+            <label for="siteName" class="form-label">Site name <span class="text-muted small">(optional)</span></label>
+            <input type="text" class="form-control text-uppercase" id="siteName" name="site_name"
+                   maxlength="30" autocomplete="off" value="{{ settings.site_name }}" placeholder="e.g. RANCHO SIMI PARK SHELTER">
+            <div class="form-text">This field is used to fill in:
+              <ul class="mb-1 ps-3"><li>Radiograms: the <strong>Op Note</strong> field ("FROM RANCHO SIMI PARK SHELTER"), added after any other op notes</li>
+              <li>the ICS-309, as the <strong>Task Name</strong></li>
+              <li>the hand-off slip</li></ul>
+              Up to 30 letters, numbers and spaces.</div>
+          </div>
+        </div>
+        <div class="mt-2"><button title="Save this site's location and name" type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save</button></div>
+      </form>
+      <script>
+      /* Location: letters and spaces only, taken out as you type (the radiogram's place box). */
+      (function () {
+        var el = document.getElementById('originPlace');
+        if (!el) { return; }
+        el.addEventListener('input', function () {
+          var v = el.value.replace(/[^A-Za-z ]+/g, ' ').replace(/ {2,}/g, ' ');
+          if (v !== el.value) { el.value = v; }
+        });
+      })();
+      </script>
+
+      <div class="alert {% if station.place %}alert-secondary{% else %}alert-danger{% endif %} mt-3 mb-0">
+        {% if station.place %}
+        Messages filed now carry <strong>{{ station.call }}</strong>, <strong>{{ station.place }}</strong>{% if settings.site_name %}, OP NOTE "FROM {{ settings.site_name }}"{% endif %}.
+        {% if station.tactical %}Tactical call <strong>{{ station.tactical }}</strong>.{% endif %}
+        {% else %}
+        <i class="bi bi-exclamation-triangle"></i>
+        Set this site's location before the public can send messages. Until then the public form says "Not open yet".
+        {% endif %}
+        {% if settings.station_changed_at %}
+        <span class="small text-muted">Last set by {{ settings.station_changed_by or 'unknown' }}
+          on {{ settings.station_changed_at }}.</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# USB hand-off (2026-10-17). #}
+  {# How messages leave, its own card above the USB sticks (2026-10-29). #}
+  {{ sendby_card(pat.answering if pat is defined else True) }}
+
+  {# --------------------------------------------------------------- winlink #}
+  {# 30 Oct 2026 : USB-stick-only Pi kit: no Pat there.  The card keeps only the Call sign (radiograms,
+     ICS-309 and the stick's README still need it), as its own "Call sign" card. #}
+  <div class="card mb-4" id="{{ 'callCard' if usb_only else 'patCard' }}">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      {% if usb_only %}<strong><i class="bi bi-person-badge"></i> Call sign</strong>{% else %}
+      <strong><i class="bi bi-envelope-paper"></i> Winlink (Pat)</strong>
+      <span class="d-flex flex-wrap gap-2 align-items-center">
+        {# One badge for Pat and the pickup log (2026-10-29, notes 17 and 20). #}
+        {% if not pat.answering and not pat_route %}<span class="badge bg-secondary" id="patBadge" title="Messages leave by USB stick, so Pat is not needed now.">Pat not used (sending by USB stick)</span>
+        {% elif not pat.answering %}<span class="badge bg-danger" id="patBadge" title="Pat is not answering, so nothing can be placed in the Winlink outbox right now.">Pat not running</span>
+        {% elif pickup_log %}<span class="badge bg-success" id="patBadge" title="Pat is up, and each pickup is written to Sent Messages with the collecting operator's call sign.">Pat running &middot; pickups logged</span>
+        {% else %}<span class="badge bg-warning text-dark" id="patBadge" title="Pat is up and messages still go out, but Sent Messages will not show who collected them (Pat's session record cannot be read).">Pat running &middot; pickups not logged</span>{% endif %}
+        <a title="Open Pat, the Winlink program: its inbox, outbox and connections (new tab)" class="btn btn-outline-primary btn-sm" href="/pat/" target="_blank" rel="noopener">
+          Open Pat's mailbox <i class="bi bi-box-arrow-up-right"></i>
+        </a>
+      </span>{% endif %}
+    </div>
+    <div class="card-body">
+      {% if not usb_only %}
+      {# 2026-10-29 : wording, and the Call sign and Tactical call moved here from This site; each
+         description under its own box, in the This site style (notes 12, 14-19). #}
+      <p class="text-muted">Pat holds outgoing messages until a radio operator collects them over a Winlink
+        peer-to-peer (P2P) connection.</p>
+      {% endif %}
+      <form method="POST" action="{{ url_for('manager') }}" class="mb-2">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="section" value="station">
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label for="stationCall" class="form-label">Call sign</label>
+            <input type="text" class="form-control text-uppercase" id="stationCall" name="station_call"
+                   maxlength="13" autocomplete="off" value="{{ settings.station_call }}"
+                   placeholder="{{ ('station default: ' ~ station.default_call) if station.default_call else 'none: messages say NOCALL' }}">
+            <div class="form-text">This field is used to fill in:
+              <ul class="mb-1 ps-3"><li>every radiogram, as the <strong>station of origin</strong></li>
+              <li>the whole-event ICS-309: <strong>From</strong>, <strong>Operator Name</strong> and <strong>Station ID</strong></li>
+              <li>the stick's README</li></ul>
+              3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like KJ6TTN/P).
+              Left blank, radiograms say NOCALL and the radio operator who sends them puts in their own.
+              Messages already filed keep the call sign they were filed under.
+              {% if not usb_only %}
+              <div class="mt-1">Pat sends as <code>{{ pat_call or pat_sender or 'unknown' }}</code>: the Winlink call sign on every
+                message it holds. That is set in Pat's own settings, not here.
+                {% if pat_call and pat_sender and pat_call != pat_sender %}
+                <br><span class="text-danger"><i class="bi bi-exclamation-triangle"></i>
+                The forms are set to sign as <code>{{ pat_sender }}</code> (<code>PAT_DEFAULT_SENDER</code>), which does not match.</span>
+                {% endif %}</div>
+              {% endif %}
+            </div>
+          </div>
+          {% if not usb_only %}
+          <div class="col-md-7">
+            {% if is_admin %}
+            {# 2026-10-22: admins change the tactical call here; it is written to Pat's settings. #}
+            <label for="tacticalCall" class="form-label">Tactical call <span class="text-muted small">(written to Pat)</span></label>
+            <input type="text" class="form-control text-uppercase" id="tacticalCall" name="tactical_call"
+                   maxlength="12" autocomplete="off" value="{{ pat_tactical[0] if pat_tactical else '' }}"
+                   placeholder="e.g. SHELTER1 (optional)">
+            {% else %}
+            <span class="form-label d-block mb-2">Tactical call <span class="text-muted small">(from Pat)</span></span>
+            <div class="form-control bg-light d-flex justify-content-between align-items-center" aria-readonly="true">
+              {% if pat_tactical %}
+              <strong>{{ pat_tactical[0] }}</strong>
+              <span class="small text-success" title="Read from Pat's settings"><i class="bi bi-check-circle"></i> Pat</span>
+              {% else %}
+              <span class="text-muted">none set in Pat</span>
+              {% endif %}
+            </div>
+            {% endif %}
+            <div class="form-text">This field is used to fill in:
+              <ul class="mb-1 ps-3"><li>A functional Winlink address set up for this shelter (like SHELTER1), rather than an individual's
+                account. Pat collects mail sent to it, so a radio operator can connect under that name{% if pat_tactical|length > 1 %} (Pat also collects for {{ pat_tactical[1:]|join(', ') }}){% endif %}.</li></ul>
+              3 to 12 letters and numbers, no spaces; a hyphen is allowed in the middle (like SIMI-SHELTER).
+              {% if is_admin %}Saving a new one restarts Pat (about 15 seconds); the old settings file is kept.{% else %}Only an admin can change it.{% endif %}
+              <div class="mt-1">Public messages and batch files are addressed to <code>{{ pat_to or 'nobody (not set)' }}</code>.</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        <button title="Save the call sign{{ '' if usb_only else ' and tactical call' }}" type="submit" class="btn btn-primary mt-2"><i class="bi bi-check-lg"></i> Save</button>
+      </form>
+      {% if pat_restart and pat_restart.state and not usb_only %}
+      <div class="small mt-2 {% if pat_restart.state == 'running' %}text-muted{% elif pat_restart.ok %}text-success{% else %}text-danger{% endif %}">
+        <i class="bi {% if pat_restart.state == 'running' %}bi-arrow-repeat{% elif pat_restart.ok %}bi-check-circle{% else %}bi-exclamation-triangle{% endif %}"></i>
+        Pat: {{ pat_restart.text }}{% if pat_restart.finished_at %} ({{ pat_restart.finished_at }}{% if pat_restart.by %}, {{ pat_restart.by }}{% endif %}){% endif %}
+        {% if pat_restart.log %}<pre class="small mt-1 mb-0">{{ pat_restart.log }}</pre>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+
+  {{ handoff_card() }}
+
+  {# The copy of every message is inside the USB sticks card again (2026-10-30: one card for every copy). #}
+
+  {# --------------------------------------------------------------- website title (2026-10-22) #}
+  {# 30 Oct 2026 : USB-stick-only Pi kit: the title lives in the website editor (Grav), which that kit has not got. #}
+  {% if not usb_only %}
+  <div class="card mb-4" id="siteTitleCard">
+    <div class="card-header">
+      <strong><i class="bi bi-card-heading"></i> Website title</strong>
+    </div>
+    <div class="card-body">
+      <p class="text-muted">
+        The big heading on the home page, also shown on the browser tab and in link previews.
+        Make it your station's or shelter's name.
+      </p>
+      {% if not site_title_now.readable %}
+      <div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle"></i>
+        The website's settings files can't be read from here, so the title can't be changed (the update that adds this card mounts them).</div>
+      {% endif %}
+      <form method="POST" action="{{ url_for('manager') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="section" value="site_title">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-9">
+            <label for="siteTitle" class="form-label">Title</label>
+            <input type="text" class="form-control" id="siteTitle" name="site_title" maxlength="{{ site_title_max }}"
+                   value="{{ site_title_now.heading or site_title_now.title }}" placeholder="e.g. {{ site_title_default }}"
+                   {% if not is_admin %}disabled{% endif %}>
+          </div>
+          <div class="col-md-3">
+            {% if is_admin %}
+            <button title="Put this title on the website" type="submit" class="btn btn-primary w-100"><i class="bi bi-check-lg"></i> Save</button>
+            {% else %}
+            <span class="small text-muted">An admin can change it.</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="form-text">
+          Up to {{ site_title_max }} characters; apostrophes are fine.
+          {% if site_title_now.title and site_title_now.heading and site_title_now.title != site_title_now.heading %}
+          Now: heading "{{ site_title_now.heading }}", browser tab "{{ site_title_now.title }}"; saving makes them the same.
+          {% endif %}
+          {% if settings.site_title_changed_at %}Last set by {{ settings.site_title_changed_by or 'unknown' }} on {{ settings.site_title_changed_at }}.{% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {{ logo_card() }}{# 24 Nov 2026: the logo beside the website title #}
+
+  {# ---------------------------------------------------------------- forms #}
+  <div class="card mb-4" id="formsCard">
+    <div class="card-header">
+      <strong><i class="bi bi-file-earmark-text"></i> Winlink standard forms</strong>
+    </div>
+    <div class="card-body">
+      <p class="text-muted mb-2">
+        The library of Winlink forms that served agencies fill in. Installed version:
+        <strong>{{ 'none yet' if forms_status.not_installed else (forms_status.installed or forms_version) }}</strong>.
+      </p>
+      {% if forms_status.not_installed and not forms_status.latest %}
+      <p class="small text-danger mb-2" id="formsNone"><i class="bi bi-exclamation-triangle"></i> No Winlink forms on this server yet.
+        Served-agency forms, single welfare messages and the safety copy of each message need them; batch files do not.
+        With internet, press <strong>Check now</strong>, then <strong>Install</strong>.</p>
+      {% endif %}
+      {% if forms_status.update_available %}
+      <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 mb-2">
+        <span><i class="bi bi-arrow-up-circle-fill"></i> <strong>{% if forms_status.not_installed %}No Winlink forms on this server yet: version {{ forms_status.latest }} can be installed{% else %}Update {{ forms_status.latest }} available{% endif %}</strong></span>
+        {% if is_admin %}
+        <form method="POST" action="{{ url_for('update_standard_forms') }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="back" value="manager">
+          <button title="Install the newer Winlink standard forms on this server" type="submit" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Install {{ forms_status.latest }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% elif forms_status.latest and not forms_status.error %}
+      <p class="small text-success mb-2"><i class="bi bi-check-circle"></i> Up to date.</p>
+      {% endif %}
+      <p class="small text-muted mb-0">
+        {% if forms_status.offline and not forms_status.error %}<span title="{{ forms_status.detail or '' }}">No internet here, so no check for a newer forms library. The forms installed work offline.</span>
+        {% elif forms_status.error %}<span class="text-warning"><i class="bi bi-exclamation-triangle"></i> {{ forms_status.error }}</span>
+        {% if forms_status.latest_checked_at %}Last answer ({{ forms_status.latest }}) from {{ forms_status.latest_checked_at[:16]|replace('T', ' ') }}Z.{% endif %}
+        {% elif forms_status.checked_at %}Checked for updates {{ forms_status.checked_at[:16]|replace('T', ' ') }}Z, when the server last had internet.
+        {% else %}Not checked yet. The server checks once a day when it has internet.{% endif %}
+        {% if is_admin %}
+        <form method="POST" action="{{ url_for('check_standard_forms') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+          <button title="Look now for a newer set of Winlink standard forms (needs internet)" type="submit" class="btn btn-link btn-sm p-0 align-baseline">Check now</button>
+        </form>
+        {% endif %}
+      </p>
+
+      {% if forms_blocked and forms_blocked.version %}
+      <div class="alert alert-danger mt-3 mb-2">
+        <div class="fw-semibold"><i class="bi bi-shield-exclamation"></i> Forms {{ forms_blocked.version }} was NOT installed
+          <span class="fw-normal small">({{ forms_blocked.at[:16]|replace('T', ' ') }}Z)</span></div>
+        <p class="small mb-1">Before replacing anything, the server checked the new forms for what the public welfare messages
+          rely on, and found:</p>
+        <ul class="small mb-2">{% for p in forms_blocked.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+        <p class="small mb-2">The forms in use were not changed. Installing anyway would stop single public messages from
+          going out correctly until this server is updated to match.</p>
+        {% if is_admin %}
+        <form method="POST" action="{{ url_for('update_standard_forms') }}" class="m-0"
+              onsubmit="return confirm('Install forms {{ forms_blocked.version }} anyway? Single public messages may fail or be wrong until the server is updated.');">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="back" value="manager"><input type="hidden" name="force" value="1">
+          <button type="submit" class="btn btn-sm btn-outline-danger" title="Install this forms version even though the check found problems"><i class="bi bi-exclamation-triangle"></i> Install anyway</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if forms_hidden_lost %}
+      <div class="alert alert-warning mt-3 mb-2 small">
+        <i class="bi bi-eye-slash"></i> <strong>{{ forms_hidden_lost|length }} form(s) ticked as visible to agencies are no longer
+          in the forms library</strong> (renamed or removed by Winlink): {{ forms_hidden_lost|join(', ') }}.
+        Tick their replacements in <a href="{{ url_for('manage_forms') }}">Manage forms</a>.
+      </div>
+      {% endif %}
+      {% set fc = forms_change %}
+      {% if fc and fc.at and (fc.added or fc.changed or fc.removed or fc.regions or fc.warnings) %}
+      <div class="alert {{ 'alert-success' if fc.tested_at else 'alert-warning' }} mt-3 mb-2" id="forms-change">
+        <div class="fw-semibold mb-1">
+          {% if fc.tested_at %}<i class="bi bi-check-circle"></i>{% else %}<i class="bi bi-exclamation-triangle-fill"></i>{% endif %}
+          Forms {{ 'updated' if fc.action == 'update' else 'put back' }} from {{ fc['from'] }} to {{ fc.to }}
+          <span class="fw-normal small">({{ fc.at[:16]|replace('T', ' ') }}Z{% if fc.by %}, by {{ fc.by }}{% endif %})</span>
+        </div>
+        {% if not fc.tested_at %}
+        <p class="small mb-2">Please open and try each form below (fill it in and view it) before an agency relies on it.
+          If one is broken, put the previous version back from the list underneath.</p>
+        {% endif %}
+        {% if fc.added %}<div class="small"><strong>New forms ({{ fc.added|length }}):</strong> {{ fc.added|join(', ') }}</div>
+          {% if forms_filtered %}<div class="small text-muted">New forms stay hidden from agencies until ticked in
+            <a href="{{ url_for('manage_forms') }}">Manage forms</a>.</div>{% endif %}{% endif %}
+        {% if fc.changed %}<div class="small"><strong>Changed forms ({{ fc.changed|length }}):</strong> {{ fc.changed|join(', ') }}</div>{% endif %}
+        {% if fc.removed %}<div class="small"><strong>Removed forms ({{ fc.removed|length }}):</strong> {{ fc.removed|join(', ') }}</div>{% endif %}
+        {% if fc.warnings %}<div class="small text-danger"><strong>Check:</strong> {{ fc.warnings|join('; ') }}.</div>{% endif %}
+        {% if fc.source and fc.source.url %}<div class="small text-muted">Downloaded from {{ fc.source.url }} (md5 {{ fc.source.md5 }}).</div>{% endif %}
+        {% if fc.regions %}<div class="small"><strong>RRI region table changed:</strong> {{ fc.regions|join('; ') }}.
+          Public messages now follow the new table (see the Public Messages tab).</div>{% endif %}
+        {% if fc.field_limits %}<div class="small text-danger"><strong>Fields this server fills got shorter:</strong>
+          {{ fc.field_limits|join('; ') }}. Tell the project team: our boxes must be made shorter to match.</div>{% endif %}
+        {% if fc.tested_at %}
+        <div class="small mt-1">Tested {{ fc.tested_at[:16]|replace('T', ' ') }}Z{% if fc.tested_by %} by {{ fc.tested_by }}{% endif %}.</div>
+        {% else %}
+        <form method="POST" action="{{ url_for('standard_forms_tested') }}" class="mt-2 mb-0">{{ csrf_field() if csrf_field is defined else '' }}
+          <button type="submit" class="btn btn-sm btn-outline-dark" title="Record that the new and changed forms were tried and work">
+            <i class="bi bi-clipboard-check"></i> I have tested these forms</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if forms_kept %}
+      <div class="mt-3">
+        <div class="small fw-semibold mb-1">Kept versions <span class="fw-normal text-muted">(the one in use plus the 2 before it;
+          going back replaces the whole library, never single forms)</span></div>
+        <ul class="list-group list-group-flush small">
+          {% for v in forms_kept %}
+          <li class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span><strong>{{ v.version }}</strong> · {{ v.form_count }} forms · kept {{ v.kept_at[:16]|replace('T', ' ') }}Z
+              {% if v.live %}<span class="badge bg-success ms-1">in use</span>{% endif %}</span>
+            {% if is_admin and not v.live %}
+            <form method="POST" action="{{ url_for('revert_standard_forms') }}" class="m-0"
+                  onsubmit="return confirm('Replace all the Winlink forms with version {{ v.version }}?');">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="hidden" name="version" value="{{ v.id }}">
+              <button type="submit" class="btn btn-outline-secondary btn-sm py-0" title="Put this whole version back in use">
+                <i class="bi bi-arrow-counterclockwise"></i> Use this version</button>
+            </form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# --------------------------------------------------------------- replies #}
+  <div class="card mb-4" id="repliesCard">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-reply"></i> Replies</strong>
+      <span class="badge bg-secondary">Planned</span>
+    </div>
+    <div class="card-body">
+      <p class="text-muted mb-2">
+        Lets a person who sent a message come back and look for a reply, like a mailbox on the
+        shelter Wi-Fi, using the reply code on their receipt. How replies reach the shelter is
+        still being worked out with RRI.
+      </p>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" id="repliesOn" disabled>
+        <label class="form-check-label" for="repliesOn">Allow replies <span class="text-muted small">(not built yet)</span></label>
+      </div>
+    </div>
+  </div>
+
+  {# ----------------------------------------------------------------- purge #}
+  </div>
+
+  {# 30 Oct 2026 : USB-stick-only Pi kit: no Shelter Feed there (the owner decided), so no tab and no pane. #}
+  {% if not usb_only %}
+  <div class="tab-pane{% if manager_tab == 'updates' %} show active{% endif %}" id="tab-updates">
+
+  {# ---------------------------------------------------------- shelter feed #}
+  <div class="card mb-4" id="feedCard">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-megaphone"></i> Shelter Feed</strong>
+      <span class="d-flex flex-wrap gap-2 align-items-center">
+        {# A problem that stops the whole card: a header badge, never a big box (2026-10-29, note 30). #}
+        {% if not updates_status.connected %}<span class="badge bg-danger" id="feedProblem" title="The website's Current Events folder is not connected to the Manager ({{ updates_status.folder }} in the forms service), so nothing can be posted, changed or taken down here.">Can't post right now</span>{% endif %}
+        <a title="Open the Current Events page the public sees (new tab)" class="btn btn-outline-primary btn-sm" href="/current-events" target="_blank" rel="noopener">
+          Open Current Events <i class="bi bi-box-arrow-up-right"></i>
+        </a>
+      </span>
+    </div>
+    <div class="card-body">
+      {% if not updates_status.connected %}
+      <p class="small text-danger mb-2"><i class="bi bi-exclamation-triangle"></i> Not connected to the website. Tell the project team.</p>
+      <button class="btn btn-primary" type="button" disabled title="Can't post right now: not connected to the website"><i class="bi bi-send"></i> Post</button>
+      {% else %}
+      {# The event in the page heading (2026-10-18 22:34). #}
+      {% set ev = current_event() %}
+      {% if ev.available %}
+      <form method="POST" action="{{ url_for('current_event.save') }}" class="border rounded p-2 mb-3 bg-light">{{ csrf_field() if csrf_field is defined else '' }}
+        <label for="currentEvent" class="form-label fw-semibold mb-1">Current event <span class="fw-normal text-muted small">(the heading of Current Events)</span></label>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="text-nowrap">Current Event -</span>
+          <input type="text" class="form-control" style="max-width: 26rem" id="currentEvent" name="event" maxlength="80"
+                 value="{{ ev.event }}" placeholder="None (e.g. 6.7 Northridge Earthquake)">
+          <button type="submit" class="btn btn-primary btn-sm" title="Put this event in the Current Events heading"><i class="bi bi-check2"></i> Save</button>
+          {% if ev.event %}<button type="submit" name="action" value="clear" class="btn btn-outline-secondary btn-sm" formnovalidate
+                  title="Put the heading back to Current Event - None" onclick="return confirm('Put the heading back to Current Event - None?')">Clear</button>{% endif %}
+        </div>
+        <div class="small text-muted mt-1">The website heading reads now: <strong>{{ ev.title or 'Current Event - None' }}</strong></div>
+      </form>
+      {% endif %}
+      <p class="text-muted">
+        Posted on the website's Current Events page at once, newest first, with the date and time.
+        Each post shows readers how old it is ("posted 2 hours ago"). Add up to 4 photos or PDFs if you like;
+        photos are made smaller and their location data removed.
+      </p>
+      <form method="POST" action="{{ url_for('updates.post') }}" enctype="multipart/form-data">{{ csrf_field() if csrf_field is defined else '' }}
+        <div class="mb-3">
+          <label for="updateText" class="form-label">Update</label>
+          <textarea class="form-control" id="updateText" name="text" rows="4" maxlength="{{ updates_text_max }}"
+                    placeholder="e.g. Lunch is served in the main hall from 12:00 to 1:30."></textarea>
+        </div>
+        <div class="mb-3">
+          <label for="updateFiles" class="form-label">Photos or PDFs <span class="text-muted small">(optional, <strong>up to 4</strong>)</span></label>
+          <input class="form-control js-max4" type="file" id="updateFiles" name="files" multiple
+                 accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp,.gif,.bmp,.tif,.tiff,application/pdf,.pdf">
+          <div class="form-text">Choose up to 4 at once: {{ updates_photo_types }}, or PDF. Up to 15 MB each. PDF only. A Word or other document: save or print it as a PDF first.
+            On the website, 2 photos show side by side and 3&ndash;4 as a 2&times;2 grid (tap one for full size); PDFs are listed below them.</div>
+          <div class="form-text text-danger d-none js-max4-warn">Up to 4 files per post. Choose fewer.</div>
+        </div>
+        <div class="mb-3">
+          <label for="updateExpires" class="form-label">Show until <span class="text-muted small">(optional)</span></label>
+          <input type="datetime-local" class="form-control" style="max-width: 16rem" id="updateExpires" name="expires">
+          <div class="form-text">For things that stop being true, e.g. "Lunch until 1:30". The post comes down by itself at that time (a copy is kept). Leave empty to keep it up.</div>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="pinned" value="1" id="updatePin">
+          <label class="form-check-label" for="updatePin">Pin to the top of Current Events</label>
+        </div>
+        <button title="Put this update on the Current Events page now" type="submit" class="btn btn-primary"><i class="bi bi-send"></i> Post</button>
+      </form>
+      {% endif %}
+
+      {# Posted: the latest on one line, the rest folded, so the card stays the same size (2026-10-29, note 29). #}
+      {% macro feed_row(u) %}
+      <div class="feed-row border rounded px-2 py-1 mb-2{% if u.pinned %} border-warning{% endif %}">
+        <div class="d-flex align-items-center gap-2">
+          {% if u.pinned %}<i class="bi bi-pin-angle-fill text-warning" title="Pinned"></i>{% endif %}
+          <span class="text-muted small text-nowrap">{{ u.posted_label[5:] }}</span>
+          {% if u.expires_label %}<span class="badge bg-light text-dark border text-nowrap" title="Comes down by itself at this time">{{ u.expires_label }}</span>{% endif %}
+          <span class="text-truncate flex-grow-1" title="{{ u.text }}">{% if u.attachment %}<i class="bi {{ 'bi-image' if u.attachment.kind == 'photo' else ('bi-camera-video' if u.attachment.kind in ('video', 'live') else ('bi-music-note' if u.attachment.kind == 'audio' else 'bi-file-earmark-pdf')) }} text-muted"></i> {% endif %}{% if u.attachments|length > 1 %}<span class="badge text-bg-light">{{ u.attachments|length }} files</span> {% endif %}{{ u.text|replace('\n', ' ') or (u.attachment.name if u.attachment else '') }}</span>
+          <div class="d-flex gap-1 flex-shrink-0">
+            <form method="POST" action="{{ url_for('updates.pin', post_id=u.id) }}" class="m-0">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="hidden" name="pinned" value="{{ '0' if u.pinned else '1' }}">
+              <button class="btn btn-sm {{ 'btn-warning' if u.pinned else 'btn-outline-secondary' }}" type="submit" title="{{ 'Unpin' if u.pinned else 'Pin to the top' }}">
+                <i class="bi {{ 'bi-pin-angle-fill' if u.pinned else 'bi-pin-angle' }}"></i><span class="d-none d-md-inline"> {{ 'Unpin' if u.pinned else 'Pin' }}</span>
+              </button>
+            </form>
+            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-{{ u.id }}"
+                    aria-expanded="false" title="Edit"><i class="bi bi-pencil"></i><span class="d-none d-md-inline"> Edit</span></button>
+            <form method="POST" action="{{ url_for('updates.remove', post_id=u.id) }}" class="m-0"
+                  onsubmit="return confirm('Take this update off Current Events?')">{{ csrf_field() if csrf_field is defined else '' }}
+              <button class="btn btn-sm btn-outline-danger" type="submit" title="Remove"><i class="bi bi-trash"></i><span class="d-none d-md-inline"> Remove</span></button>
+            </form>
+          </div>
+        </div>
+        <div class="collapse mt-2 pt-2 border-top" id="edit-{{ u.id }}">
+          <p class="small text-muted mb-2">Posted {{ u.posted_label }} by {{ u.by or 'unknown' }}{% if u.edited %}, edited {{ u.edited[:16]|replace('T', ' ') }} by {{ u.edited_by or 'unknown' }}{% endif %}.</p>
+          <form method="POST" action="{{ url_for('updates.edit', post_id=u.id) }}" enctype="multipart/form-data">{{ csrf_field() if csrf_field is defined else '' }}
+            <textarea class="form-control mb-2" name="text" rows="4" maxlength="{{ updates_text_max }}">{{ u.text }}</textarea>
+            <div class="mb-2">
+              <label class="form-label small mb-1">Show until <span class="text-muted">(optional; empty keeps it up)</span></label>
+              <input type="datetime-local" class="form-control form-control-sm" style="max-width: 16rem" name="expires" value="{{ u.expires_input }}">
+            </div>
+            <div class="mb-2">
+              <label class="form-label small mb-1">Replace the photos/PDFs <span class="text-muted">(up to 4; {{ updates_photo_types }} or PDF)</span></label>
+              <input class="form-control form-control-sm js-max4" type="file" name="files" multiple
+                     accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp,.gif,.bmp,.tif,.tiff,application/pdf,.pdf">
+              <div class="form-text text-danger d-none js-max4-warn">Up to 4 files per post. Choose fewer.</div>
+            </div>
+            {% if u.attachment %}
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="remove_attachment" value="1" id="rm-{{ u.id }}">
+              <label class="form-check-label small" for="rm-{{ u.id }}">Remove {% if u.attachments|length > 1 %}all {{ u.attachments|length }} files{% else %}{{ u.attachment.name }}{% endif %}</label>
+            </div>
+            {% endif %}
+            <button title="Save the changes to this update" class="btn btn-sm btn-primary" type="submit"><i class="bi bi-check-lg"></i> Save</button>
+            <button title="Close without saving" class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-{{ u.id }}">Cancel</button>
+          </form>
+        </div>
+      </div>
+      {% endmacro %}
+      <div class="border-top pt-3 mt-3" id="feedPosted">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <strong class="small">Posted ({{ updates|length }})</strong>
+          {% if updates %}<button title="Take every update off Current Events (asks first; copies are kept)" class="btn btn-sm btn-outline-danger" type="button" id="removeAllBtn"><i class="bi bi-trash"></i> Remove all</button>{% endif %}
+        </div>
+        {% if updates %}
+      <div class="border border-danger rounded p-2 mb-2 small" id="removeAllConfirm" hidden>
+        <p class="mb-2"><strong><i class="bi bi-exclamation-triangle-fill"></i> Remove all {{ updates|length }} updates from Current Events?</strong><br>
+          <span class="small">They come off the website at once. A copy of each is kept on the server.</span></p>
+        <form method="POST" action="{{ url_for('updates.remove_all') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="confirm" value="yes">
+          <button title="Take every update off Current Events now" class="btn btn-sm btn-danger" type="submit">Yes, remove all</button>
+        </form>
+        <button title="Keep the updates" class="btn btn-sm btn-outline-secondary ms-1" type="button" id="removeAllCancel">Cancel</button>
+      </div>
+        {{ feed_row(updates[0]) }}
+        {% if updates|length > 1 %}
+        <details class="small" id="feedMore">
+          <summary>Show all posted ({{ updates|length }})</summary>
+          <p class="text-muted small mt-2 mb-2">Pinned first, then newest first, as on the website. </p>
+          {% for u in updates[1:] %}{{ feed_row(u) }}{% endfor %}
+        </details>
+        {% endif %}
+        {% else %}
+        <p class="text-muted small mb-0">Nothing has been posted from here yet.</p>
+        {% endif %}
+      </div>
+      {% if updates_status.connected %}
+      {# Shelter info: the standing box at the top of Current Events, a folded part of this card (2026-10-29). #}
+      {% set si = shelter_info() %}
+      <details class="border-top pt-3 mt-3" id="shelterInfo"{% if not si.text %} open{% endif %}>
+        <summary class="small"><strong>Shelter info</strong> <span class="text-muted">(stays in a box at the top of Current Events)</span>{% if si.text %}:
+          <span class="text-muted">{{ si.text.split('\n')[0][:60] }}{% if si.text|length > 60 or '\n' in si.text %}…{% endif %}</span>{% endif %}</summary>
+        <form method="POST" action="{{ url_for('current_event.save_info') }}" class="mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+          <textarea class="form-control mb-2" name="info" rows="5" maxlength="1500"
+                    placeholder="e.g.&#10;Meals: 7 AM, 12 noon, 5:30 PM in the main hall&#10;Showers: gym building, 6–9 AM and 6–9 PM&#10;Quiet hours: 10 PM to 6 AM&#10;Phone charging: table by the front desk">{{ si.text or '' }}</textarea>
+          <div class="form-text mb-2">Things that stay true for a while: meal times, showers, quiet hours, where things are. One item per line.
+            {% if si.at %}Last changed {{ si.at[:16]|replace('T', ' ') }} by {{ si.by or 'unknown' }}.{% endif %}</div>
+          <button type="submit" class="btn btn-primary btn-sm" title="Put this in the Shelter info box on Current Events"><i class="bi bi-check2"></i> Save</button>
+          {% if si.text %}<button type="submit" name="action" value="clear" class="btn btn-outline-secondary btn-sm" title="Take the Shelter info box off Current Events"
+                  onclick="return confirm('Take the Shelter info box off Current Events?')">Remove box</button>{% endif %}
+        </form>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ------------------------------------------------- website pages (6 Nov 2026) #}
+  {# The words on the website's other pages; they used to be changed in the old website editor (website_pages.py). #}
+  {% set wp = website_pages() %}
+  {% if wp %}
+  <div class="card mb-4" id="websitePagesCard">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-file-earmark-text"></i> Website pages</strong>
+    </div>
+    <div class="card-body">
+      <p class="text-muted small mb-2">The words on the website's other pages. Write plain text: a blank line starts a new
+        paragraph, <code>**bold**</code>, <code>[link text](/address)</code>, and <code>* </code> at the start of a line for a list.
+        Every save keeps the page as it was.{% if not is_admin %} Only an admin can change them.{% endif %}</p>
+      {% for pg in wp %}
+      <details class="border rounded p-2 mb-2">
+        <summary><strong>{{ pg.label }}</strong> {% if pg.shown %}<span class="badge bg-success">On the website</span>{% else %}<span class="badge bg-secondary">Hidden</span>{% endif %}
+          <a class="small ms-2" href="{{ pg.url }}" target="_blank" rel="noopener">Open the page <i class="bi bi-box-arrow-up-right"></i></a></summary>
+        <form method="POST" action="{{ url_for('website_pages.save_route') }}" class="mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="slug" value="{{ pg.slug }}">
+          <label class="form-label small mb-1" for="wpT{{ loop.index }}">Title</label>
+          <input class="form-control form-control-sm mb-2" id="wpT{{ loop.index }}" name="title" value="{{ pg.title }}" maxlength="80" {% if not is_admin %}disabled{% endif %}>
+          <label class="form-label small mb-1" for="wpX{{ loop.index }}">Text</label>
+          <textarea class="form-control form-control-sm mb-2 font-monospace" id="wpX{{ loop.index }}" name="text" rows="8" {% if not is_admin %}disabled{% endif %}>{{ pg.text }}</textarea>
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" role="switch" id="wpS{{ loop.index }}" name="shown" {% if pg.shown %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+            <label class="form-check-label" for="wpS{{ loop.index }}">Show on the website</label>
+          </div>
+          {% if is_admin %}<button class="btn btn-primary btn-sm" type="submit" title="Save this page">Save</button>{% endif %}
+        </form>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ------------------------------------------------- communications plan (30 Oct 2026) #}
+  {# The website's Communications Plan page, drawn as the ICS-205 form from these boxes (comms_plan.py). #}
+  {% set cp = comms_plan() %}
+  {% if cp.available %}
+  {% set pl = cp.plan %}
+  <div class="card mb-4" id="commsPlanCard">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-broadcast-pin"></i> Communications plan (ICS-205)</strong>
+      <span class="d-flex flex-wrap gap-2 align-items-center">
+        {% if cp.shown %}<span class="badge bg-success">On the website</span>{% else %}<span class="badge bg-secondary">Hidden</span>{% endif %}
+        <a title="Open the Communications Plan page as the public sees it (new tab)" class="btn btn-outline-primary btn-sm"
+           href="{{ cp.url }}" target="_blank" rel="noopener">Open the page <i class="bi bi-box-arrow-up-right"></i></a>
+      </span>
+    </div>
+    <div class="card-body">
+      <p class="text-muted small mb-2">The website shows this plan as the ICS-205 form (it prints on one landscape page).
+        Fill in the boxes below; each channel is one row. Every save keeps the earlier plan, so nothing is lost.</p>
+      {% if pl.from_text %}<div class="alert alert-info small py-2"><i class="bi bi-info-circle"></i> These rows were read from
+        the page's old text. Check them, fill in what's missing (Function, TX Freq, tones, Mode), then press Save: the page
+        becomes the ICS-205 form. The old page is kept.</div>{% endif %}
+      <form method="POST" action="{{ url_for('comms_plan.save_route') }}" id="cpForm">{{ csrf_field() if csrf_field is defined else '' }}
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" role="switch" id="cpShown" name="shown" {% if cp.shown %}checked{% endif %}>
+          <label class="form-check-label" for="cpShown">Show on the website</label>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6"><label class="form-label small fw-semibold mb-0" for="cpTitle">Page title</label>
+            <input class="form-control form-control-sm" id="cpTitle" name="title" maxlength="100" value="{{ cp.title }}"></div>
+          <div class="col-md-6"><label class="form-label small fw-semibold mb-0" for="cpIncident">1. Incident name</label>
+            <input class="form-control form-control-sm" id="cpIncident" name="incident" maxlength="80" value="{{ pl.incident }}" placeholder="e.g. None (Normal Operations)"></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold mb-0" for="cpPrepared">2. Date/time prepared</label>
+            <input class="form-control form-control-sm" id="cpPrepared" name="prepared" maxlength="40" value="{{ pl.prepared }}" placeholder="e.g. 30OCT26 1930"></div>
+          <div class="col-md-8"><span class="form-label small fw-semibold d-block mb-0">3. Operational period</span>
+            <div class="d-flex flex-wrap gap-1">
+              <input class="form-control form-control-sm" style="max-width:9rem" name="op_from_date" maxlength="20" value="{{ pl.op_from_date }}" placeholder="Date from" title="Date from" aria-label="Date from">
+              <input class="form-control form-control-sm" style="max-width:6rem" name="op_from_time" maxlength="10" value="{{ pl.op_from_time }}" placeholder="Time from" title="Time from" aria-label="Time from">
+              <input class="form-control form-control-sm" style="max-width:9rem" name="op_to_date" maxlength="20" value="{{ pl.op_to_date }}" placeholder="Date to" title="Date to" aria-label="Date to">
+              <input class="form-control form-control-sm" style="max-width:6rem" name="op_to_time" maxlength="10" value="{{ pl.op_to_time }}" placeholder="Time to" title="Time to" aria-label="Time to">
+            </div></div>
+        </div>
+        <span class="form-label small fw-semibold d-block mb-1">4. Basic radio channel use</span>
+        <div class="table-responsive mb-2">
+          <table class="table table-sm table-bordered align-middle mb-1" id="cpRows" style="min-width:1100px">
+            <thead class="table-light"><tr>{% for k, label, n in cp.fields %}<th class="small">{{ label }}</th>{% endfor %}<th></th></tr></thead>
+            <tbody>
+              {% for r in (pl.rows or [{}]) %}
+              <tr>{% for k, label, n in cp.fields %}<td class="p-0"><input class="form-control form-control-sm border-0 rounded-0" name="{{ k }}[]" maxlength="{{ n }}"
+                    value="{{ r[k] or '' }}" aria-label="{{ label }}"{% if k == 'mode' %} style="width:3.2rem"{% endif %}></td>{% endfor %}
+                <td class="p-0 text-center"><button type="button" class="btn btn-link btn-sm text-danger cp-del" title="Take this row out (press Save to keep the change)">&times;</button></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="cpAdd" title="Add an empty row at the bottom"><i class="bi bi-plus"></i> Add a row</button>
+          <span class="small text-muted ms-2">Mode: A analog, D digital, M mixed. Empty rows are left out.</span>
+        </div>
+        <label class="form-label small fw-semibold mb-0" for="cpSpecial">5. Special instructions</label>
+        <textarea class="form-control form-control-sm mb-2" id="cpSpecial" name="special" rows="4" maxlength="3000">{{ pl.special }}</textarea>
+        <div class="row g-2 mb-2">
+          <div class="col-md-4"><label class="form-label small fw-semibold mb-0" for="cpName">6. Prepared by: name</label>
+            <input class="form-control form-control-sm" id="cpName" name="prepared_name" maxlength="60" value="{{ pl.prepared_name }}"></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold mb-0" for="cpPos">Position</label>
+            <input class="form-control form-control-sm" id="cpPos" name="prepared_position" maxlength="60" value="{{ pl.prepared_position }}" placeholder="e.g. Communications Unit Leader"></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold mb-0" for="cpWhen">Date/time</label>
+            <input class="form-control form-control-sm" id="cpWhen" name="prepared_when" maxlength="40" value="{{ pl.prepared_when }}"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm" title="Save the plan and put the ICS-205 form on the website (the earlier one is kept)"><i class="bi bi-check2"></i> Save</button>
+      </form>
+      {% if cp.versions %}
+      <details class="mt-3">
+        <summary>Earlier versions ({{ cp.versions|length }}{% if cp.versions|length >= 10 %}, newest 10{% endif %})</summary>
+        <ul class="list-unstyled mt-2 mb-0">
+          {% for v in cp.versions %}
+          <li class="d-flex align-items-center gap-2 mb-1">
+            <span class="small">{{ v.when }}{% if v.kind == 'page' %} <span class="text-muted">(the page before the form)</span>{% endif %}</span>
+            <form method="POST" action="{{ url_for('comms_plan.restore_route') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}
+              <input type="hidden" name="version" value="{{ v.name }}">
+              <button type="submit" class="btn btn-outline-secondary btn-sm" title="Put this earlier plan back on the website (the current one is kept)"
+                      onclick="return confirm('Put the plan from {{ v.when }} back on the website? The current plan is kept.')">Put back</button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+  <script>
+  (function () {
+    var body = document.querySelector('#cpRows tbody'), add = document.getElementById('cpAdd');
+    if (!body || !add) { return; }
+    add.addEventListener('click', function () {
+      var row = body.rows[body.rows.length - 1].cloneNode(true);
+      row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+      body.appendChild(row); row.querySelector('input').focus();
+    });
+    body.addEventListener('click', function (ev) {
+      var b = ev.target.closest('.cp-del'); if (!b) { return; }
+      var tr = b.closest('tr');
+      if (body.rows.length > 1) { tr.remove(); } else { tr.querySelectorAll('input').forEach(function (i) { i.value = ''; }); }
+    });
+  })();
+  </script>
+  {% endif %}
+
+  {# Shelter info moved into the Shelter Feed card (2026-10-29). #}
+
+  {{ media_card }}
+
+  <script>
+  (function () {
+    var btn = document.getElementById('removeAllBtn'), box = document.getElementById('removeAllConfirm'),
+        cancel = document.getElementById('removeAllCancel');
+    if (!btn || !box) { return; }
+    btn.addEventListener('click', function () { box.hidden = false; box.scrollIntoView({block: 'nearest'}); });
+    cancel.addEventListener('click', function () { box.hidden = true; });
+  })();
+  </script>
+
+
+  </div>
+  {% endif %}
+
+  <div class="tab-pane{% if manager_tab == 'public' %} show active{% endif %}" id="tab-public">
+
+  {# ---------------------------------------------------------------- public #}
+  <div class="card mb-4" id="welfareFormsCard">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-people"></i> Public Health and Welfare Forms</strong>
+      <span class="d-flex gap-2 align-items-center">
+        {# The Testing / Real traffic badge moved to Waiting to Send (2026-10-29). #}
+        <a title="Open the public welfare message form as evacuees see it (new tab)" class="btn btn-outline-primary btn-sm" href="{{ url_for('public_intake.send') }}" target="_blank" rel="noopener">
+          Open the public form <i class="bi bi-box-arrow-up-right"></i>
+        </a>
+      </span>
+    </div>
+    <div class="card-body">
+
+      {% if not welfare_forms_offered %}
+      {# 31 Oct 2026 : setup said this server offers served agency forms only. #}
+      <div class="alert alert-info"><i class="bi bi-info-circle"></i> <strong>The public welfare form is not offered at this
+        station</strong>. Visitors are sent to the served agency forms; you, signed in here, can still fill
+        one. To offer it, an admin changes "Messages this station takes" on the System tab's Features card.</div>
+      {% endif %}
+      <p class="text-muted">This setting decides how the Public Health and Welfare messages are filed.</p>
+
+      <form method="POST" action="{{ url_for('manager') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="section" value="public">
+        <div class="row g-3 mb-1">
+          <div class="col-md-7">
+            <label for="precedence" class="form-label">Precedence</label>
+            <select class="form-select" id="precedence" name="precedence" {% if not is_admin %}disabled{% endif %}>
+              {% if current_precedence not in precedences %}
+              <option value="{{ current_precedence }}" selected disabled>{{ precedence_labels[current_precedence] }} (no longer offered by the form)</option>
+              {% endif %}
+              {% for p in precedences %}
+              {% set blocked = (p == 'C' and not settings.allow_certified) %}
+              <option value="{{ p }}" data-help="{{ precedence_help[p] }}"
+                      {% if p == current_precedence %}selected{% endif %}
+                      {% if blocked %}disabled{% endif %}>{{ precedence_labels[p] }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text" id="precedenceHelp">{{ precedence_help[current_precedence] }}</div>
+            <div class="form-text">Only the choices the installed RRI Welfare Radiogram offers are listed. This applies to the
+              public messages only; served-agency forms keep the choices on their own forms.</div>
+            {% if rri_precedence_warning %}<div class="alert alert-warning small mt-2 mb-0 py-2"><i class="bi bi-exclamation-triangle"></i> {{ rri_precedence_warning }}</div>{% endif %}
+          </div>
+          <div class="col-md-5 pt-md-4">
+            <a href="#precedenceList" class="small d-inline-block mt-md-2" data-bs-toggle="collapse" role="button"
+               aria-expanded="false" aria-controls="precedenceList"><i class="bi bi-question-circle"></i> What do these mean?</a>
+          </div>
+        </div>
+        <div class="collapse" id="precedenceList">
+          <dl class="small mb-2">
+            {% for p in precedences %}
+            <dt{% if p == 'C' and not settings.allow_certified %} class="text-muted"{% endif %}>{{ precedence_labels[p] }}</dt>
+            <dd class="text-muted">{{ precedence_help[p] }}</dd>
+            {% endfor %}
+          </dl>
+        </div>
+        <p class="small text-muted mb-3">Precedence goes on every public message filed from now on, single or batch.
+          The public never chooses it. Messages already filed keep theirs.
+          {% if settings.precedence_changed_at %}Last set by {{ settings.precedence_changed_by or 'unknown' }}
+          on {{ settings.precedence_changed_at }}.{% endif %}</p>
+
+        {# 30 Oct 2026 : USB-stick-only Pi kit: whatever is chosen here, each message goes on the USB stick. #}
+        {% if usb_only %}<p class="small mb-2" id="publicUsbOnly"><i class="bi bi-usb-drive"></i> This kit sends by USB stick only
+          (nothing goes to Pat). Single message puts each message on the stick as its own file; Batch puts each batch file on
+          the stick. Off still closes the form.</p>{% endif %}
+        <div class="list-group mb-3">
+
+          <label class="list-group-item d-flex gap-3">
+            <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="public_mode" value="single"
+                   {% if settings.public_mode == 'single' %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+            <span>
+              <strong>Single message</strong>
+              {% if settings.public_mode == 'single' %}<span class="badge bg-success ms-1">In use</span>{% endif %}
+              <br>
+              <span class="text-muted small">
+                {% if usb_only %}Each message is filed on its own and goes on the next Message Transfer USB stick
+                for the radio operator to send.{% else %}Each message is posted to Pat's outbox, addressed to <code>{{ pat_to }}</code>,
+                and goes out by Winlink on the next connection.{% endif %}
+              </span>
+              <br>
+              {% if usb_only %}
+              {% elif pat.answering %}
+              <span class="small text-success"><i class="bi bi-check-circle"></i> Pat is answering.</span>
+              {% else %}
+              <span class="small text-danger"><i class="bi bi-exclamation-triangle"></i>
+                Pat is not answering, so single messages would fail right now.</span>
+              {% endif %}
+            </span>
+          </label>
+
+          {# 31 Oct 2026 : batching is test-only; greyed out unless BATCHING_TEST=yes or already in use. #}
+          {% set batch_off = not batching_offered and settings.public_mode != 'batch' %}
+          {# 6 Nov 2026: locked unless unlocked for testing with a code for this station (batch_unlock.py). Locked: the
+             whole card is greyed and only "I have an unlock code" works. #}
+          <div class="list-group-item d-flex gap-3" id="batchChoice">
+            <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="public_mode" value="batch" id="modeBatch"
+                   {% if settings.public_mode == 'batch' %}checked{% endif %} {% if not is_admin or batch_off %}disabled{% endif %}{% if batch_off %} style="opacity:.6"{% endif %}>
+            <span>
+              {% if batch_off %}
+              <span class="d-block"><label for="modeBatch" class="text-muted"><strong>Batch</strong></label> &mdash; For testing only. Not an approved method.
+                <span class="badge bg-secondary ms-1">Locked</span></span>
+              {% elif batch_status.by_code %}
+              <span class="d-block"><label for="modeBatch"><strong>Batch</strong></label> &mdash; Unlocked for testing on this station.</span>
+              {% else %}
+              <label for="modeBatch"><strong>Batch</strong></label>
+              {% if batch_status.by_settings %}<span class="text-muted small"> &mdash; for testing (unlocked in this server's settings)</span>{% endif %}
+              {% endif %}
+              <span class="d-block{% if batch_off %} text-muted{% endif %}"{% if batch_off %} style="opacity:.6"{% endif %}>
+              {% if batch_off %}
+              {# 6 Nov 2026 (the owner): locked, the card shows only the batch size, as N/A #}
+              <span class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                <label for="batchSizeOff" class="small mb-0">Batch size</label>
+                <select class="form-select form-select-sm" id="batchSizeOff" style="width: 11rem" disabled><option>N/A</option></select>
+              </span>
+              {% else %}
+              {% if settings.public_mode == 'batch' %}<span class="badge bg-success ms-1">In use</span>{% endif %}
+              <br>
+              <span class="text-muted small">
+                Each message joins a queue and is packed into BPQ batch files, one precedence
+                per file, for the radio operator to collect. A full file ({{ settings.batch_size }}
+                messages) is built at once; a part-filled one only when you press Build.
+              </span>
+              <br>
+              {% if queue.outbox_missing %}
+              <span class="small text-danger"><i class="bi bi-exclamation-triangle"></i>
+                The batch folder is missing. Messages would wait in the queue until it is back.</span>
+              {% else %}
+              <span class="small text-success"><i class="bi bi-check-circle"></i> The batch folder is in place.</span>
+              {% endif %}
+              {% set other_size = settings.batch_size not in batch_sizes %}
+              <span class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                <label for="batchSize" class="small mb-0">Batch size</label>
+                <span style="width: 11rem">
+                  <select class="form-select form-select-sm" id="batchSize" name="batch_size" {% if not is_admin or batch_off %}disabled{% endif %}>
+                    {% for n in batch_sizes %}
+                    <option value="{{ n }}" {% if n == settings.batch_size %}selected{% endif %}>{{ n }} messages</option>
+                    {% endfor %}
+                    <option value="other" {% if other_size %}selected{% endif %}>Other&hellip;</option>
+                  </select>
+                  <span class="input-group input-group-sm mt-1" id="batchOtherBox" {% if not other_size %}hidden{% endif %}>
+                    <input type="number" class="form-control" id="batchSizeOther" name="batch_size_other"
+                           min="{{ batch_min }}" max="{{ batch_max }}" step="1" inputmode="numeric"
+                           value="{{ settings.batch_size if other_size else '' }}" placeholder="{{ batch_min }} to {{ batch_max }}"
+                           aria-label="Batch size, {{ batch_min }} to {{ batch_max }} messages"
+                           {% if not is_admin %}disabled{% endif %}>
+                    <span class="input-group-text">messages</span>
+                  </span>
+                </span>
+                <span class="small text-muted">A file is built when one precedence reaches this. {{ batch_min }} to {{ batch_max }}.</span>
+              </span>
+              <span class="d-block small text-muted mt-2">
+                {% if not pat_route %}Each batch file goes on the next Message Transfer USB stick, in its trip's "Batch files"
+                folder. The radio operator attaches it to one Winlink message (the stick's README gives the subject and body), or
+                uses RRI's Batch Loader. It can also be downloaded by hand from Waiting to Send.{% else %}Each batch file goes into the Winlink outbox as an attachment, addressed to <code>{{ pat_to }}</code>.
+                It can also be downloaded by hand from Waiting to Send if Winlink cannot get through.{% endif %}
+              </span>
+              {% if unposted_batches %}
+              <span class="d-block small text-danger"><i class="bi bi-exclamation-triangle"></i>
+                {{ unposted_batches }} batch file(s) built but not yet in the Winlink outbox. They are retried every minute.</span>
+              {% endif %}
+              {% endif %}
+              </span>
+              {% if batch_off and is_admin %}
+              <details class="mt-2" id="batchUnlock"><summary class="btn btn-outline-primary btn-sm">I have an unlock code</summary>
+                <span class="d-flex flex-wrap gap-2 mt-2 align-items-center">
+                  <label for="batchCode" class="visually-hidden">Unlock code</label>
+                  <input id="batchCode" name="code" class="form-control form-control-sm" style="max-width:14rem" maxlength="40"
+                         autocomplete="off" autocapitalize="characters" placeholder="Unlock code">
+                  <button class="btn btn-primary btn-sm" type="submit" formaction="{{ url_for('batch_unlock.unlock_view') }}" formnovalidate title="Unlock with this code">Unlock</button>
+                </span>
+              </details>
+              {% elif batch_status.by_code and is_admin %}
+              <button class="btn btn-outline-secondary btn-sm mt-2" type="submit" formaction="{{ url_for('batch_unlock.lock_view') }}" formnovalidate title="Lock it again">Lock again</button>
+              {% endif %}
+            </span>
+          </div>
+
+          <label class="list-group-item d-flex gap-3">
+            <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="public_mode" value="off"
+                   {% if settings.public_mode == 'off' %}checked{% endif %} {% if not is_admin %}disabled{% endif %}>
+            <span>
+              <strong>Off</strong>
+              {% if settings.public_mode == 'off' %}<span class="badge bg-secondary ms-1">In use</span>{% endif %}
+              <br>
+              <span class="text-muted small">
+                The form is closed. The public sees a notice asking them to speak to an operator.
+              </span>
+            </span>
+          </label>
+
+        </div>
+
+        {% if is_admin %}
+        <button title="Save the public message settings" type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save</button>
+        {% else %}
+        <p class="text-muted small mb-0">Only an admin can change these settings.</p>
+        {% endif %}
+      </form>
+
+    </div>
+  </div>
+  {# RRI liaison regions, read from the installed RRI Welfare Radiogram form (2026-10-20) #}
+  <div class="card mb-4" id="rri-regions">
+    <div class="card-header">
+      <strong><i class="bi bi-geo-alt"></i> RRI regions and liaison addresses</strong>
+    </div>
+    <div class="card-body">
+      {# 2026-10-29 (note 23): one plain sentence; the fallback warning only when it happens. #}
+      <p class="small text-muted mb-2">Radio Relay International (RRI) utilizes tactical addresses mapped to geographical regions.</p>
+      {% if rri_region_table.source == 'built-in' %}
+      <div class="small text-warning-emphasis mb-2"><i class="bi bi-exclamation-triangle"></i> Showing the built-in table: the installed
+        RRI Welfare Radiogram form could not be read.</div>
+      {% endif %}
+      {# Starts folded: reference, used rarely (2026-10-29). #}
+      <details id="rriRegionsFold">
+      <summary class="small fw-semibold">Show the {{ rri_region_table.rows|length }} regions</summary>
+      <div class="table-responsive mt-2">
+        <table class="table table-sm table-striped mb-0">
+          <thead><tr><th>Region</th><th>Liaison address</th><th>States and areas</th></tr></thead>
+          <tbody>
+            {% for r in rri_region_table.rows %}
+            <tr><td class="text-nowrap">{{ r.label }}</td><td><code>{{ r.address }}</code></td><td>{{ r.states|join(', ') }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted">No region table found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="small text-muted mt-2 mb-0">Read from the installed <strong>{{ rri_region_table.source if rri_region_table.source and rri_region_table.source != 'built-in' else 'RRI Welfare Radiogram' }}</strong>
+        form, so it changes when a forms update changes it.</p>
+      <p class="small text-muted mt-2 mb-0">Quebec is written PQ in the forms (QC is matched to it). A state not listed has no liaison
+        station; forward it the way your traffic net directs.</p>
+      </details>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    var select = document.getElementById('precedence');
+    var help = document.getElementById('precedenceHelp');
+    if (select && help) {
+      select.addEventListener('change', function () {
+        var opt = select.options[select.selectedIndex];
+        help.textContent = opt ? opt.getAttribute('data-help') : '';
+      });
+    }
+    var size = document.getElementById('batchSize'), otherBox = document.getElementById('batchOtherBox'),
+        other = document.getElementById('batchSizeOther');
+    if (size && otherBox && other) {
+      size.addEventListener('change', function () {
+        var on = size.value === 'other';
+        otherBox.hidden = !on;
+        other.required = on;
+        if (on) { other.focus(); }
+      });
+      other.required = size.value === 'other';
+    }
+  })();
+  </script>
+
+  </div>
+
+  <div class="tab-pane{% if manager_tab == 'agency' %} show active{% endif %}" id="tab-agency">
+
+  {# The agency list moved to the Users tab, folded (2026-10-19). #}
+
+  {# ---------------------------------------------------------------- agency #}
+  <div class="card mb-4" id="agencyFormsCard">
+    <div class="card-header">
+      <strong><i class="bi bi-building"></i> Served agency forms</strong>
+    </div>
+    <div class="card-body">
+      {% if not agency_forms_offered %}
+      {# 30 Oct 2026 : a public-only kit (setup said no to served agency forms). #}
+      <div class="alert alert-info"><i class="bi bi-info-circle"></i> <strong>Served agency forms are not offered at this
+        shelter</strong>. Visitors don't see the button or the sign-in; you, signed in here, can still fill
+        a form. To offer them, an admin changes "Messages this station takes" on the System tab's Features card.</div>
+      {% endif %}
+      <h3 class="h6 mt-1"><i class="bi bi-ui-checks"></i> Choose which forms are shown</h3>
+      {% if is_admin %}
+      <form method="POST" action="{{ url_for('manage_forms') }}" id="manageFormsForm">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="back" value="manager">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+          <div class="input-group input-group-sm" style="max-width: 400px;">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" class="form-control" id="mfSearch" placeholder="Filter forms..." autocomplete="off">
+          </div>
+          <button title="Tick every form" type="button" class="btn btn-outline-primary btn-sm" id="mfAll">Select all</button>
+          <button title="Untick every form" type="button" class="btn btn-outline-secondary btn-sm" id="mfNone">Clear all</button>
+        </div>
+        {% for g in form_groups %}
+        <div class="card mb-2 form-category-card">
+          <div class="card-header py-2 d-flex justify-content-between align-items-center">
+            <label class="form-check mb-0 d-flex align-items-center gap-2">
+              <input class="form-check-input mt-0 cat-all" type="checkbox" aria-label="Select or clear all in {{ g.category }}">
+              <strong>{{ g.category }}</strong>
+            </label>
+            <span class="badge bg-secondary">{{ g.forms|length }}</span>
+          </div>
+          <div class="card-body py-2">
+            {% for f in g.forms %}
+            <div class="form-check form-item d-flex align-items-start gap-2" data-name="{{ (f.display_name ~ ' ' ~ f.name)|lower }}">
+              <input class="form-check-input form-visibility-cb" type="checkbox" name="enabled_forms"
+                     value="{{ f.path }}" id="form_{{ loop.index }}_{{ g.category|replace(' ', '_') }}" {% if f.enabled %}checked{% endif %}>
+              <label class="form-check-label" for="form_{{ loop.index }}_{{ g.category|replace(' ', '_') }}">
+                {{ f.display_name }} <small class="text-muted ms-1">({{ f.name }})</small>
+              </label>
+              <a class="btn btn-outline-secondary btn-sm py-0 ms-auto flex-shrink-0" target="_blank" rel="noopener"
+                 href="{{ url_for('form_view.preview', form=f.path) }}"
+                 title="Opens the form to look at. It cannot be filled in or sent from here."><i class="bi bi-eye"></i> Preview Form</a>
+              <a class="btn btn-outline-secondary btn-sm py-0 flex-shrink-0" target="_blank" rel="noopener"
+                 href="{{ url_for('form_view.print_blank', form=f.path) }}"
+                 title="Print a blank copy of this form" aria-label="Print blank form"><i class="bi bi-printer"></i></a>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+        <div class="mt-3">
+          <button title="Save which forms served agencies see on the forms list" type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save</button>
+        </div>
+      </form>
+      <p class="text-muted small mt-3 mb-0">
+        To update the Winlink forms library itself, use the Winlink standard forms card on the General tab.
+      </p>
+      {% else %}
+      <p class="text-muted small mb-0">Only an admin can choose which forms are shown.</p>
+      {% endif %}
+    </div>
+  </div>
+  <script>
+  (function () {
+    var form = document.getElementById('manageFormsForm');
+    if (!form) { return; }
+    function cards() { return Array.prototype.slice.call(form.querySelectorAll('.form-category-card')); }
+    function sync() {
+      cards().forEach(function (card) {
+        var head = card.querySelector('.cat-all'), boxes = card.querySelectorAll('.form-visibility-cb'), on = 0;
+        boxes.forEach(function (b) { if (b.checked) { on++; } });
+        head.checked = on === boxes.length; head.indeterminate = on > 0 && on < boxes.length;
+      });
+    }
+    form.addEventListener('change', function (e) {
+      if (e.target.classList.contains('cat-all')) {
+        e.target.closest('.form-category-card').querySelectorAll('.form-visibility-cb')
+          .forEach(function (b) { b.checked = e.target.checked; });
+      }
+      sync();
+    });
+    function all(v) { form.querySelectorAll('.form-visibility-cb').forEach(function (b) { b.checked = v; }); sync(); }
+    document.getElementById('mfAll').addEventListener('click', function () { all(true); });
+    document.getElementById('mfNone').addEventListener('click', function () { all(false); });
+    document.getElementById('mfSearch').addEventListener('input', function () {
+      var q = this.value.trim().toLowerCase();
+      cards().forEach(function (card) {
+        var shown = 0;
+        card.querySelectorAll('.form-item').forEach(function (it) {
+          var hit = !q || (it.getAttribute('data-name') || '').indexOf(q) !== -1;
+          it.classList.toggle('d-none', !hit); if (hit) { shown++; }
+        });
+        card.classList.toggle('d-none', shown === 0);
+      });
+    });
+    sync();
+  })();
+  </script>
+
+  </div>
+
+  <div class="tab-pane{% if manager_tab == 'waiting' %} show active{% endif %}" id="tab-waiting">
+  <p class="small text-muted mb-2" id="waitingRefreshNote">
+    <i class="bi bi-arrow-repeat"></i> Updated <span id="waitingUpdatedAt"></span> &middot; this tab refreshes itself every minute
+    (it waits while you are typing or have a box open).
+  </p>
+  {% include '_waiting_problems.html' %}
+  {# The TEST / REAL TRAFFIC band became the indicator in the public card's header (note 24, 2026-10-29). #}
+
+  {% include '_outgoing.html' %}
+
+  </div>
+
+  <div class="tab-pane{% if manager_tab == 'sent' %} show active{% endif %}" id="tab-sent">
+
+  {# Trips by USB stick, moved here from the USB sticks card (2026-10-29). Only when there are trips. #}
+  {{ usb_trips_card() }}
+
+  {% include '_history.html' %}
+
+  {# Every edit, public and served agency (2026-10-17). #}
+  {% with edits_back = 'sent' %}{% include '_edits.html' %}{% endwith %}
+
+  </div>
+
+  <div class="tab-pane{% if manager_tab == 'wiki' %} show active{% endif %}" id="tab-wiki">
+  {# A ZIM copy that is not really downloading: shown on this tab only (2026-10-18). #}
+  {# 30 Oct 2026 : USB-stick-only Pi kit: no library, ZIM maker, File Browser, translator or weather radio
+     there; only the Recovery Kit is left on this tab. #}
+  {% if zim_alert is defined and not usb_only %}{{ zim_alert() }}{% endif %}
+
+  {# --------------------------------------------------------------- library #}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="h5 mb-0"><i class="bi bi-book"></i> Offline Resources</h3>
+    <span class="text-muted small">{% if usb_only %}This kit has the Recovery Kit only (no library){% else %}The library behind Information Resources{% endif %}; tap a card's title to fold it away</span>
+  </div>
+  {# Things to act on first, the list of what is installed last (2026-10-16). #}
+  {% if not usb_only %}
+  {{ downloads_bar }}
+  {{ library_panel }}
+  {# 24 Nov 2026: Copy from another station (copy_view.py), admins only. #}
+  {% if copy_from_card is defined %}{{ copy_from_card }}{% endif %}
+  {{ documents_card }}
+  {{ speech_card }}
+  {# NOAA Weather Radio: moved to Offline Resources (29 Oct; was on Shelter Feed since 26 Oct). #}
+  {{ noaa_card }}
+  {% endif %}
+  {{ recovery_panel }}
+  {% if not usb_only %}{{ library_bottom }}{% endif %}
+
+  </div>
+
+  {# ---------------------------------------------------------------- system #}
+  {# The System tab (2026-10-18 22:34): how the server itself is doing, its clock, network boxes,
+     backups, certificate and the clear-out of old records. #}
+  <div class="tab-pane{% if manager_tab == 'system' %} show active{% endif %}" id="tab-system">
+  {% include '_system_problems.html' %}
+  {% if software_version %}<p class="small text-muted mb-2" id="softwareVersion"><i class="bi bi-tag"></i> Software version {{ software_version }}</p>{% endif %}
+  {# Station serial (8 Nov 2026): the installation ID, to read out or paste when asking the project team for help. #}
+  {% set serial = station_serial() %}{% if serial %}<p class="small text-muted mb-2" id="stationSerial"><i class="bi bi-upc"></i> Station serial
+    <code id="stationSerialText">{{ serial }}</code>
+    <button type="button" class="btn btn-sm btn-link p-0 align-baseline" title="Copy the station serial" id="stationSerialCopy"
+      onclick="var t=document.getElementById('stationSerialText').textContent,b=this;function ok(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},2000)}
+        if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok,function(){})}else{var i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy');ok()}catch(e){}document.body.removeChild(i)}">Copy</button></p>{% endif %}
+
+  {% if not boot_stick %}{{ netwatch_card }}{% endif %}
+  {% if not boot_stick %}{{ netports_card() }}{% endif %}{# 24 Dec 2026: a kit's two network ports #}{# 12 Nov 2026: none of these cards on a boot-stick laptop #}
+
+  {# Kit clock (2026-10-18): the server is the kit's one trusted clock. #}
+  {{ time_card() }}
+
+  {# Restart / Shut down (31 Oct 2026). #}
+  {# Updates (7 Nov 2026): the update pill at the top of every page opens this card. #}
+  {% if is_admin %}{{ features_card() }}{% endif %}
+  {% if not boot_stick %}{{ update_card() }}{% endif %}
+
+  {{ power_card() }}
+  {{ wifi_switch_card() }}
+
+  {# Make a boot stick (17 Nov 2026), admins, not on a boot-stick laptop itself. #}
+  {% if is_admin and not boot_stick %}{{ bootstick_card() }}{% endif %}
+  {# PC install stick (7 Dec 2026): a new server in the field, no internet. #}
+  {% if is_admin and not boot_stick %}{{ install_stick_card() }}{% endif %}
+  {% if is_admin %}{{ station_record_card() }}{% endif %}
+
+  {# The website's certificate (2026-10-18): days left, and Renew now. #}
+  {% if not usb_only and not boot_stick %}{{ cert_card() }}{% endif %}{# 30 Oct 2026 : no cert helper on the USB-stick-only Pi kit #}
+
+  {# Tamper check (2026-10-26): program files changed since the last approved check. #}
+  {% if not boot_stick %}{{ tamper_card() }}{% endif %}
+
+  {# Hub (5 Nov 2026): checking in with the project team. #}
+  {% if not boot_stick %}{{ hub_card() }}{% endif %}
+
+  {# Get help (8 Nov 2026): a help request to the project team (admins and operators). #}
+  {% if not boot_stick %}{{ help_card() }}{% endif %}
+
+  {# Event recorder (2026-10-27): counts-only recording for an event, with a report to download. #}
+  {{ eventlog_card() }}
+
+  {# Network admin links (2026-10-17 late). #}
+  {# 30 Oct 2026 : USB-stick-only Pi kit: none of these devices (Pat, UniFi, AREDN, phones) are in that kit. #}
+  {# 31 Oct: now one list per server (network_admin.py), so it is shown on every kit. #}
+  {% if not boot_stick %}{% include '_network_admin.html' %}{% endif %}
+
+  {# Wi-Fi signs with QR codes (22 Nov 2026): wifi_signs.py. #}
+  {% if not boot_stick %}{{ wifi_signs_card() }}{% endif %}
+
+  {% if not boot_stick %}{{ backup_card }}{% endif %}
+
+  {% if not boot_stick %}{{ share_card }}{% endif %}
+
+  <div class="card mb-4" id="purgeCard">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-trash"></i> Clear out old records</strong>
+      {% if settings.purge_on and purge_ok %}<span class="badge bg-success">On</span>
+      {% elif settings.purge_on %}<span class="badge bg-warning text-dark">Waiting for your OK</span>
+      {% else %}<span class="badge bg-secondary">Off</span>{% endif %}
+    </div>
+    <div class="card-body">
+      <p class="text-muted">
+        Sent messages, sent batch files and log lines older than this are deleted once a day.
+        Messages still waiting to send and Shelter Feed posts are never touched by this (to clear Waiting to Send,
+        use the part below). Each record's age is
+        the date written in it. Nothing is deleted until you have seen the list and approved it.
+        Save or print the ICS-309 for the period first if you need a record.
+      </p>
+      <form method="POST" action="{{ url_for('manager') }}">{{ csrf_field() if csrf_field is defined else '' }}
+        <input type="hidden" name="section" value="purge">
+        <fieldset {% if not is_admin %}disabled{% endif %}>
+        <div class="row g-2 align-items-end">
+          <div class="col-auto">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="purgeOn" name="purge_on" value="1" {% if settings.purge_on %}checked{% endif %}>
+              <label class="form-check-label" for="purgeOn">Clear out automatically</label>
+            </div>
+          </div>
+          <div class="col-auto">
+            <label for="purgeEvery" class="form-label">Older than</label>
+            <div class="input-group">
+              <input type="number" class="form-control" id="purgeEvery" name="purge_every" min="1" max="999"
+                     value="{{ settings.purge_every }}" style="width: 6rem" inputmode="numeric" required>
+              <select class="form-select" name="purge_unit" aria-label="Days or months" style="width: 8rem">
+                {% for u in purge_units %}<option value="{{ u }}" {% if settings.purge_unit == u %}selected{% endif %}>{{ u }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="col-auto">
+            <button title="Save how long old messages and logs are kept" type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save</button>
+          </div>
+          <div class="col-auto">
+            <button title="List what would be cleared with these settings, without clearing anything" type="submit" name="action" value="preview" class="btn btn-outline-secondary" formnovalidate>
+              <i class="bi bi-list-check"></i> Show what would be cleared</button>
+          </div>
+        </div>
+        </fieldset>
+        <div class="form-text">
+          {% if settings.purge_on and not purge_ok %}<span class="text-warning-emphasis">Switched on, but nothing is cleared until you look at the list and approve it for {{ settings.purge_every }} {{ settings.purge_unit }}.</span>{% endif %}
+          {% if purge_last.at %}Last run {{ purge_last.at[:16]|replace('T', ' ') }}Z: cleared
+          {{ purge_last.log_lines }} log lines, {{ purge_last.public_records }} public messages,
+          {{ purge_last.agency_downloaded }} served-agency messages, {{ purge_last.sent_batches }} batch files{% if purge_last.copy_items %}, {{ purge_last.copy_items }} message copies{% endif %}
+          (from before {{ purge_last.before }}).{% else %}Not run yet.{% endif %}
+          {% if not is_admin %}Only an admin can change this.{% endif %}
+        </div>
+      </form>
+      {% if purge_preview %}
+      {% set pv = purge_preview %}
+      <div class="border rounded p-3 mt-3 bg-light" id="purgePreview">
+        <h3 class="h6">Older than {{ pv.setting }}: records from before {{ pv.before }}</h3>
+        {% if pv.total %}
+        <ul class="mb-2 small">
+          <li>{{ pv.log_lines }} message log lines</li>
+          <li>{{ pv.public_records }} public messages already sent{% if pv.public_names %}: <span class="text-muted">{{ pv.public_names|join(', ') }}{% if pv.public_records > pv.public_names|length %} and {{ pv.public_records - pv.public_names|length }} more{% endif %}</span>{% endif %}</li>
+          <li>{{ pv.agency_downloaded }} served-agency messages already downloaded{% if pv.agency_names %}: <span class="text-muted">{{ pv.agency_names|join(', ') }}{% if pv.agency_downloaded > pv.agency_names|length %} and {{ pv.agency_downloaded - pv.agency_names|length }} more{% endif %}</span>{% endif %}</li>
+          <li>{{ pv.sent_batches }} batch files already sent{% if pv.batch_names %}: <span class="text-muted">{{ pv.batch_names|join(', ') }}{% if pv.sent_batches > pv.batch_names|length %} and {{ pv.sent_batches - pv.batch_names|length }} more{% endif %}</span>{% endif %}</li>
+          <li>{{ pv.copy_items or 0 }} copies of messages that have left the server (the copy of every message; copies on a Server Message Backup USB stay on the stick)</li>
+        </ul>
+        {% else %}
+        <p class="small mb-2">Nothing is that old. Approving still lets it run once a day from now on.</p>
+        {% endif %}
+        <form method="POST" action="{{ url_for('manager') }}" class="d-flex gap-2 flex-wrap">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="section" value="purge">
+          <input type="hidden" name="action" value="now">
+          <input type="hidden" name="confirm" value="{{ pv.setting }}">
+          {% if pv.total %}
+          <button title="Clear the items listed above now. This cannot be undone" type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i> Yes, clear these now</button>
+          {% else %}
+          <button title="Accept these settings; nothing is old enough to clear yet" type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Approve</button>
+          {% endif %}
+          <a title="Go back without clearing anything" class="btn btn-outline-secondary btn-sm" href="{{ url_for('manager', tab='system') }}">Cancel</a>
+        </form>
+        <p class="small text-muted mb-0 mt-2">Approving also lets the daily clear-out run on its own at {{ pv.setting }}, if it is switched on.</p>
+      </div>
+      {% endif %}
+
+      {# Clear Waiting to Send (2026-10-29): only messages waiting to send; a second step lists exactly what goes. #}
+      <hr>
+      <div id="clearWaiting">
+        <h3 class="h6 mb-1"><i class="bi bi-hourglass-split"></i> Clear Waiting to Send</h3>
+        <p class="text-muted small mb-2">
+          Deletes every message still waiting to send, public and served-agency, for example after a drill.
+          Only Waiting to Send: nothing already sent, collected or carried on a USB stick is touched.
+          Each deletion is logged with your name and the reason below, on Sent Messages and as a
+          <strong>DELETED</strong> line in the ICS-309. You see the full list before anything is deleted.
+        </p>
+        <form method="POST" action="{{ url_for('manager') }}" class="row g-2 align-items-end">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="section" value="clearwaiting">
+          <fieldset class="col-auto d-flex gap-2 align-items-end flex-wrap" {% if not is_admin %}disabled{% endif %}>
+            <div>
+              <label for="clearReason" class="form-label small mb-1">Reason (goes in the ICS-309)</label>
+              <input type="text" class="form-control form-control-sm" id="clearReason" name="reason" maxlength="200" required
+                     style="width: 18rem" value="{{ clear_preview.reason if clear_preview else 'Test messages cleared' }}">
+            </div>
+            <button title="List every message waiting to send; nothing is deleted yet" type="submit" class="btn btn-outline-danger btn-sm">
+              <i class="bi bi-list-check"></i> Clear Waiting to Send&hellip;</button>
+          </fieldset>
+        </form>
+        {% if not is_admin %}<div class="form-text">Only an admin can clear Waiting to Send.</div>{% endif %}
+        {% if clear_preview %}
+        {% set cw = clear_preview %}
+        <div class="border rounded p-3 mt-3 bg-light" id="clearPreview">
+          {% if cw['items'] %}
+          <h3 class="h6">Confirming deletes these {{ cw['items']|length }} message{{ '' if cw['items']|length == 1 else 's' }} from Waiting to Send:</h3>
+          <ul class="small mb-2">{% for i in cw['items'] %}<li>{{ i.label }}</li>{% endfor %}</ul>
+          <ul class="small mb-2">
+            <li>They will <strong>not be sent</strong>: not by Winlink, not by USB stick. Copies waiting in Pat's outbox or in a batch file are taken back out.</li>
+            <li>Each one is recorded on Sent Messages and as a <strong>DELETED</strong> line in the ICS-309: &ldquo;DELETED by {{ cw.by }} ({{ cw.reason }}): will not be sent.&rdquo;</li>
+            <li>Messages already sent, collected or carried on a USB stick are not touched. A message that arrives after this list was shown is kept.</li>
+            <li>This cannot be undone.</li>
+          </ul>
+          {% if cw.not_listed %}<p class="small text-muted mb-2">{{ cw.not_listed }} held message{{ '' if cw.not_listed == 1 else 's' }} without a saved form {{ 'is' if cw.not_listed == 1 else 'are' }} not on this list: drop {{ 'it' if cw.not_listed == 1 else 'them' }} on Waiting to Send.</p>{% endif %}
+          <form method="POST" action="{{ url_for('manager') }}" class="d-flex gap-2 flex-wrap">{{ csrf_field() if csrf_field is defined else '' }}
+            <input type="hidden" name="section" value="clearwaiting">
+            <input type="hidden" name="action" value="confirm">
+            <input type="hidden" name="token" value="{{ cw.token }}">
+            {% for i in cw['items'] %}<input type="hidden" name="key" value="{{ i.kind }}:{{ i.key }}">{% endfor %}
+            <button title="Delete the {{ cw['items']|length }} messages listed above now. This cannot be undone" type="submit" class="btn btn-danger btn-sm">
+              <i class="bi bi-trash"></i> Yes, delete these {{ cw['items']|length }}</button>
+            <a title="Go back without deleting anything" class="btn btn-outline-secondary btn-sm" href="{{ url_for('manager', tab='system') }}#clearWaiting">Cancel</a>
+          </form>
+          {% else %}
+          <p class="small mb-0">Nothing is waiting to send{% if cw.not_listed %}, apart from {{ cw.not_listed }} held message{{ '' if cw.not_listed == 1 else 's' }} without a saved form (drop {{ 'it' if cw.not_listed == 1 else 'them' }} on Waiting to Send){% endif %}. Nothing was deleted.</p>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+
+  </div>
+
+  {# ----------------------------------------------------------------- users #}
+  <div class="tab-pane{% if manager_tab == 'users' %} show active{% endif %}" id="tab-users">
+  {{ users_tab() }}
+  {# 7 Nov 2026: sign-in time limits (signin_limits.py) #}
+  {{ signin_card() }}
+  </div>
+
+</div>
+
+{% include '_fold.html' %}
+{% include '_refresh.html' %}
+{% include '_help.html' %}
+
+<script>
+// Shelter Feed: at most 4 photos/PDFs per post (2026-10-24); warn and block the send before uploading.
+document.querySelectorAll('input.js-max4').forEach(function (inp) {
+  var warn = inp.parentNode.querySelector('.js-max4-warn');
+  function check() {
+    var over = inp.files && inp.files.length > 4;
+    if (warn) warn.classList.toggle('d-none', !over);
+    inp.setCustomValidity(over ? 'Up to 4 files per post.' : '');
+  }
+  inp.addEventListener('change', check);
+});
+</script>
+
+<script>
+// Waiting to Send refreshes itself once a minute (street fair 2026-10-24: operators had to
+// press refresh to see new messages and pickups).  Only while that tab is showing, and never while
+// someone is typing, has a dialog open or has text selected.  The scroll position is kept.
+(function () {
+  var pane = document.getElementById('tab-waiting');
+  var stamp = document.getElementById('waitingUpdatedAt');
+  if (!pane) return;
+  if (stamp) stamp.textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  try {
+    var y = sessionStorage.getItem('waitingScrollY');
+    if (y !== null) { sessionStorage.removeItem('waitingScrollY'); window.scrollTo(0, parseInt(y, 10) || 0); }
+  } catch (e) {}
+  function busy() {
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.type !== 'submit') return true;
+    if (document.querySelector('.modal.show')) return true;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && String(sel).length > 0) return true;
+    return false;
+  }
+  setInterval(function () {
+    if (document.hidden || !pane.classList.contains('active') || busy()) return;
+    try { sessionStorage.setItem('waitingScrollY', String(window.scrollY || 0)); } catch (e) {}
+    var u = new URL(window.location.href);
+    u.searchParams.set('tab', 'waiting');
+    u.hash = '';
+    window.location.replace(u.toString());
+  }, 60000);
+})();
+</script>
+
+<script>
+// Keep the address in step with the tab on show, so a reload or a saved
+// bookmark comes back to the same tab.
+document.querySelectorAll('#managerTabs a[data-bs-toggle="tab"]').forEach(function (link) {
+  link.addEventListener('shown.bs.tab', function () {
+    if (window.history && history.replaceState) {
+      history.replaceState(null, '', link.getAttribute('href'));
+    }
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{# Show what's sent (6 Nov 2026): exactly what this station last sent to the hub (hub_client.sent_view). #}
+{% block title %}What this station sends{% endblock %}
+{% block content %}
+<div class="container my-4" style="max-width:960px">
+  <h1 class="h4"><i class="bi bi-broadcast-pin"></i> What this station sends to the project team</h1>
+  <p>This is exactly what went out last time{% if sent_at %} ({{ sent_at|ktime }}){% endif %}, word for word.
+    This station reports at the <b>{{ tier }}</b> level{% if off %}, and reporting is <b>off</b> now: nothing more is sent{% endif %}.
+    It never holds what any message says, names, addresses, phone numbers or email addresses.</p>
+  {% if text and text != '{}' %}
+  <pre class="border rounded p-3 small" style="white-space:pre-wrap;max-height:70vh;overflow:auto">{{ text }}</pre>
+  {% else %}
+  <p class="text-muted">Nothing has been sent yet.</p>
+  {% endif %}
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('manager', tab='system') }}#hubCard" title="Back to the Hub card">Back to the Hub card</a>
+</div>
+{% endblock %}

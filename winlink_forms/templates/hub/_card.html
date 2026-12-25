@@ -1,0 +1,152 @@
+{# Hub (5 Nov 2026): hub_client.py.  Join with a code, daily check-in, TEST or stable.
+   6 Nov 2026: every install reports (stable: basic, test: full, joined: most detail); off switch on stable only. #}
+<div class="card mb-4" id="hubCard" data-fold="hub">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <strong><i class="bi bi-broadcast-pin"></i> Hub: checking in with the project team</strong>
+    {% if not joined and off %}<span class="badge bg-secondary">Reporting off</span>
+    {% elif not joined %}<span class="badge bg-{{ 'warning text-dark' if tier == 'test' else 'secondary' }}">{{ tier|upper }}: reporting, not joined</span>
+    {% elif h.last_error %}<span class="badge bg-warning text-dark">Last check-in failed</span>
+    {% elif h.channel == 'test' %}<span class="badge bg-warning text-dark">TEST station</span>
+    {% else %}<span class="badge bg-success">Checking in</span>{% endif %}
+  </div>
+  <div class="card-body fold-body small">
+    {# 8 Nov 2026: the station serial (installation ID), how it was installed and the station it was made from. #}
+    {% if install.copied_from %}<div class="alert alert-warning py-2 mb-2" id="hubCopied"><b>This card was a copy of another station's card or disk</b>
+      (serial <code>{{ install.copied_from }}</code>). The project hub saw that serial on another machine first, so this station
+      made its own serial <code>{{ install.install_id }}</code> on {{ install.copied_at|ktime }} and lists the other as the one it was made from.
+      {% if install.own_join_at %}It joined as its own station on {{ install.own_join_at|ktime }}.{% endif %}</div>{% endif %}
+    {# 8 Nov 2026: a copy asks for its own join code here, then joins with it (copy_station.py). #}
+    {% if copy_card is defined %}{{ copy_card() }}{% endif %}
+    <p class="mb-2" id="hubSerial">Station serial <code>{{ install.install_id }}</code>. Installed {{ install.installed_at }}{% if install.method and install.method != 'unknown' %}: {{ how }}{% endif %}{% if install.parent %}, made from the station with serial <code>{{ install.parent }}</code>{% endif %}.</p>
+    {% if joined %}
+    <p class="mb-2">This station is <b>{{ h.name }}</b> ({{ h.kind }}), a <b>{{ (h.channel or 'test')|upper }}</b> station,
+      joined {{ h.joined_at|ktime }}. Station ID <code>{{ h.station_id }}</code>. Hub: <code>{{ h.hub_url }}</code>.</p>
+    <p class="mb-2">Last check-in: {% if h.last_checkin %}{{ h.last_checkin|ktime }}: {{ h.last_result }}{% else %}not yet{% endif %}.
+      {% if h.last_error %}<br><span class="text-danger">Last try {{ h.last_try|ktime }}: {{ h.last_error }}</span>{% endif %}
+      It checks in once a day by itself when the server has internet; with no internet it simply waits.</p>
+    {% for n in h.notices or [] %}<div class="alert alert-info py-1 mb-2">{{ n }}</div>{% endfor %}
+    {% if is_admin and not contact.email and not contact.asked_later %}
+    <div class="alert alert-warning py-2 mb-2 d-flex flex-wrap gap-2 align-items-center" id="hubContactNote">
+      <span>Add contact details so the project can reach you about security fixes.</span>
+      <a href="#hubContact" class="btn btn-sm btn-outline-dark" title="Open the contact form below" onclick="var d=document.getElementById('hubContact');if(d)d.open=true">Add contact</a>
+      <form method="POST" action="{{ url_for('hub.contact_later_view') }}">{{ csrf_field() if csrf_field is defined else '' }}<button class="btn btn-sm btn-link p-0" title="Hide this note">Not now</button></form>
+    </div>{% endif %}
+    {% if is_admin %}
+    <details class="mb-2" id="hubContact"{% if from_parent %} open{% endif %}><summary>Contact for this station{% if contact.email %}: {{ contact.name }} ({{ contact.email }}).
+      {% if contact.sent_at %}<b id="hubContactSent">Sent.</b>{% else %}<b id="hubContactSaved">Saved. Goes to the project team with the next check-in.</b>{% endif %}
+      <span class="link-primary" id="hubContactChange" title="Open the form to change the email or other details">Change contact email</span>{% else %} (not added yet){% endif %}</summary>
+      {% if contact.moved_on %}<p class="text-muted mt-1 mb-0" id="hubContactMoved">The project team moved this station to a new owner ({{ contact.moved_on|ktime }}): this is their contact.</p>{% endif %}
+      {% if from_parent %}<p class="text-muted mt-1 mb-0" id="hubFromParent">Affiliation and group start as those of the station this one was made from. Change them if yours are different.</p>{% endif %}
+      <form method="POST" action="{{ url_for('hub.contact_view') }}" class="row g-2 mt-1">{{ csrf_field() if csrf_field is defined else '' }}
+        <div class="col-sm-4"><label class="form-label mb-0" for="ctName">Name</label>
+          <input id="ctName" name="name" maxlength="80" class="form-control form-control-sm" value="{{ contact.name or '' }}" required></div>
+        <div class="col-sm-4"><label class="form-label mb-0" for="ctEmail">Email</label>
+          <input id="ctEmail" name="email" type="email" maxlength="120" class="form-control form-control-sm" value="{{ contact.email or '' }}" required></div>
+        <div class="col-sm-4"><label class="form-label mb-0" for="ctCall">Call sign <span class="text-muted">(hams)</span></label>
+          <input id="ctCall" name="call" maxlength="20" class="form-control form-control-sm" value="{{ contact.call or '' }}"></div>
+        <div class="col-sm-4"><label class="form-label mb-0" for="ctAff">Affiliation</label>
+          <select id="ctAff" name="affiliation" class="form-select form-select-sm" required><option value="">Choose one</option>
+            {% for a in affiliations %}<option {% if contact.affiliation == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+        <div class="col-sm-4"><label class="form-label mb-0" for="ctOther">If Other: what kind of group?</label>
+          <input id="ctOther" name="affiliation_other" maxlength="80" class="form-control form-control-sm" value="{{ contact.other or '' }}"></div>
+        <div class="col-sm-4"><label class="form-label mb-0" for="ctGroup">Group or agency name</label>
+          <input id="ctGroup" name="group" maxlength="100" class="form-control form-control-sm" value="{{ contact.group or '' }}"></div>
+        <div class="col-sm-4"><label class="form-label mb-0" for="ctState">State</label>
+          <select id="ctState" name="state" class="form-select form-select-sm" required><option value="">Choose one</option>
+            {% for st in us_states %}<option {% if contact.state == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></div>
+        <div class="col-sm-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="ctNews" name="news" value="yes" {% if contact.news %}checked{% endif %}>
+          <label class="form-check-label" for="ctNews">Send project news</label></div></div>
+        <div class="col-sm-4 d-flex align-items-end"><button class="btn btn-sm btn-primary" title="Save the contact; it goes at the next check-in">{% if contact.email %}Save changes{% else %}Save contact{% endif %}</button></div>
+      </form>
+      <p class="text-muted mt-1 mb-0">Only the project team sees it, to reach you about security fixes (everyone) and news (if ticked).
+        Saved on this server first: it goes with the next check-in, so it works with no internet now.
+        To change the email (or anything else), type the new one and save: the new one goes the same way.</p>
+    </details>{% endif %}
+    {% else %}
+    {% if thanks %}<div class="alert alert-success py-2 mb-2"><b>No problem: reporting is off.</b> These short reports help us
+      find and fix problems for every shelter, but it's your choice. If you'd still like to help, a donation keeps the project going:
+      <a href="{{ donate_url_2 }}" target="_blank" rel="noopener">Ko-fi</a> (card or PayPal) or <a href="{{ donate_url }}" target="_blank" rel="noopener">GitHub Sponsors</a>. Thank you for running a station.</div>{% endif %}
+    <p class="mb-2">A {{ tier }} release, not joined.
+      {% if off %}Reporting is <b>off</b>: nothing is sent.
+      {% else %}It sends a short report once a day when it has internet{% if h.last_report %}; last: {{ h.last_report|ktime }}, {{ h.last_result }}{% endif %}.{% endif %}
+      {% if h.last_error and not off %}<br><span class="text-danger">Last try {{ h.last_try|ktime }}: {{ h.last_error }}</span>{% endif %}</p>
+    <p class="mb-2">For the project team to know this station by name (and see more detail when helping you), ask for a
+      <b>join code</b> (it works once, for 7 days): <a href="{{ signup_url }}" target="_blank" rel="noopener" id="hubSignup">ask for one on the project hub</a>{% if from_parent %}
+      (it starts with the affiliation and group of the station this one was made from){% endif %}.</p>
+    {% endif %}
+    {# 8 Nov 2026: notices from the project hub (notices.py): shown only when the signature checks out. #}
+    {% set hn = hub_notices() if hub_notices is defined else {'list': [], 'refused': []} %}
+    <div class="mb-2" id="hubNotices"><b>Notices from the project team</b>
+      {% if hn.list %}<ul class="mb-1">{% for n in hn.list %}
+        <li class="mb-1" id="notice-{{ n.id }}"><span class="badge bg-{{ 'danger' if n.kind == 'security' else 'info text-dark' }}">{{ 'Security' if n.kind == 'security' else 'News' }}</span>
+          <b>{{ n.title }}</b> <span class="text-muted">{{ n.date }}</span>
+          {% if is_admin and not n.dismissed %}<form method="POST" action="{{ url_for('notices.dismiss_view') }}" class="d-inline">{{ csrf_field() if csrf_field is defined else '' }}<input type="hidden" name="id" value="{{ n.id }}">
+            <button class="btn btn-sm btn-link p-0 ms-1" title="Hide the line at the top of the pages for this notice">Dismiss</button></form>{% endif %}
+          <div style="white-space:pre-wrap">{{ n.body }}</div></li>{% endfor %}</ul>
+      {% else %}<span class="text-muted">: none.</span>{% endif %}
+      <span class="text-muted d-block">They come with each check-in or report, signed by the project team; a notice that fails the check is never shown.</span>
+      {% if is_admin and hn.refused %}<details class="text-muted"><summary>Not shown (failed the check): {{ hn.refused|length }}</summary><ul class="mb-0">
+        {% for r in hn.refused %}<li>{{ r.at|ktime }}{% if r.id %} {{ r.id }}{% endif %}: {{ r.why }}</li>{% endfor %}</ul></details>{% endif %}
+    </div>
+    <details class="mb-2"><summary>What is sent, and what never is</summary>
+      <ul class="mb-0">
+        <li><b>Every station, once a day:</b> its installation ID (the station serial, a random number made when it was installed),
+          how it was installed and the serial of the station it was made from, a scrambled fingerprint of the computer (never
+          its serial number), software
+          version, kind of computer and system, disk, memory and temperature, how many checks are OK, warning or failing,
+          each problem listed at the top of this tab, which parts are switched on, and how many messages were filed, sent,
+          failed or are still waiting today. For each library book finished since the last report: its name, size, how long
+          it took, its average speed and how many times the connection failed.</li>
+        <li><b>TEST and joined stations also send:</b> the shelter (site) name and place, the station's call sign, tactical
+          call sign and the call sign Pat uses, the tamper check result, a fuller daily log (programs running, problems and
+          how they were fixed), and each message's steps by its <b>message number</b> (filed, placed in Winlink, collected...)
+          with the time of each step, the form type and precedence. Joined stations send the most detail.</li>
+        <li><b>Never sent:</b> what any message says, names of anyone at the shelter, addresses, places in messages, phone
+          numbers, email addresses, passwords, files or what is in the library. Phone numbers and email addresses are blanked out of the
+          log first.</li>
+        <li><b>Contact for this station</b> (joined stations, only if an admin adds it): the name, email, call sign,
+          affiliation, group and state typed in, sent once after each change.</li>
+        <li><b>Get help</b> (only when someone sends one, from the Get help card): the message typed, and the station's
+          report if ticked (no passwords; phone numbers and email addresses blanked).</li>
+        <li>Only the project team sees it. Detail is kept 90 days, daily totals 2 years.
+          <a href="{{ url_for('hub.sent_view') }}">Show what's sent</a> (exactly what went out last time).</li>
+      </ul>
+    </details>
+    {% if is_admin %}
+      {% if joined %}
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <form method="POST" action="{{ url_for('hub.checkin_view') }}">{{ csrf_field() if csrf_field is defined else '' }}<button class="btn btn-sm btn-outline-primary" title="Check in with the hub now">
+          <i class="bi bi-arrow-repeat"></i> Check in now</button></form>
+        <form method="POST" action="{{ url_for('hub.channel_view') }}" class="d-flex gap-1 align-items-center">{{ csrf_field() if csrf_field is defined else '' }}
+          <select name="channel" class="form-select form-select-sm" style="width:auto">
+            <option value="stable" {% if h.channel == 'stable' %}selected{% endif %}>Stable station</option>
+            <option value="test" {% if h.channel == 'test' %}selected{% endif %}>Field Test station</option>
+            <option value="rd" {% if h.channel == 'rd' %}selected{% endif %}>R&amp;D station (may be broken)</option>
+          </select><button class="btn btn-sm btn-outline-secondary" title="Change the station type">Change</button></form>
+        <form method="POST" action="{{ url_for('hub.leave_view') }}" class="d-flex gap-1 align-items-center">{{ csrf_field() if csrf_field is defined else '' }}
+          <input name="confirm" class="form-control form-control-sm" style="width:7rem" placeholder="type LEAVE">
+          <button class="btn btn-sm btn-outline-danger" title="Leave the hub (type LEAVE first)">Leave the hub</button></form>
+      </div>
+      {% else %}
+      {% if tier == 'stable' %}
+      <form method="POST" action="{{ url_for('hub.reporting_view') }}" class="mb-2">{{ csrf_field() if csrf_field is defined else '' }}
+        {% if off %}<input type="hidden" name="reporting" value="on"><button class="btn btn-sm btn-outline-success" title="Send reports to the hub again">Turn reporting back on</button>
+        {% else %}<input type="hidden" name="reporting" value="off"><button class="btn btn-sm btn-outline-secondary" title="Stop sending reports to the hub">Turn reporting off</button>{% endif %}
+      </form>
+      {% else %}<p class="text-muted mb-2">Test releases always report: they are testing with the project team.</p>{% endif %}
+      <form method="POST" action="{{ url_for('hub.join_view') }}" class="row g-2 align-items-end">{{ csrf_field() if csrf_field is defined else '' }}
+        <div class="col-sm-3"><label class="form-label mb-0">Join code</label>
+          <input name="code" class="form-control form-control-sm" autocomplete="off" required></div>
+        <div class="col-sm-3"><label class="form-label mb-0">Name for this station</label>
+          <input name="name" maxlength="60" class="form-control form-control-sm" placeholder="e.g. Simi QTH" required></div>
+        <div class="col-sm-2"><label class="form-label mb-0">Kind</label>
+          <div class="form-control-plaintext form-control-sm py-1">{{ dict(kinds).get(this_kind, this_kind) }}</div></div>
+        <div class="col-sm-2"><label class="form-label mb-0">Station</label>
+          <select name="channel" class="form-select form-select-sm"><option value="test">Field Test</option><option value="stable">Stable</option><option value="rd">R&amp;D</option></select></div>
+        <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100" title="Join the hub"><i class="bi bi-box-arrow-in-right"></i> Join</button></div>
+      </form>
+      <p class="text-muted mt-2 mb-0">Needs internet once. Hub addresses tried in order: {{ urls|join(', ') }}.</p>
+      {% endif %}
+    {% else %}<p class="text-muted mb-0">Only an admin can join, check in or change this.</p>{% endif %}
+  </div>
+</div>

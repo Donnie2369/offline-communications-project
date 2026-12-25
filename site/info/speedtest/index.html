@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/info/js/compat.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wi-Fi speed test</title>
+<meta name="robots" content="noindex">
+<style>
+  /* Testers' page (15 Nov 2026): measures the Wi-Fi to this server. Nothing is saved on the phone: the test data
+     is read into memory and thrown away. Same palette as the other info pages. */
+  :root { --bg: #eef1ee; --panel: #fff; --ink: #1d2832; --soft: #56646d; --line: #d5dbd7; --teal: #1d5c66;
+    --ok: #2f7d4f; --bad: #b3261e; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 28px; margin: 4px 0; }
+  .lede { color: var(--soft); margin: 0 0 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 0 0 14px; }
+  label { display: block; font-size: 14px; font-weight: 600; color: var(--soft); margin: 10px 0 4px; }
+  input, select { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+  button { width: 100%; font: inherit; font-weight: 700; padding: 14px; margin-top: 14px; border: 0; border-radius: 12px;
+    background: var(--teal); color: #fff; }
+  button.stop { background: var(--bad); }
+  .big { font-size: 44px; font-weight: 800; line-height: 1.1; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .k { font-size: 13px; color: var(--soft); }
+  .v { font-size: 22px; font-weight: 700; }
+  #result { white-space: pre-line; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; }
+  .note { font-size: 14px; color: var(--soft); }
+  a { color: var(--teal); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/info/">&larr; Information</a>
+  <h1>Wi-Fi speed test</h1>
+  <p class="lede">For testers. Measures how fast this phone talks to the server over the Wi-Fi. Nothing is saved on
+    the phone: the test data is read and thrown away. Your result goes to the server by itself.</p>
+
+  <div class="panel">
+    <div class="grid">
+      <div><label for="who">Your pair</label>
+        <select id="who"><option>T1</option><option>T2</option><option>T3</option><option>T4</option>
+          <option>T5</option><option>T6</option><option>T7</option><option>T8</option><option>Solo</option></select></div>
+      <div><label for="spot">Where you are</label>
+        <select id="spot"><option value="A">Distance A</option><option value="B">Distance B</option>
+          <option value="other">Somewhere else</option></select></div>
+    </div>
+    <label for="where" id="whereLbl" hidden>Where, in a few words</label>
+    <input id="where" maxlength="40" hidden placeholder="for example inside the tent">
+    <label for="phone">Phone model</label>
+    <input id="phone" maxlength="30" placeholder="for example Galaxy S22 or iPhone 15">
+    <label for="kind">Test</label>
+    <select id="kind">
+      <option value="down">Download (server to phone)</option>
+      <option value="up">Upload (phone to server)</option>
+      <option value="both">Both, one after the other</option>
+    </select>
+    <label for="mins">How long</label>
+    <select id="mins">
+      <option value="0.5">30 seconds (quick check)</option>
+      <option value="1">1 minute</option>
+      <option value="5" selected>5 minutes (heat and load test)</option>
+    </select>
+    <button id="go" type="button">Start</button>
+  </div>
+
+  <div class="panel">
+    <div class="k" id="phase">Not started</div>
+    <div class="big"><span id="now">0</span> <span style="font-size:20px">Mbit/s</span></div>
+    <div class="grid" style="margin-top:10px">
+      <div><div class="k">Average</div><div class="v" id="avg">0</div></div>
+      <div><div class="k">Time left</div><div class="v" id="left">-</div></div>
+      <div><div class="k">Data moved</div><div class="v" id="mb">0 MB</div></div>
+      <div><div class="k">Errors</div><div class="v" id="err">0</div></div>
+    </div>
+  </div>
+
+  <div class="panel" id="resPanel" hidden>
+    <div class="k">Result (also sent to the server by itself)</div>
+    <div id="result"></div>
+    <p class="k" id="sent" style="margin:8px 0 0"></p>
+  </div>
+
+  <p class="note">Keep the screen on and this page open during the test. The server's own log also records the
+    transfer, so the team can check it afterwards.</p>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var DATA = '/info/speedtest/data.bin', UP = '/info/speedtest/up', LANES = 4;
+  var running = false, bytes = 0, errors = 0, t0 = 0, endAt = 0, samples = [], lastBytes = 0, lastT = 0, ticker = null;
+  var upBlob = null;
+  function enc(x) { return encodeURIComponent(String(x || '').slice(0, 40)); }
+  function spotText() { return $('spot').value === 'other' ? ($('where').value || 'other') : $('spot').value; }
+  $('spot').addEventListener('change', function () {
+    var o = $('spot').value === 'other'; $('where').hidden = !o; $('whereLbl').hidden = !o;
+  });
+  // A head start on the phone model where the browser says it (older Android); iPhones never say which one.
+  (function () {
+    var ua = navigator.userAgent, m = /Android [\d.]+; ([^;)]+?)(?: Build|\))/.exec(ua);
+    if (m && m[1] !== 'K') $('phone').value = m[1];
+    else if (/iPhone/.test(ua)) $('phone').value = 'iPhone ';
+  })();
+  function mbps(b, ms) { return ms > 0 ? (b * 8 / 1000 / ms) : 0; }   // bits per ms / 1000 = Mbit/s
+  function fmt(x) { return x >= 100 ? x.toFixed(0) : x.toFixed(1); }
+
+  function downLane() {
+    if (!running || Date.now() >= endAt) return Promise.resolve();
+    return fetch(DATA + '?n=' + Math.random(), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok || !r.body) throw new Error('http ' + r.status);
+      var rd = r.body.getReader();
+      function pump() {
+        return rd.read().then(function (c) {
+          if (c.done) return;
+          bytes += c.value.length;                       // counted, then dropped: nothing is kept
+          if (!running || Date.now() >= endAt) { rd.cancel(); return; }
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function () { errors++; return new Promise(function (ok) { setTimeout(ok, 500); }); })
+      .then(downLane);
+  }
+  function upLane() {
+    if (!running || Date.now() >= endAt) return Promise.resolve();
+    if (!upBlob) { var a = new Uint8Array(1048576); for (var i = 0; i < a.length; i += 4096) a[i] = (Math.random() * 256) | 0; upBlob = new Blob([a]); }
+    return fetch(UP + '?n=' + Math.random(), { method: 'POST', body: upBlob, cache: 'no-store' }).then(function (r) {
+      if (r.status !== 204 && !r.ok) throw new Error('http ' + r.status);
+      bytes += upBlob.size;
+    }).catch(function () { errors++; return new Promise(function (ok) { setTimeout(ok, 500); }); })
+      .then(upLane);
+  }
+  function tick() {
+    var t = Date.now();
+    var cur = mbps(bytes - lastBytes, t - lastT);
+    samples.push(cur); lastBytes = bytes; lastT = t;
+    $('now').textContent = fmt(cur);
+    $('avg').textContent = fmt(mbps(bytes, t - t0)) + ' Mbit/s';
+    $('mb').textContent = (bytes / 1048576).toFixed(0) + ' MB';
+    $('err').textContent = errors;
+    var left = Math.max(0, Math.round((endAt - t) / 1000));
+    $('left').textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+  }
+  function runPhase(kind, secs) {
+    bytes = 0; errors = 0; samples = []; t0 = lastT = Date.now(); lastBytes = 0; endAt = t0 + secs * 1000;
+    $('phase').textContent = kind === 'down' ? 'Download running' : 'Upload running';
+    ticker = setInterval(tick, 1000);
+    var lanes = [];
+    for (var i = 0; i < LANES; i++) lanes.push(kind === 'down' ? downLane() : upLane());
+    return Promise.all(lanes).then(function () {
+      clearInterval(ticker); tick();
+      var ms = Date.now() - t0, s = samples.slice(2).sort(function (a, b) { return a - b; });
+      return { kind: kind, avg: mbps(bytes, ms), low: s.length ? s[Math.floor(s.length * 0.1)] : 0,
+        high: s.length ? s[s.length - 1] : 0, mb: bytes / 1048576, secs: Math.round(ms / 1000), errors: errors };
+    });
+  }
+  function finish(res) {
+    running = false;
+    $('go').textContent = 'Start'; $('go').className = '';
+    $('phase').textContent = 'Done';
+    var when = new Date(), lines = [
+      'Pair: ' + $('who').value + '   Spot: ' + spotText() + '   Phone: ' + ($('phone').value || '-'),
+      'Time: ' + when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })];
+    res.forEach(function (r) {
+      lines.push((r.kind === 'down' ? 'Download' : 'Upload') + ': average ' + fmt(r.avg) + ' Mbit/s, low ' + fmt(r.low) +
+        ', high ' + fmt(r.high) + ', ' + r.mb.toFixed(0) + ' MB in ' + r.secs + ' s, errors ' + r.errors);
+    });
+    $('result').textContent = lines.join('\n');
+    $('resPanel').hidden = false;
+    // Send the result to the server's log, so the operator has every test without collecting sheets.
+    res.forEach(function (r) {
+      var q = ['pair=' + enc($('who').value), 'spot=' + enc(spotText()), 'phone=' + enc($('phone').value),
+        'test=' + r.kind, 'avg=' + fmt(r.avg), 'low=' + fmt(r.low), 'high=' + fmt(r.high), 'mb=' + r.mb.toFixed(0),
+        'secs=' + r.secs, 'errors=' + r.errors].join('&');
+      fetch('/info/speedtest/result?' + q, { cache: 'no-store' }).then(function (x) {
+        $('sent').textContent = x.ok ? 'Sent to the server \u2713' : 'Not sent: write it on the sheet';
+      }).catch(function () { $('sent').textContent = 'Not sent: write it on the sheet'; });
+    });
+    upBlob = null;   // nothing left in memory either
+  }
+  $('go').addEventListener('click', function () {
+    if (running) { running = false; return; }
+    if (!window.fetch || !window.ReadableStream) { alert('This browser is too old for the test.'); return; }
+    running = true; $('resPanel').hidden = true;
+    $('go').textContent = 'Stop'; $('go').className = 'stop';
+    var secs = parseFloat($('mins').value) * 60, kind = $('kind').value, out = [];
+    var order = kind === 'both' ? ['down', 'up'] : [kind];
+    var each = kind === 'both' ? secs / 2 : secs;
+    order.reduce(function (p, k) {
+      return p.then(function () { if (!running) return; return runPhase(k, each).then(function (r) { out.push(r); }); });
+    }, Promise.resolve()).then(function () { finish(out); });
+  });
+})();
+</script>
+</body>
+</html>

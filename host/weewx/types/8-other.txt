@@ -1,0 +1,5 @@
+name: Another model
+port: no
+driver: see the list of drivers on weewx.com and the WeeWX wiki
+steps: Install WeeWX and the driver for your model. The website reads WeeWX's normal web pages, so any station WeeWX supports works.
+check: the WeeWX log shows a new record every archive interval; the Weather page shows today's readings.

@@ -1,0 +1,11 @@
+[Unit]
+Description=KJ6TTN Wi-Fi for phones: note whether it is on, every 30 seconds (and pick up a missed request)
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=kj6ttn-wifi-switch.service
+
+[Install]
+WantedBy=timers.target

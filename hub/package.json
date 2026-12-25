@@ -1,0 +1,7 @@
+{
+  "name": "emcomm-hub",
+  "version": "2026.11.17.2",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

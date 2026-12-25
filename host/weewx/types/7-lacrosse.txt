@@ -1,0 +1,5 @@
+name: La Crosse (WS-28xx with its USB stick, or WS-23xx on a serial cable)
+port: ws23xx
+driver: WS28xx or WS23xx (built into WeeWX)
+steps: Install WeeWX and choose the WS28xx or WS23xx driver. WS-28xx: pair the console with the USB stick first.
+check: the WeeWX log shows a new record every archive interval.
