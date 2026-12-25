@@ -52,6 +52,9 @@ for f in "$REPO"/bootstick/tests/test_*.py; do run_one "$REPO" "${f#$REPO/}" pyt
 echo "Recovery Kit (recovery_kit/tests):"
 for f in "$REPO"/recovery_kit/tests/test_*.py; do run_one "$REPO/recovery_kit" "tests/$(basename "$f")" python3; done
 
+echo "Monitor (netwatch/tests):"
+for f in "$REPO"/netwatch/tests/test_*.py; do run_one "$REPO/netwatch" "tests/$(basename "$f")" python3; done
+
 echo "Hub (hub/test, node):"
 run_one "$REPO/hub" "test/hub.test.mjs" node --test
 
@@ -75,6 +78,8 @@ run_one "$REPO" setup/tests/test_update_owners_20261201.py python3
 run_one "$REPO" setup/tests/test_mac_server_20261122.sh bash
 run_one "$REPO" setup/tests/test_release_notes_20261123.py python3
 run_one "$REPO" setup/tests/test_guide_gate_20261213.py python3
+run_one "$REPO" setup/tests/test_events_stay_20261225.sh bash
+run_one "$REPO" setup/tests/test_first_install_signature_20261225.sh bash
 
 echo
 total=$((passed + failed))

@@ -37,6 +37,9 @@
       {% else %}Stopped after {{ human(st.done) }} of {{ human(st.total) }}. {{ st.note or 'Press Copy to carry on from there.' }}{% endif %}
     </div>
     {% endif %}
+    {% if st.temps_peak and st.state != 'looking' %}
+    <p class="text-muted mb-2" id="copyFromTemps">This station's highest temperature during the copy: {% for k, v in st.temps_peak|dictsort %}{{ k }} {{ temp_label(v) }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+    {% endif %}
     {% if st.held and st.state not in ('looking',) %}
     <div class="alert alert-warning py-2 small mb-2" id="copyFromHeld">
       <b>Left alone: this station is downloading {{ 'this book' if st.held|length == 1 else 'these books' }} itself.</b>
@@ -52,6 +55,8 @@
     <p class="mb-2">Bring books, files and programs from another station on this network: a bigger station to a smaller
       one, or to top up with what it added since. You choose what to copy, so a smaller drive takes only what fits.</p>
     {% endif %}
+    <p class="mb-2 text-muted" id="copyFromWay"><b>This card receives.</b> To send from this station to another one, make a code on
+      <a href="{{ url_for('manager', tab='system') }}#shareCard">Share with a new server</a> (System tab), and use this card on the other station.</p>
 
     {% if st.state not in ('looking', 'copying') %}
     <details {% if not has_items %}open{% endif %} class="mb-2">
@@ -199,7 +204,15 @@
     });
   });
   var all = card.querySelector('input.cf-all');
-  if (all) { all.addEventListener('change', function () { bulk().forEach(function (b) { if (!b.disabled) { b.checked = all.checked; } }); update(); }); }
+  // 25 Dec 2026: the "Everything not here yet" tick stays on after another Look (in this tab, until it is taken off)
+  function keep(on) { try { if (on) { sessionStorage.setItem('copyFromAll', '1'); } else { sessionStorage.removeItem('copyFromAll'); } } catch (e) {} }
+  if (all) { all.addEventListener('change', function () { keep(all.checked); bulk().forEach(function (b) { if (!b.disabled) { b.checked = all.checked; } }); update(); }); }
+  picks().concat(Array.prototype.slice.call(card.querySelectorAll('input.cf-group'))).forEach(function (b) {
+    b.addEventListener('change', function () { if (!b.checked) { keep(false); } });
+  });
+  var kept = null;
+  try { kept = sessionStorage.getItem('copyFromAll'); } catch (e) {}
+  if (kept === '1' && all && !all.disabled) { bulk().forEach(function (b) { if (!b.disabled) { b.checked = true; } }); }
   picks().forEach(function (b) { b.addEventListener('change', update); });
 
   // Show: by section and type (as drawn), or largest first (one list, each row says its section).

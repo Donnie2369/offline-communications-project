@@ -19,6 +19,16 @@ import manager_settings
 import station_copy as sc
 
 copy_bp = Blueprint('copy_from', __name__)
+
+def temp_label(c) -> str:
+    """A temperature in the units the Manager uses."""
+    import netwatch_view
+    try:
+        return netwatch_view.temp_text('%.0f C' % float(c), netwatch_view.units())
+    except (TypeError, ValueError):
+        return '?'
+
+
 HELPER_QUIET = 90       # no word from the helper for this long: say it isn't running
 
 
@@ -89,7 +99,7 @@ def render_card() -> Markup:
         return Markup(render_template(
             'copy_from/_card.html', st=st, cat=cat, sections=sections, picks=picks, online=s['online'],
             has_secret=s['has_secret'], log=sc.read_log(paths()), progress=progress, human=shared.human_size,
-            offered=sum(i['to_copy'] for i in items), has_items=bool(items), waiting=s['waiting'],
+            temp_label=temp_label, offered=sum(i['to_copy'] for i in items), has_items=bool(items), waiting=s['waiting'],
             busy=s['waiting'] or st.get('state') in ('looking', 'copying', 'update')))
     except Exception:
         current_app.logger.exception('copy from another station card')

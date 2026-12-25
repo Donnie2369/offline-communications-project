@@ -152,6 +152,20 @@
       stopped before changing anything: {{ p.label }}.</div>{% endif %}
     {% endif %}
 
+    {# 25 Dec 2026: what the station still does by itself after an update, so nobody thinks it is stuck or done #}
+    {% set uf = upkeep.files if upkeep else {} %}
+    {% if not running and p.state == 'done' and upkeep and upkeep.installed and not upkeep.current %}
+    <div class="alert alert-light border py-2 mb-2" id="updateNext"><b>What the station does next, by itself:</b>
+      it makes new install files for this version, for building another server with no internet. You can use the station
+      as usual.
+      {% if uf.state == 'running' %}<br>Working on it now: step {{ uf.step_no }} of {{ uf.steps }} ({{ uf.pct }}%).
+      {% elif uf.state == 'waiting' and uf.why %}<br>Not started yet: {{ uf.why }}.
+      {% elif uf.state in ('failed', 'stopped') %}<br>It isn't finished: the Install sticks card says why.
+      {% else %}<br>It starts within about half an hour.{% endif %}
+      It takes {{ upkeep.takes }}, needs the internet and about 40 GB of free space. The
+      <a href="{{ url_for('manager', tab='system') }}#installStickCard">Install sticks card</a> shows how far it is.</div>
+    {% endif %}
+
     {% if running %}
     {% elif a %}
     {# 13 Dec 2026: a waiting update is yellow, not green or blue, so it doesn't read as "all fine". #}

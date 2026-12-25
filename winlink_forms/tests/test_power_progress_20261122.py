@@ -51,6 +51,18 @@ check('45 seconds and the helper never took it: stuck', d['pending'] and d['stuc
 html = client.get('/manager?tab=system').get_data(as_text=True)
 check('the page knows how to say "Not started yet" and what to do', 'Not started yet' in html and 'sudo poweroff' in html)
 
+print('\n--- 25 Dec 2026: Try now loads the page again, and the station\'s numbers are on the screen ---')
+check('Try now reloads instead of asking once more', "label:'Try now', on:function(){ stopAll(); location.reload(); }" in html)
+check('a request that hangs is given up', 'AbortController' in html)
+with app.test_request_context('/manager', base_url='https://192.168.1.50'):
+    from flask import session as _s
+    _s['role'] = 'admin'
+    card = str(power_view.power_card())
+check('the number this page was opened by is there', 'data-addresses="192.168.1.50' in card, card[:300])
+check('a name is not shown as a number', power_view.station_addresses('kj6ttn.com') == [] or all(a[0].isdigit() for a in power_view.station_addresses('kj6ttn.com')))
+check('a port is taken off, and nothing odd gets in', power_view.station_addresses('10.0.0.5:8443')[:1] == ['10.0.0.5']
+      and '<' not in ''.join(power_view.station_addresses('"><b>')))
+
 for n in os.listdir(req):
     os.remove(os.path.join(req, n))
 with open(os.path.join(pf, 'log.jsonl'), 'a') as f:

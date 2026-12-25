@@ -16,6 +16,8 @@
       Gutenberg books, Health &amp; Medicine and Government, plus the programs and translator voices. <strong>Everything</strong>
       also shares the other shelves, File Browser and the Recovery Kit: use it only for your own stations. Over a cable it takes about 4 hours for 1.5 TB; a USB SSD seed drive did 1.7 TB in 34 minutes.</p>
 
+    <p class="small text-muted mb-2" id="shareWay"><b>This card sends.</b> To bring things to <b>this</b> station from another one, use
+      <a href="{{ url_for('manager', tab='wiki') }}#copyFromCard">Copy from another station</a> (Offline Resources tab).</p>
     {# 14 Dec 2026: the station link - the one address another station can always reach, offline #}
     <div class="alert alert-info py-2 small" id="shareLink">
       {% if link and link.address %}

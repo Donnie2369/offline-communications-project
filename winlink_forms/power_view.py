@@ -6,6 +6,7 @@ restarts or shuts down the computer.  This program cannot do it itself (it runs 
 The helper marks itself installed with <manager>/power/helper.txt (written by setup stage host or a package).
 """
 
+import ipaddress
 import json
 import os
 import time
@@ -112,7 +113,27 @@ def status():
             'memory_only': memory_only() if kit_kind.boot_stick() else 0,
             # 12 Dec 2026 (restart screen): where the page goes when the server is back, and whether phones on this
             # station's Wi-Fi drop off while it restarts.
+            'addresses': station_addresses(request.host or ''),
             'shared': _shared_computer(), 'makes_network': os.environ.get('STATION_KIT', 'no').strip().lower() in ('yes', '1', 'true')}
+
+
+def station_addresses(host: str = '') -> list:
+    """25 Dec 2026: this station's numbers for the restart screen, read before it goes away: the one this page was
+    opened by, the kit's own address, and the link address.  At most three; never raises."""
+    out = []
+    try:
+        import station_copy
+        found = [host.rsplit(':', 1)[0].strip('[]'), os.environ.get('KIT_SERVER_ADDR', ''), station_copy.link_status().get('address', '')]
+    except Exception:
+        found = [host.rsplit(':', 1)[0]]
+    for a in found:
+        try:
+            a = str(ipaddress.IPv4Address(str(a).split('/')[0].strip()))
+        except ValueError:
+            continue
+        if a not in out and not a.startswith('127.'):
+            out.append(a)
+    return out[:3]
 
 
 def _shared_computer() -> bool:

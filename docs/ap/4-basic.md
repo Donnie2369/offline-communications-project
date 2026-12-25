@@ -2,13 +2,20 @@
 
 name: A basic access point with no VLANs (one Wi-Fi name only)
 
-**Not recommended for the public.** With no VLANs, everything on the Wi-Fi lands on the kit's devices network, which can reach the whole server (SSH, the controller pages). The kit's separate info, calling and operator networks need VLANs.
+It has one Wi-Fi name, so it can serve one kind of user. **The switch port it is plugged into decides which.**
 
-If it is all you have:
-- use it for **operators only**, with a WPA2/WPA3 password;
-- set it to access point (bridge) mode, with its own DHCP server off;
-- for the public, get an access point that can put Wi-Fi names on VLANs (any UniFi or Omada model, or the makes in the "another make" page).
+| Who it is for | Switch port | What people get |
+|---|---|---|
+| **Operators only** | an ordinary kit switch port (the devices network) | the whole server. Use a WPA2/WPA3 password |
+| **The public** (not tried on a kit yet) | a **managed** switch port set to untagged VLAN 20 (PVID 20) and nothing else | the Info network: the information pages and the welcome pop-up, no internet |
 
-A real "one network for everyone" mode, which would put the public rules on the untagged network, is on the to-do list. (An idea to test first: plug a one-name access point into a switch port set to VLAN 20 only, so its one Wi-Fi name is the Info network with the welcome pop-up. Not tried on the kit yet.)
+**Never let the public use it on an ordinary port.** They could reach the server's sign-in and the controller pages.
 
-Many home systems (eero, Google/Nest Wifi, TP-Link Deco) can't even be set up without an app, an account and internet: set those up beforehand somewhere with internet, or don't bring them.
+In the access point, for both:
+- access point (bridge) mode, never router mode, with its own DHCP server off;
+- no guest portal;
+- for the public: one open name, a strong admin password (its own page is on the public network), and "AP isolation" or "client isolation" on if it has it.
+
+Check the public one with a phone: it gets an address from 192.168.212.x to 192.168.215.x, the welcome page opens, and nothing else does.
+
+Many home systems (eero, Google/Nest Wifi, TP-Link Deco) can't be set up without an app, an account and internet: set those up beforehand somewhere with internet, and check that they still work after a restart with no internet, or don't bring them.

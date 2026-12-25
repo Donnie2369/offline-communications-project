@@ -48,7 +48,7 @@ def card():
 
 add_dev('grandstream', 'Phone GXP2140 main', b'UF' * 100, 'ec_74_d7_0f_0d_30_1.uf')
 c = card()
-check('a Grandstream .uf phone backup is taken', 'Added: Grandstream phone / PBX' in c and 'phone gxp2140 main' in c, c[:1500])
+check('a Grandstream .uf phone backup is taken', 'Added: Phone or phone system (PBX)' in c and 'phone gxp2140 main' in c, c[:1500])
 check('the result stays on the card, with the file sent', 'id="deviceResult"' in c and 'ec_74_d7_0f_0d_30_1.uf' in c)
 with app.app_context():
     files = backup_view.device_files()
@@ -56,10 +56,10 @@ gs = [d for d in files if d['kind'] == 'grandstream']
 check('kept under its own device type', gs and gs[0]['ending'] == '.uf', gs)
 add_dev('grandstream', '', b'x', 'phone.uf')
 check('a Grandstream file needs a name; the card says so', 'Not added: give the device a name' in card())
-add_dev('unifi', '', b'zip', 'backup.uf')
+add_dev('unifi', 'gateway', b'zip', 'backup.uf')
 c = card()
 check('a wrong type says what that device takes, and that Other takes any file',
-      'Not added: wrong file type for UniFi gateway' in c and 'Other device&#34; takes any file' in c, c[:800])
+      'Not added: wrong file type for Wi-Fi access point or controller' in c and 'Other device&#34; takes any file' in c, c[:800])
 add_dev('other', 'PBX UCM6304', b'tar' * 50, 'ucm6304_backup.tar')
 add_dev('other', 'Odd box', b'MZ', 'firmware.exe')
 add_dev('other', 'No ending', b'data', 'CONFIGFILE')

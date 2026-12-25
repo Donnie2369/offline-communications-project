@@ -144,7 +144,10 @@ SETUP_ANSWER_weather=no run weather
 SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=2 SETUP_ANSWER_omada=yes run network
 check "ap: Omada runs the Omada controller, not UniFi" bash -c 'grep -q "^AP_TYPE=omada" "$0/.env" && grep -q "^COMPOSE_PROFILES=kitnet,omada$" "$0/.env"' "$A"
 SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=4 run network
-check "ap: a basic access point gets the warning and no controller" bash -c 'grep -q "^COMPOSE_PROFILES=kitnet$" "$0/.env" && grep -q "WARNING: with no VLANs" "$1"' "$A" "$T/out.txt"
+check "ap: a basic access point: operators only unless told otherwise, and no controller" bash -c 'grep -q "^COMPOSE_PROFILES=kitnet$" "$0/.env" && grep -q "^AP_BASIC_USE=operators" "$0/.env" && grep -q "Never let the public use it on an ordinary port" "$1"' "$A" "$T/out.txt"
+SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=4 SETUP_ANSWER_ap_basic=2 run network
+check "ap: a basic one for the public: the switch port setting is printed" bash -c 'grep -q "^AP_BASIC_USE=public" "$0/.env" && grep -q "untagged VLAN 20 (PVID 20)" "$1"' "$A" "$T/out.txt"
+check "ap: what can not work offline is said before the choice" grep -q 'Not for a kit with no internet: eero' "$T/out.txt"
 SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=1 SETUP_ANSWER_unifi=yes run network
 check "ap: UniFi is still the default path" bash -c 'grep -q "^AP_TYPE=unifi" "$0/.env" && grep -q "^COMPOSE_PROFILES=kitnet,unifi$" "$0/.env"' "$A"
 check "ap: every page has a name line" bash -c 'for f in "$0"/docs/ap/*.md; do grep -q "^name: " "$f" || exit 1; done' "$A"

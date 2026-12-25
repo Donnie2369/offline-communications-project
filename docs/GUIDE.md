@@ -1381,7 +1381,8 @@ The main card on the tab, titled **Shelter Feed**. **Open Current Events** (top 
 
 | On this card | What it means | When to use it |
 |---|---|---|
-| **Current event** (top) | The heading at the top of Current Events, like "Current Event - 6.7 Northridge Earthquake". **Save** puts it up; **Clear** puts it back to "Current Event - None". The line under it shows what the website heading reads now. | At the start and end of an event. |
+| **Current event** (top) | The heading at the top of Current Events, like "Current Event - 6.7 Northridge Earthquake". **Save** puts it up; **Clear** takes it off. With no event set, the website's front page says "Welcome to" and the station's name, with any posts below. The line under the box shows what the website reads now. | At the start of an event. |
+| **End this event…** | One press takes the event name, every post and the Shelter info box off the website (asks first). A copy of each post is kept on the server. Messages people sent are not touched. | At the end of an event, and before a station goes home or to another site. |
 | **Update** and **Post** | The post box. Posted at once, newest first, with the date and time; readers see how old it is ("posted 2 hours ago"). | For news and notices. |
 | **Photos or PDFs** | Up to 4 per post, 15 MB each. Photos are made smaller and their location data removed. A Word file: save it as a PDF first. | When a picture or a flyer helps. |
 | **Show until** | The post comes down by itself at that time (a copy is kept). Empty keeps it up. | For things that stop being true ("Lunch until 1:30"). |
@@ -1466,6 +1467,7 @@ Each card is described below, in the order it appears on the tab. A boot-stick l
 | **Problems now** (red box) | Each open problem, with the time it started. | Fix these first; **Recent incidents** gives the likely cause and the fix. |
 | **What's working** | One line per thing people use: green tick, red cross, or grey (still starting). The heading counts the programs running and the pages answering. | Hover over a line for details. |
 | **Hottest part over time** | The warmest temperature sensor, one point a minute. **2 hours** or **24 hours**. The dashed red line is where a problem is raised (about 85 °C, 185 °F). | When the server runs hot (sun, closed box). |
+| **Part / Now / Highest today / Its limit** (under the graph) | The processor and each drive, with what the part itself says is too hot. A drive past its own warning is listed as a problem. The highest starts again at midnight UTC. | To see which part is hot, for example during a long copy. Not every computer reports its drives. |
 | **°C / °F** and **UTC / Local** | How temperatures and times are shown on the whole Manager, for everyone. | Once, to suit your team. |
 | **Make a Report** | Admins only. Collects logs and checks into one file, then a **Download** button for it. | When the project team asks for it, or with a help request. |
 
@@ -1554,7 +1556,7 @@ Tick "No one is in the middle of a message or a backup", press **Restart** or **
 
 - **A restart is needed** (yellow, with a **Restart needed** badge): Ubuntu, the system under the server, has installed its own updates (for example a new Linux kernel) and they finish only after a restart. **What was updated** lists them. Restart when no one is in the middle of a message. The note goes away by itself after the restart. The health check says the same.
 - **An update is installing:** **Restart** and **Shut down** are greyed out until it finishes, so the server is not left half updated.
-- **After you press it,** a full-screen notice covers the page so no one misses that the server is going away. It works with the server off and shows a timer ("1:12 so far"). It says what is happening: **Waiting for the server to start it** (a few seconds), then **Shutting down** or **Restarting** once the server stops answering, as it should. On a **Restart** the notice stays up and the page **comes back by itself** when the server is back (usually 2 to 4 minutes): on a **shared computer** (one the public or a served agency also uses) you are signed out and land on the sign-in page; on a **station computer** you return to the same place, still signed in. After 6 minutes it says **Taking longer than usual**, with a **Try now** button: look at the server's screen or lights. After **Shut down** it says **The server is off: you can unplug it now**. On a station that makes the network (the go box, a Pi kit), phones on its Wi-Fi drop off while it restarts and may need to rejoin.
+- **After you press it,** a full-screen notice covers the page so no one misses that the server is going away. It works with the server off and shows a timer ("1:12 so far"). It says what is happening: **Waiting for the server to start it** (a few seconds), then **Shutting down** or **Restarting** once the server stops answering, as it should. On a **Restart** the notice stays up and the page **comes back by itself** when the server is back (usually 2 to 4 minutes): on a **shared computer** (one the public or a served agency also uses) you are signed out and land on the sign-in page; on a **station computer** you return to the same place, still signed in. After 4 minutes it says the server may be back already, with a **Try now** button that loads the page again; after 6 minutes, **Taking longer than usual**: look at the server's screen or lights. It also shows the station's **number** (its address): if the page doesn't come back, open the station by that. After **Shut down** it says **The server is off: you can unplug it now**. On a station that makes the network (the go box, a Pi kit), phones on its Wi-Fi drop off while it restarts and may need to rejoin.
 - **Other open Manager pages** (a phone, a second laptop) show a yellow bar: **The server isn't answering right now (it may be restarting)**, with a timer, and reconnect by themselves when it is back. If the server hasn't started after 30 seconds, it says **Not started yet** in red: close the notice, press the button again, and if still nothing happens, use the server's own power button or type `sudo poweroff` at the server. If the server refused (for example, an update started), it says why.
 
 **Turn off this laptop** (boot-stick laptop): the laptop forgets everything when it is off; messages are kept only on the sticks. The card says **Every message is on a stick**, or in red how many messages are only in the laptop's memory: plug in the Message Transfer USB or the backup stick and wait a few seconds first (or tick **Turn off anyway**, and those messages are lost). Press **Turn off**; when the screen goes dark, take out the sticks. There is no restart on a boot-stick laptop.
@@ -1580,8 +1582,8 @@ Admins only. Not on a boot-stick laptop. Makes a boot stick (a USB stick that tu
 Admins only. Makes a spare USB stick that turns another computer into a server like this one, with no internet: a **PC install stick** (Intel or AMD computer with Ubuntu Server) or a **Pi install stick** (Raspberry Pi 5 with Ubuntu Server on its card). Full steps: [Build a new server in the field (no internet)](#build-a-new-server-in-the-field-no-internet).
 
 - **The install files.** Since 2026.12.13.1 every station makes them **by itself** while it has internet, after each update and whenever they are missing: the PC set of programs, the Raspberry Pi set, Docker and the helpers for each kind of computer, this station's site settings (no passwords), and the Ubuntu installer files. Nothing to type. Each kind shows its number of files, size, date and **fingerprint** (for a sealed kit's printed card).
-- **While it works** the card shows the step (1 of 4), its name and its latest line, with **Stop** (what is made so far is kept; it starts again by itself later). It updates itself every 20 seconds. The station keeps working meanwhile, at low priority.
-- **How long:** about 1 to 3 hours on a PC (the Pi set is built by emulation). **On a Raspberry Pi it takes several hours**, mostly the PC set; the card says so before you press anything. **Get it now** starts at once.
+- **While it works** the card shows the step (1 of 4), its name and its latest line, and a bar with how far it is, with **Stop** (what is made so far is kept; it starts again by itself later). After an update it starts as soon as the update and the Recovery Kit are done, usually within half an hour, and the **Updates** card says so. It updates itself every 20 seconds. The station keeps working meanwhile, at low priority.
+- **How long:** from a few minutes, when little has changed, to about 3 hours on a PC (the Pi set is built by emulation). **On a Raspberry Pi it takes several hours**, mostly the PC set; the card says so before you press anything. **Get it now** starts at once.
 - **Room it needs:** at least **40 GB free on the system drive** (the drive Ubuntu is on, not the library drive) while each set of programs is built; the card stops on step 1 and says so if there is less. On a Pi that means an SSD, not a small card. The finished files live in the Recovery Kit: about 5.5 GB for the PC install files and about 4.6 GB for the Pi ones (go box, 13 Dec 2026), plus the Pi set of programs.
 - **Each run holds exactly this version:** files an earlier run left in the install folders (or on a reused stick) are taken off, and the run says how many.
 - **Files made by hand, or for an older version,** are shown as such ("not for this station's version"), with **Get it now**; the card looks again about every minute, so a run that starts by itself shows without a reload.
@@ -1750,7 +1752,7 @@ Admins only (backups hold passwords). Not on a boot-stick laptop. The badge show
 - **Data backup:** the library, File Browser's files and the Recovery Kit, to one or more USB drives. The card updates itself while a backup runs; **Stop the data backup** ends it.
 - **Full backup (system + data):** both at once.
 - **Backup drives:** each USB drive plugged in, with **Add to the backup as drive N**, **Safely remove**, **Take out**, **Print drive labels** and **Check again**. A "Not enough room" warning means the drives are too small for the data.
-- **Network device settings:** **Add file** keeps each network box's saved settings with the backup. A yellow "save again" badge means a box's saved settings are old.
+- **Network device settings:** **Add file** keeps each network box's saved settings with the backup. Choose what the box does (**Network switch or PoE switch**, **Wi-Fi access point or controller**, **Router or gateway**, AREDN node, phone, Winlink gateway PC, other), and put its make and place in the **Name** ("Trailer Linovision switch"). Files are kept as they are, never opened or run; programs and scripts are refused. A yellow "save again" badge means a box's saved settings are old.
 - A red "The last try failed" box says why; a yellow note means the backup helper has not started or may be stopped.
 
 How to make one and how to put a station back: [Backups, and putting a station back](#backups-and-putting-a-station-back).
@@ -1766,7 +1768,7 @@ How to make one and how to put a station back: [Backups, and putting a station b
    - **Shelter-friendly only** (the usual choice, and the one already chosen): the library shelves Reference (Wikipedia), Learning, Books, Music & Games (Gutenberg), Health & Medicine and Government, plus the programs and translator voices. It can also build a new server over a cable (`get-server.sh --from`): that one folder of the Recovery Kit is handed out, nothing else in it. Nothing else is listed or handed out, even to someone who guesses a file's name.
    - **Everything (our own stations):** also the other shelves, File Browser and the whole Recovery Kit. Choose this to make a full copy of one of our own stations.
    The table of codes shows what each one shares. It is shown once: write it down, along with this station's **link address**, shown on this card ("Other stations reach this one at 169.254..."). See [Connecting two stations](#connecting-two-stations-no-internet-needed) for the cable.
-2. On the other station: **Copy from another station** (Offline Resources tab) to choose what to copy, which suits a smaller drive; or, during an install, setup's "content" step: choose 2 (network) and type this station's link address and the code. Starting from a bare Ubuntu: the `get-server.sh --from` line shown on the card.
+2. On the other station: **Copy from another station** (Offline Resources tab) to choose what to copy, which suits a smaller drive. (Setup no longer copies over the network; do it on the Manager afterwards.) Starting from a bare Ubuntu: the `get-server.sh --from` line shown on the card.
 3. Watch **Last used**. **Stop** ends a code at once; press it when the copy is done.
 
 **Safe by design:**
@@ -1840,6 +1842,10 @@ Admins only; not on a USB-stick-only kit or a boot stick. Copies library books, 
 - **Choose:** a tick at the top of each section ticks all of it, or tick single books and folders. **Show** lists them *by section and type* or *largest first*. "already here" items can't be ticked.
 - The **room line** holds the choice against the free space (keeping the space for messages); **Copy** stays off while it is too big.
 - **Copy** shows the progress line; **Stop** keeps what arrived, and **Copy** carries on. New books are on show within a minute.
+- **Everything not here yet** stays ticked if you press Look again, until you take it off.
+- **A file that changed on the other station after Look** is copied as it is now; if it has grown past the room here, it is left out and listed.
+- **Temperature:** the card shows the highest temperature this station's processor and drives reached during the copy, and the log keeps the start, highest and end.
+- **Which card does what:** this card receives; **Share with a new server** (System tab) sends. Each has a link to the other.
 - **Forget this station** drops the address, code and list; nothing copied is removed.
 - **The card still shows the last result after Look** (an old "timed out" or the old time): reload the page (Shift+F5) after a few seconds (2026.12.22-test; later versions refresh by themselves).
 - **A new station with no internet times out although `ping` works** (2026.12.23 and older; fixed in 2026.12.24): it has only its link address, and the copy couldn't use it. Update the station, or copy from the station's own command line instead: `python3 setup/pull-data.py --from <the other station's link address> --parts library,filebrowser,recovery-kit` in `~/docker/auxcomm` (it asks for the code; it carries on where it stopped).
@@ -1883,7 +1889,7 @@ Adds a manual, map or picture for evacuees to the **Manuals & Repair** page (adm
 - Choose **Where it goes** (a section or folder, or **New section…**, which makes a new tab on the Manuals page and a new folder in File Browser). Optionally a **New folder inside it** and a **Title** (suggested from the PDF itself or the file name; used only for a single file). Choose up to 4 files and press **Add document**.
 - A document that is already here, even under another name, is refused. The **i** button explains which copy is kept when two are alike.
 - **Recently** lists each document as **Added**, **Not added** (with the reason, and the file it clashes with) or **Removed**. **View** opens it; **Delete** takes it off the Manuals page (a copy is kept on the server).
-- A red **Can't add documents right now** badge means the document folders are not connected to the Manager. Tell the project team. **On a new station whose library and files were not copied yet** it shows too, because none of the document sections (Repair Manuals, Radio, Maps) exist yet (known in 2026.12.22-test). It goes away once the files are copied from another station.
+- A red **Can't add documents right now** badge means the document folders are not connected to the Manager. Tell the project team. On a new station with no document sections yet, choose **New section…** to make the first one (releases before 2026.12.25.1 showed the red badge there until files were copied).
 
 #### Every download's progress line
 
@@ -2298,6 +2304,12 @@ Stay calm and work through these in order. The shelter's messages come first.
 
 **If the server itself may have been tampered with** (a strange device plugged in, the case opened, a USB stick nobody owns): photograph it, don't unplug or open anything further, and stop using that server for messages. Switch to paper message forms (or another station) until the project team has checked it.
 
+### Installing: the signature check
+
+Since 2026.12.25.1 the installer checks the project's signature before it installs anything, whichever way the files came (join code, GitHub, a cable, a file or an install stick). It needs no internet and doesn't look at the clock. It says **Signed by the project; every file matches**, or stops, says why, and installs nothing. Then get a fresh copy: download again, or make the stick again on a station you trust.
+
+In a real emergency with nothing else to install from, an admin at the computer can type `INSTALL UNCHECKED`. The Manager then shows a red **Unchecked copy** line until the station is updated. Don't do this because it is quicker: a changed copy could read every message.
+
 ### Is the station clean? Check its program files against the signed release
 
 Every release carries a list of every program file with its fingerprint, signed by the project owner. This check
@@ -2422,6 +2434,32 @@ decides what fits their mission.
 - **Two network ports** are worth having when the station makes its own network and also connects to the internet;
   see [Two network ports: one in, one out](#two-network-ports-one-in-one-out).
 - **The top-end chips** (large AI-class processors) cost much more and draw much more power for no gain here.
+
+### Plan your station's network (when you have your own router)
+
+For a station on a router you run yourself. A kit that is its own network has all this set up already; a small station with one access point needs only steps 1, 2 and 6. Fill in your own numbers, and keep the filled-in copy private.
+
+**1. Give each kind of user a network of their own.** Leave room to add more later.
+
+| Purpose | Your network | VLAN | Who may be on it |
+|---|---|---|---|
+| Server | ________ | ____ | the server only |
+| Switch and management | ________ | ____ | the switch, access points and admins: the only network that reaches the server's command line (SSH) and the devices' own pages |
+| Staff / Ops | ________ | ____ | operators' computers: the Manager and the internet |
+| Shelter / public | ________ | ____ | everyone: the station's pages only |
+| Wi-Fi calling (optional) | ________ | ____ | phones: calls through the internet, and the station's pages |
+
+**2. Keep the public on the station's pages.** On your router, let the shelter network reach the server on ports **80, 443 and 53 only**, and block everything else, the internet included. Check it from a phone on that network: the station's pages open; SSH, file sharing and the router's page don't.
+
+**3. Write down each switch port:** what is plugged in, its untagged VLAN (PVID), its tagged VLANs, and whether it gives power (PoE). A port for a shelter table is untagged on the shelter network and nothing else. An access point's port carries every Wi-Fi name's VLAN tagged. Label any port that must not be changed, such as one giving 24 V to an antenna.
+
+**4. Staff computers go on Staff / Ops,** not on the management network.
+
+**5. More sockets:** a plain (unmanaged) switch takes on the one network of the port it hangs from, so plug it into a shelter port for more shelter tables, or a staff port for more staff. Never mix the two on one plain switch. It gives no power. Two stations or devices that must find each other directly have to be on the same network: their link addresses don't cross a router.
+
+**6. Save it.** Change every default password, and keep each device's settings file on Manager › Backups › **Network device settings** whenever you change it.
+
+**Phones (optional).** Desk phones, or a free softphone program on a laptop, can call each other through a local phone system (PBX) with no internet. A cell phone's own **Wi-Fi Calling** is different: it needs the internet and the phone company.
 
 ### Two network ports: one in, one out
 A computer with **two network (Ethernet) ports** can keep the two sides of the station apart:
@@ -2708,11 +2746,11 @@ More about each step: [Connecting two stations](#connecting-two-stations-no-inte
 | The laptop shows the **welcome page** instead of the Manager | it joined the public Wi-Fi (Info or Calls + Info) | Operators use the **Ops** Wi-Fi, or a cable in the switch's **service port** (the devices network). Never the public Wi-Fi names. |
 | The Updates card shows no Install now, only a few lines | this station hasn't joined the project hub | With internet: ask for a join code on the **Hub** card and join. With none: **Update from another station** (Updates card), or an install stick and `update-server`. |
 | Install now stops at once: "can't read this station's hub key" | the Manager saved the key as root when the station joined (2026.12.23 and older) | Since 2026.12.24 the station puts it right by itself at its next start. On an older version, type once: `sudo chown kj6ttn ~/docker/auxcomm/data/forms/submissions/manager/hub/station.key`. |
-| Health check: many FAIL lines "kiwix-shelf-…: keeps restarting" (2026.12.22-test; later versions show one WARN "library: no books yet"); the Manager shows many "system problems" | no library books yet (content was skipped): each empty shelf stops and starts again | Expected until books are copied. They go away once the library is in. |
+| Health check: many FAIL lines "kiwix-shelf-…: keeps restarting", and the Manager shows many "system problems" (older versions; since 2026.12.25.1 an empty shelf waits for its first book, and the Manager shows one yellow line) | no library books yet (content was skipped): each empty shelf stops and starts again | Expected until books are copied. They go away once the library is in. |
 | After **Make this the network now? y** the screen stands still | the network is being changed (since 2026.12.24 setup says so first; before that the screen just went blank) | Wait up to about 2 minutes without pressing keys. Still blank after 5 minutes: open a second PuTTY session to the link address and run the health check. |
 | Download Ready Operating Systems shows many items **with a problem**, each "A problem in the Recovery Kit program itself (being fixed)", and under **more**: `Temporary failure in name resolution` | the station has no internet, so it can't check the makers' sites for newer copies; the copied files are still there (2026.12.22-test; later versions show a grey **Can't check now** instead) | Nothing to do: the files work (press **Open the kit** to see them). It clears once the station has internet. |
 | Red banner on the Kit clock card "the clock went back" stays after you set the clock right | the station remembered the latest time it saw while the clock was fast (2026.12.22-test; fixed in later versions: setting or accepting the time clears it) | On 2026.12.22-test: harmless; it clears by itself once real time passes the old reading (as many hours as the clock was ahead). |
-| The home page shows **another station's event** and news posts | the copy brought the other station's event pages (known in 2026.12.22-test) | Manager → Shelter Feed: replace or remove those posts, and set **This site** on the General tab, before the station goes out. |
+| The home page shows **another station's event** and news posts | the station was set up from another station's site settings, which held its event (before 2026.12.25.1; a new station now starts with none) | Manager → Shelter Feed: press **End this event…**, and set **This site** on the General tab, before the station goes out. |
 | Boot sticks card: "no boot stick image for this version" right after a copy | the card looked before the copy finished | Press **Look for sticks** (or reload the page): the image that came with the copy shows. |
 
 ### Set up the kit's switch and access point in the field
@@ -2789,7 +2827,7 @@ What any access point must do for the kit: put each Wi-Fi name on its own VLAN (
 1. **Is it a 24 V passive device** (old UniFi AC Lite/LR from before late 2016, TP-Link EAP110, MikroTik hAP, AREDN dishes)? Not on the kit switch.
 2. **Does it need an app, a cloud account or internet to set up** (eero, Google/Nest Wifi, TP-Link Deco, Aruba Instant On, Meraki, EnGenius Cloud)? Don't use it on an offline kit.
 3. **Can it put each Wi-Fi name on its own VLAN** in its own web page or our controller? Then set it up like the UniFi above: UniFi and TP-Link Omada (setup runs their controllers), or Ruckus Unleashed, Grandstream GWN, Netgear WAX (local mode), Cisco Business Wireless, MikroTik cAP, OpenWrt/GL.iNet, some ASUS models. Each one's catch: [ap/3-other-vlan.md](ap/3-other-vlan.md).
-4. **Only one Wi-Fi name?** Use it for operators only, with a password ([ap/4-basic.md](ap/4-basic.md)): on the devices network it can reach the whole server, and phones get no welcome pop-up.
+4. **Only one Wi-Fi name?** The switch port it is plugged into decides who it is for ([ap/4-basic.md](ap/4-basic.md)). On an ordinary kit port: **operators only**, with a password, because that network reaches the whole server. For the public: a managed switch port set to **untagged VLAN 20 only**, so its one name is the Info network with the welcome pop-up (not tried on a kit yet).
 
 Watch for settings with misleading names: Omada's **Guest Network** box also blocks the server (leave it off or add a rule that allows the server); Ruckus **Gateway mode** and Netgear **NAT mode** must be off. Client isolation often works per radio, so check with two phones, one on 2.4 GHz and one on 5 GHz: they shouldn't reach each other.
 
@@ -3331,7 +3369,7 @@ Everything `setup/setup.sh` puts on a new computer, in the order it does it (sta
 | libretranslate | `libretranslate/libretranslate` | Optional translation engine (profile `translator`). |
 | unifi | `lscr.io/linuxserver/unifi-network-application` | Kit: the UniFi controller for the access point. |
 | unifi-db | `mongo:7.0` | Kit: the controller's database (downloaded at the network stage). |
-| omada | `mbentley/omada-controller` | Kit with a TP-Link Omada access point: its controller, instead of UniFi. |
+| omada | `mbentley/omada-controller:6.4` | Kit with a TP-Link Omada access point: its controller, instead of UniFi. Needs a fairly recent processor or a Pi 5. |
 | nginx | `nginx:1.31-alpine` | The web server in front of everything: one address, the certificate, and who may open what. |
 
 ## Appendix B: The last stage (start), line by line

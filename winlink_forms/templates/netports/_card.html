@@ -23,8 +23,9 @@
     {% for level, short, text in s.problems %}
     <div class="alert alert-{{ 'danger' if level == 'red' else 'warning' }} py-2 mb-2">{{ text }}</div>
     {% endfor %}
-    <p class="mb-2 text-muted">The internet cable always goes in <b>LAN 1</b>. Never plug LAN 1 into another kit's switch or the QTH's
-      own network (they use the same numbers as this kit). Operators reach the Manager over the <b>Ops</b> Wi-Fi or the switch's service port, not the public Wi-Fi.</p>
+    <p class="mb-2 text-muted">The internet cable always goes in <b>LAN 1</b>. Any network that isn't a kit's is fine:
+      a home router, Starlink, an EOC network, or the home station's Switch network (192.168.209.x). Never plug LAN 1 into
+      <b>another kit's switch</b>, or into a home station port that hands out 192.168.208.x, .210.x, .212.x to .219.x or .223.x: this kit uses those numbers itself. Operators reach the Manager over the <b>Ops</b> Wi-Fi or the switch's service port, not the public Wi-Fi.</p>
     {% if s.link.address %}<p class="mb-2 text-muted">This station's link address (for copying with another station over one cable or a plain switch, on LAN 1): <code>{{ s.link.address }}</code></p>{% endif %}
     {% if s.kitnet.state %}<p class="mb-2" id="netportsLast">Last <b>Apply the kit network again</b>: {{ s.kitnet.at|replace('T', ' ')|replace('Z', ' UTC') }}:
       {% if s.kitnet.state == 'ok' %}<span class="text-success">done</span>{% elif s.kitnet.state == 'running' %}working…{% else %}<span class="text-danger">not done</span>{% endif %}{% if s.kitnet.detail %} ({{ s.kitnet.detail }}){% endif %}</p>{% endif %}
@@ -33,7 +34,7 @@
       <button class="btn btn-sm btn-outline-primary" {% if s.pending %}disabled{% endif %}
         title="Write the kit network again with the answers given at setup (ports, Wi-Fi, firewall). Nothing is asked; old files are kept beside the new.">Apply the kit network again</button>
     </form>
-    <span class="text-muted ms-1">Use it once after an update that says so, or when this card asks. The kit's Wi-Fi may drop for a few seconds.</span>
+    <span class="text-muted ms-1">After an update the station does this by itself, within about an hour, when anything changed. Press it only if you don't want to wait, or when this card asks. The kit's Wi-Fi may drop for a few seconds.</span>
     {% endif %}
   </div>
 </div>

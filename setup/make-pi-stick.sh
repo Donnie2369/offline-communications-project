@@ -142,6 +142,8 @@ printf 'serial=%s\n' "$SERIAL" > "$STAGE/MADE-ON"
     echo "made=$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 } >> "$STAGE/MADE-ON"
 when="$(date '+%Y-%m-%d %H:%M')"
+# 25 Dec 2026: the full guide with pictures, beside START-HERE, so any laptop can open it with no internet
+[ -f "$INST/install-guide.html" ] && cp "$INST/install-guide.html" "$STAGE/INSTALL-GUIDE.html"
 cat > "$STAGE/START-HERE.txt" <<T
 RASPBERRY PI OFFLINE INSTALL STICK - made $when on $(hostname)
 
@@ -174,7 +176,7 @@ About 5 to 10 minutes.  It keeps the old files and says how to undo.
 If it says "No Pi stick found": plug it into a blue port, wait 5 seconds, and type it again.
 Run install.sh again any time: steps already done are skipped.
 T
-( cd "$STAGE" && sha256sum install.sh update.sh MADE-ON START-HERE.txt > SHA256SUMS.top )
+( cd "$STAGE" && sha256sum install.sh update.sh MADE-ON START-HERE.txt $(ls INSTALL-GUIDE.html 2>/dev/null) > SHA256SUMS.top )
 say "  OK"
 # 30 Oct (Pi rehearsal): without this station's site settings the Pi had no Winlink forms library and no website theme
 # (Pat stays out: it holds the Winlink password).  make-kit-settings.sh leaves out every password, certificate, message.

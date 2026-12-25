@@ -9,7 +9,7 @@ replace them: after an update that changes one of them, the old one kept running
     python3 setup/helpers_stamp.py installed SUB    after setup.sh host put the helpers in
     python3 setup/helpers_stamp.py wanted SUB       after any update (the program's own copy)
     python3 setup/helpers_stamp.py check SUB        one line to say when they differ
-    python3 setup/helpers_stamp.py ask-upkeep SUB   after an update: when they differ, ask upkeep to bring them now
+    python3 setup/helpers_stamp.py ask-upkeep SUB   after an update: tell upkeep, so it brings new helpers and starts the install files now
     python3 setup/helpers_stamp.py show APP         print this program's fingerprint
 
 SUB is the data folder's forms/submissions.  The Manager compares the two (manager/helpers.json) and, when they
@@ -94,20 +94,28 @@ def main(argv):
         # 17 Dec 2026: straight after an update, ask the root upkeep helper to bring the new helpers now (its
         # kj6ttn-upkeep.path starts it within seconds) instead of at its next hourly run.  13 Dec: the go box got the
         # station link only an hour after its update, so the first copy timed out.
+        # 25 Dec 2026: with the helpers current it still says an update just ended, so the install files for a new server
+        # start as soon as the update and the Recovery Kit are done, not at the next hourly run.
         s = state(argv[1])
-        if s not in ('old', 'never'):
+        if not s:
             return 0
+        old = s in ('old', 'never')
+        action = 'helpers' if old else 'updated'
         folder = os.path.join(argv[1], 'manager', 'upkeep', 'requests')
         try:
             os.makedirs(folder, exist_ok=True)
-            path = os.path.join(folder, '%d-helpers.json' % int(time.time() * 1000))
+            path = os.path.join(folder, '%d-%s.json' % (int(time.time() * 1000), action))
             with open(path + '.tmp', 'w', encoding='utf-8') as fh:
-                json.dump({'action': 'helpers', 'by': 'update'}, fh)
+                json.dump({'action': action, 'by': 'update'}, fh)
             os.replace(path + '.tmp', path)
+            if not old:
+                return 0
             print('The helpers on Ubuntu itself are older than this version: the station is bringing them now (a few '
                   'minutes, no typing). If the System tab still says so in an hour, at the server type: '
                   'cd %s && bash setup/setup.sh host' % app)
         except OSError:
+            if not old:
+                return 0
             print('The helpers on Ubuntu itself (USB sticks, Restart and Shut down, clock, Make a boot stick) are older '
                   'than this version. The station brings them within the hour, or at the server type: '
                   'cd %s && bash setup/setup.sh host' % app)

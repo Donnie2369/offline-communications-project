@@ -166,7 +166,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <section class="words" aria-labelledby="wordsH"><h2 id="wordsH">Words you'll see</h2><dl id="words"></dl></section>
 
   <p class="foot-note">This shows an Intel or AMD computer (the gobox or the QTH). A Raspberry Pi starts from a memory card instead, with no BIOS and no Ubuntu installer screens; it gets its own demo once the Pi edition is built. Nothing you type leaves this page, and passwords are kept only until you start over or leave. A few details on the screen (fingerprints, MAC address) are stand-ins; numbers that change with each release or computer (versions, dates, file counts, sizes) are shown as ‹amber› stand-ins.</p>
-  <p class="foot-note" id="matches">Matches the installer as of 2026.12.25</p>
+  <p class="foot-note" id="matches">Matches the installer as of 2026.12.25.1</p>
 </div>
 
 <script>
@@ -647,6 +647,8 @@ PARTS.push({id:'getfiles', guide:'F', explain:'getfiles', title:'Get the server 
       await h('Downloading the server files from GitHub (Donnie2369/Offline-Communications-Project, stable)');
     }
     await wait(600);
+    await h('Checking that these are the project\'s own files, unchanged (a few seconds, no internet needed)');
+    await out('   Signed by the project; every file matches.');
     await h('Server files are in /home/' + A.user + '/docker/auxcomm');
     await out('   Starting the setup in tmux (reconnect any time with: tmux attach -t setup)');
     await wait(500); clear();
@@ -1025,8 +1027,10 @@ PARTS.push({id:'network', guide:'F', explain:'network', title:'The kit\'s own ne
     await busy('Letting the kit\'s services settle', 5, 5);
     await out('   Kit network on: enp2s0 192.168.223.1/24 kit-ops 192.168.210.1/24 kit-info 192.168.212.1/22 kit-calling 192.168.216.1/22');
     await out('   Which Wi-Fi access point will the kit use?');
-    var aps = ['UniFi (controller runs on this server)','TP-Link Omada (controller runs on this server; not yet tried on hardware)','Another make that can put each Wi-Fi name on a VLAN (MikroTik, OpenWrt/GL.iNet, Aruba Instant On, Ruckus Unleashed ...)','A basic access point with no VLANs (one Wi-Fi name only)'];
+    var aps = ['UniFi (controller runs on this server)','TP-Link Omada (controller runs on this server, or the access point\'s own web page; not yet tried on hardware)','Another make that can put each Wi-Fi name on a VLAN (Ruckus Unleashed, Grandstream GWN, Netgear WAX, MikroTik cAP, OpenWrt/GL.iNet ...)','A basic access point with no VLANs (one Wi-Fi name only)'];
     for (var i = 0; i < aps.length; i++) await out('     ' + (i+1) + '  ' + aps[i], 'fast');
+    await out('   Not for a kit with no internet: eero, Google/Nest, TP-Link Deco, Aruba Instant On, Meraki, EnGenius Cloud.');
+    await out('   Never plug a 24 V device (some older or outdoor access points and antennas) into the kit\'s PoE switch.');
     var n = await ask('   Number [1] ', {choices:[['','Enter (1 UniFi)'],['2','2'],['3','3'],['4','4']], def:'1'});
     n = /^[1-4]$/.test(n) ? n : '1';
     await out('   Setting it up: docs/ap/' + ['1-unifi.md','2-omada.md','3-other.md','4-basic.md'][Number(n)-1]);
@@ -1038,8 +1042,10 @@ PARTS.push({id:'network', guide:'F', explain:'network', title:'The kit\'s own ne
         await busy('Starting the kit\'s name service and the UniFi controller', 120, 105);
       } else await busy('Starting the kit\'s name service', 30, 18);
     } else if (n === '4') {
-      await out('   WARNING: with no VLANs everyone on that Wi-Fi lands on the devices network, which reaches the', 'warn');
-      await out('   whole server. Use it for operators only (with a password); see docs/ap/4-basic.md.', 'warn');
+      await out('   One Wi-Fi name can serve one kind of user. Which one is set by the switch port it is plugged into:');
+      await out('     1  Operators only, with a password: any ordinary port on the kit switch (the devices network).');
+      await out('     2  The public: a managed switch port set to VLAN 20 only (untagged). Not tried on a kit yet.');
+      await out('   Never let the public use it on an ordinary port: they could reach the whole server.', 'warn');
       await busy('Starting the kit\'s name service', 30, 18);
     } else { await out('   No controller needed: set the 3 Wi-Fi names and VLANs in the access point\'s own app.'); await busy('Starting the kit\'s name service', 30, 18); }
   }});

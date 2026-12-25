@@ -674,7 +674,8 @@ start_settings() {  # the website, info pages, forms library and web server sett
         else
             # 23 Dec 2026: never the web server settings from another station (an older kit-settings file may
             # still hold them); this station starts from the repository's copy, below.
-            mkdir -p "$d" && tar xzf "$f" -C "$d" --skip-old-files --exclude=nginx/nginx.conf && note "Unpacked."
+            mkdir -p "$d" && tar xzf "$f" -C "$d" --skip-old-files --exclude=nginx/nginx.conf \
+                --exclude='grav/user/pages/01.current-events/*' && note "Unpacked."
         fi
     else
         echo
@@ -683,6 +684,12 @@ start_settings() {  # the website, info pages, forms library and web server sett
         mkdir -p "$d/grav/user" "$d/info" "$d/nginx"
         cp -rn "$APP/site/grav-user/." "$d/grav/user/" 2>/dev/null
         cp -rn "$APP/site/info/." "$d/info/" 2>/dev/null
+    fi
+    # 25 Dec 2026: another station's event and posts never come along (the Trailer showed the go box's); a new station
+    # starts with the standard, empty Current Event page.  A station that has one keeps it.
+    if [ -d "$d/grav/user/pages" ] && [ ! -f "$d/grav/user/pages/01.current-events/modular.md" ]; then
+        mkdir -p "$d/grav/user/pages/01.current-events"
+        cp "$APP/site/grav-user/pages/01.current-events/modular.md" "$d/grav/user/pages/01.current-events/modular.md" 2>/dev/null
     fi
     mkdir -p "$d/nginx"
     [ -f "$d/nginx/nginx.conf" ] || cp "$APP/nginx/nginx.conf" "$d/nginx/nginx.conf"
@@ -1463,6 +1470,9 @@ for a in sys.stdin.read().split():
         i=$((i+1)); note "  $i  $(sed -n 's/^name: //p' "$f")"
         [ "$(basename "$f" .md | cut -d- -f2-)" = "$cur_ap" ] && pick="$i"
     done
+    # 25 Dec 2026: what can't work, said before the choice (docs/ap/3-other-vlan.md has the list and why)
+    note "Not for a kit with no internet: eero, Google/Nest, TP-Link Deco, Aruba Instant On, Meraki, EnGenius Cloud."
+    note "Never plug a 24 V device (some older or outdoor access points and antennas) into the kit's PoE switch."
     pick="$(ask_text ap_type "   Number" "${pick:-1}")"
     case "$pick" in ''|*[!0-9]*) pick=1;; esac
     [ "$pick" -ge 1 ] && [ "$pick" -le ${#aps[@]} ] || pick=1
@@ -1483,12 +1493,26 @@ for a in sys.stdin.read().split():
     case "$ap" in
         unifi) u="$(ask_yn unifi "Run the UniFi controller here for the kit's UniFi access point?" yes)";;
         omada) if [ "$(ask_yn omada "Run the Omada controller here (not yet tried on hardware)?" yes)" = yes ]; then
-                   profiles=kitnet,omada; mkdir -p "$APP/data/omada/data" "$APP/data/omada/logs"
+                   profiles=kitnet,omada; mkdir -p "$APP/data/omada6/data" "$APP/data/omada6/logs"
+                   # its database needs AVX (Intel, AMD) or armv8.2 (a Pi 5; not a Pi 4)
+                   grep -qwE 'avx|asimdhp' /proc/cpuinfo 2>/dev/null ||
+                       note "WARNING: this computer's processor is too old for the Omada controller. Set the access point up in its own web page instead (docs/ap/2-omada.md)."
                    note "Omada controller: https://192.168.223.1:8043 from a laptop on the kit switch, once started (2-5 minutes)."
                fi;;
         none)  note "No Wi-Fi: laptops plug into $( [ "$lan1" = none ] && echo "its one port" || echo "LAN 2"), or a plain switch on it.";;
-        basic) note "WARNING: with no VLANs everyone on that Wi-Fi lands on the devices network, which reaches the"
-               note "whole server. Use it for operators only (with a password); see docs/ap/4-basic.md.";;
+        basic) note "One Wi-Fi name can serve one kind of user. Which one is set by the switch port it is plugged into:"
+               note "  1  Operators only, with a password: any ordinary port on the kit switch (the devices network)."
+               note "  2  The public: a managed switch port set to VLAN 20 only (untagged). Not tried on a kit yet."
+               note "Never let the public use it on an ordinary port: they could reach the whole server."
+               if [ "$(ask_text ap_basic "   Number" "$( [ "$(get_env AP_BASIC_USE)" = public ] && echo 2 || echo 1)")" = 2 ]; then
+                   set_env AP_BASIC_USE public
+                   note "Set the access point's switch port to: untagged VLAN 20 (PVID 20), no other VLANs."
+                   note "In the access point: one open name, access point (bridge) mode, its own DHCP off, a strong admin password."
+               else
+                   set_env AP_BASIC_USE operators
+                   note "In the access point: a WPA2/WPA3 password, access point (bridge) mode, its own DHCP off."
+               fi
+               note "Steps and checks: docs/ap/4-basic.md.";;
         *)     note "No controller needed: set the 3 Wi-Fi names and VLANs in the access point's own app.";;
     esac
     if [ "$u" = yes ]; then

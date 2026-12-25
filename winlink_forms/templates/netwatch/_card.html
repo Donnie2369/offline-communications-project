@@ -59,6 +59,12 @@
       </div>
       <div data-span="2">{{ nw.temp_chart_2h }}</div>
       <div data-span="24" style="display:none">{{ nw.temp_chart_24h }}</div>
+      {% if nw.parts %}
+      <table class="table table-sm mb-0 mt-2 small" id="nwParts">
+        <thead><tr><th>Part</th><th class="text-end">Now</th><th class="text-end">Highest today</th><th class="text-end" title="What the part itself says is too hot">Its limit</th></tr></thead>
+        <tbody>{% for r in nw.parts %}<tr><td>{{ r.name[0]|upper }}{{ r.name[1:] }}</td><td class="text-end">{{ r.now }}</td><td class="text-end">{{ r.peak }}</td><td class="text-end">{{ r.limit or 'not said' }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
     </div>
     <script>
     (function () {

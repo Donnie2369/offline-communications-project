@@ -35,7 +35,12 @@ sub = tempfile.mkdtemp(prefix='sub-')
 os.makedirs(os.path.join(sub, 'manager'))
 json.dump({'installed': 'aaaa', 'wanted': 'aaaa'}, open(os.path.join(sub, 'manager', 'helpers.json'), 'w'))
 r = run('ask-upkeep', sub)
-check('helpers already current: nothing asked, nothing said', r.returncode == 0 and not r.stdout and not requests(sub), r.stdout)
+reqs = requests(sub)
+body = json.load(open(os.path.join(sub, 'manager', 'upkeep', 'requests', reqs[0]))) if len(reqs) == 1 else {}
+check('helpers already current: says only that an update ended (25 Dec 2026), and prints nothing',
+      r.returncode == 0 and not r.stdout and body == {'action': 'updated', 'by': 'update'}, (r.stdout, reqs, body))
+for n in reqs:
+    os.remove(os.path.join(sub, 'manager', 'upkeep', 'requests', n))
 
 json.dump({'installed': 'aaaa', 'wanted': 'bbbb'}, open(os.path.join(sub, 'manager', 'helpers.json'), 'w'))
 r = run('ask-upkeep', sub)
@@ -53,7 +58,7 @@ r = run('ask-upkeep', sub)
 check('never installed yet: asked too', len(requests(sub)) == 2, requests(sub))
 
 src = open(os.path.join(TOP, 'host', 'upkeep', 'kj6ttn-upkeep'), encoding='utf-8').read()
-check("upkeep accepts that request", "'helpers'" in src and "d.get('action') in ('installfiles', 'stop', 'helpers', 'kitnet')" in src)
+check("upkeep accepts that request", "'helpers'" in src and "d.get('action') in ('installfiles', 'stop', 'helpers', 'kitnet', 'updated')" in src)
 path_unit = open(os.path.join(TOP, 'host', 'upkeep', 'systemd', 'kj6ttn-upkeep.path'), encoding='utf-8').read()
 check('and starts at once for a request file', 'manager/upkeep/requests/*.json' in path_unit)
 for script in ('hub-update-steps.sh', 'pi-update.sh'):

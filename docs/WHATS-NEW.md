@@ -3,6 +3,21 @@
 The Manager's Updates card shows the lines under each version newer than the station's own. One short line each,
 in plain words, newest version first. The version heading must match `winlink_forms/VERSION` exactly.
 
+## 2026.12.25.1
+- New: End this event (Shelter Feed tab) takes the event name, its posts and the Shelter info box off the website in one press. A copy of each post is kept. With no event set, the front page shows a welcome.
+- New: a new station never starts with another station's event or posts.
+- New: the first install checks the project's signature before it installs anything, with no internet needed. A changed or unsigned copy is refused, with the reason.
+- New: temperatures of the processor and each drive on the System health card, with the highest today and each part's own limit; also in the health check, in reports, and on the Copy card during a copy.
+- New: the guide has a page to plan a station's network, with tables to fill in. Install sticks carry the full install guide.
+- Changed: the install files for a new server start as soon as an update is done, with a progress bar. The Updates card says what the station does next and how long it takes.
+- Changed: network device backups are sorted by what the device does (switch, access point, router, phone), and need a name so two switches stay apart. Files already kept stay where they are.
+- Changed: setup says which access points can't work without internet. A one-name access point can be set up for operators or, on a managed switch port, for the public (not tried on a kit yet). The TP-Link Omada controller is version 6.4 (not tried on hardware yet).
+- Changed: the Network ports card says which networks LAN 1 can be plugged into.
+- Fixed: the restart screen could stay up although the server was back. Try now loads the page again, and the screen shows the station's number.
+- Fixed: Copy from another station takes a file that changed on the other station since Look, and Everything not here yet stays ticked after another Look.
+- Fixed: a library shelf with no books waits for its first book instead of stopping and starting over and over. The Manager shows one line for empty shelves instead of up to twenty.
+- Fixed: Add a document works on a new station that has no document sections yet.
+
 ## 2026.12.25
 - The first release open to everyone. It has everything the test releases had up to 24 December 2026.
 - Changed: version numbers are now just the date the release was built, with no -test on the end. A station on an older version updates the usual way.

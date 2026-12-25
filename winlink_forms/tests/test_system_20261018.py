@@ -229,7 +229,7 @@ open(os.path.join(PAGES, 'modular.md'), 'w').write(MODULAR)
 app.config['UPDATES_PAGES_DIR'] = PAGES
 upd = pane(client.get('/manager?tab=updates').get_data(as_text=True), 'updates')
 check('a Current event box on the Shelter Feed tab, showing the heading now',
-      'id="currentEvent"' in upd and 'Current Event - None' in upd)
+      'id="currentEvent"' in upd and 'No event is set' in upd)
 client.post('/manager/updates/event', data={'event': '6.7 Northridge Earthquake'})
 page = open(os.path.join(PAGES, 'modular.md')).read()
 check('the heading now reads the event', 'title: "Current Event - 6.7 Northridge Earthquake"' in page, page[:120])

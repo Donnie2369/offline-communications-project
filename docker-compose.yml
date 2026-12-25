@@ -2,6 +2,18 @@ networks:
   eoc:
     external: true
     
+# 25 Dec 2026: a library shelf with no books waits for its first one instead of stopping and starting over and over.  Then
+# it runs the image's own start script exactly as before; a shelf whose books are all taken out waits again.
+x-shelf-start: &shelf-start
+  - /usr/bin/dumb-init
+  - --
+  - /bin/sh
+  - -c
+  - |
+    until ls /data/*.zim >/dev/null 2>&1; do sleep 20; done
+    exec /usr/local/bin/start.sh "$$@"
+  - shelf
+
 services:
   # 6 Nov 2026: the website program (Grav) is gone.  The website's pages are drawn by the forms program
   # (winlink_forms/site_pages.py) from the same page files, still kept in data/grav/user/pages.
@@ -21,6 +33,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/government:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/government
       - '*.zim'
@@ -35,6 +48,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/medical:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/medical
       - '*.zim'
@@ -49,6 +63,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/self-reliance:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/self-reliance
       - '*.zim'
@@ -63,6 +78,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/reference:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/reference
       - '*.zim'
@@ -77,6 +93,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/learning:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/learning
       - '*.zim'
@@ -91,6 +108,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/entertainment:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/entertainment
       - '*.zim'
@@ -105,6 +123,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/videos:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/videos
       - '*.zim'
@@ -119,6 +138,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/faith:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/faith
       - '*.zim'
@@ -133,6 +153,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/tech:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/tech
       - '*.zim'
@@ -147,6 +168,7 @@ services:
       - eoc
     volumes:
       - ./data/kiwix/stackoverflow:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/stackoverflow
       - '*.zim'

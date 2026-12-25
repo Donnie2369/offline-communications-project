@@ -208,6 +208,8 @@ printf 'serial=%s\n' "$SERIAL" > "$STAGE/MADE-ON"
 } >> "$STAGE/MADE-ON"
 when="$(date '+%Y-%m-%d %H:%M')"
 mnt="sudo mount -L KJ6TTN /mnt"; [ "$LABEL" = KJ6TTN ] || mnt="sudo mount /dev/sdb1 /mnt      (if that says 'does not exist': sudo mount /dev/sdc1 /mnt)"
+# 25 Dec 2026: the full guide with pictures, beside START-HERE, so any laptop can open it with no internet
+[ -f "$INST/install-guide.html" ] && cp "$INST/install-guide.html" "$STAGE/INSTALL-GUIDE.html"
 cat > "$STAGE/START-HERE.txt" <<T
 PC OFFLINE INSTALL STICK - made $when on $(hostname)
 
@@ -247,7 +249,7 @@ ALREADY INSTALLED? A newer stick: plug it in and type   update-server
 
 Run install.sh again any time: steps already done are skipped.
 T
-( cd "$STAGE" && sha256sum install.sh update.sh stick-commands.sh STICK-KIND MADE-ON START-HERE.txt > SHA256SUMS.top )
+( cd "$STAGE" && sha256sum install.sh update.sh stick-commands.sh STICK-KIND MADE-ON START-HERE.txt $(ls INSTALL-GUIDE.html 2>/dev/null) > SHA256SUMS.top )
 say "  OK"
 KS="$WORK/kit-settings"; rm -rf "$KS"; mkdir -p "$KS"
 if [ -n "$TEST" ]; then say "   (test: no site settings)"

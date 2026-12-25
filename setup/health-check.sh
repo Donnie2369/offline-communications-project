@@ -167,6 +167,23 @@ if [ -z "$t" ]; then WARN "temperature: not readable here"
 elif [ "$t" -ge 95 ]; then FAIL "processor temperature ${t} C: at its limit, it is slowing itself down"
 elif [ "$t" -ge 85 ]; then WARN "processor temperature ${t} C: hot (check the fan and air flow)"
 else OK "processor temperature ${t} C"; fi
+# 25 Dec 2026: the drives, each against its own limits
+while read -r lvl txt; do [ -n "$lvl" ] && "$lvl" "$txt"; done < <(python3 - "$APP/winlink_forms" 2>/dev/null <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import sensors
+for name, r in sorted(sensors.read().items()):
+    if name == 'processor':
+        continue
+    lim = ' (limit %.0f C)' % r['limit'] if r['limit'] else ''
+    if r['limit'] and r['c'] >= r['limit']:
+        print('FAIL %s temperature %.0f C: at its limit%s, check the fan and air flow' % (name, r['c'], lim))
+    elif r['c'] >= sensors.warn_at(r):
+        print('WARN %s temperature %.0f C: hot%s, check the fan and air flow' % (name, r['c'], lim))
+    else:
+        print('OK %s temperature %.0f C%s' % (name, r['c'], lim))
+PY
+)
 load="$(cut -d' ' -f1 /proc/loadavg)"; cores="$(nproc)"
 awk -v l="$load" -v c="$cores" 'BEGIN{exit !(l > c)}' && WARN "load $load on $cores cores (busy)" || OK "load $load on $cores cores"
 
