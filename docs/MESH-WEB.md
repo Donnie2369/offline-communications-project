@@ -14,32 +14,21 @@ Recovery Kit, no https. Built 22 Oct 2026; install **after** the 24 Oct street f
 Why the order matters: the moment the cable goes in, the server takes an address from the node by itself, and
 the whole site answers on it, Manager included (found on the gobox, 21 Oct). The package closes that.
 
-## The QTH: decide the wiring first (security review, 22 Oct)
-The QTH node's LAN (10.10.69.128/27: the Winlink gateway PC, the ham laptops, the PBX) already reaches the QTH
-server through the UniFi gateway. If the server's adapter joins that same node LAN:
-- replies to those machines would leave by the adapter;
-- they would count as "mesh", so the Manager and sending are refused to them;
-- Pat's connections to 10.x stations would be blocked.
+## A station the node's LAN already reaches another way
+Some stations (the QTH) are also reached from the node's own LAN through the station's gateway. Since 25 Dec
+2026 that is fine: the adapter's routes are in a table of their own (142), used only to answer visitors who
+came in by the adapter. The station's own routes don't change, so the node's own computers keep the Manager and
+Pat by the old way. Tested in `host/meshweb/tests/test_routing.sh`.
 
-Also, ufw still lets SSH and Samba in from 10.10.69.0/24 by way of the UniFi.
+## Install
+Put `meshweb.py`, `install.sh` and a `station.conf` in one folder on the station. `station.conf` holds
+`ADDR=` (the adapter's address on the node's LAN, with its /size) and `GW=` (the node). Then:
+1. Plug the adapter into the server, **USB end only, no network cable**.
+2. `bash install.sh look` (reads only).
+3. `sudo bash install.sh install`. The firewall goes on first.
+4. Plug the cable in, wait 30 seconds, then `sudo bash install.sh check`.
 
-**So for the QTH, pick one before installing:**
-- a second, separate node LAN for the adapter;
-- the gobox-style setup: the QTH node hides its LAN behind its own address;
-- or no adapter on the QTH: the gobox serves the mesh.
-
-At the same time, narrow ufw's 10.10.69.0/24 rule if that path should close. The installer asks before going
-ahead on the QTH.
-
-## Install (PuTTY, about 1 minute, asks for your password once)
-1. Copy `meshweb-*.tar.gz` to your home folder (WinSCP).
-2. Unpack and run it:
-   ```
-   cd ~ && tar xzf meshweb-*.tar.gz && bash ~/meshweb/install.sh
-   ```
-   On the QTH, add the adapter's hardware address (from `ip -br link`): `bash ~/meshweb/install.sh --mac xx:xx:...`
-3. It ends with checks (OK/FAIL) and the two node steps below. If the cable was out, plug it in, wait
-   30 seconds, then run `bash ~/meshweb/install.sh check`.
+`sudo bash install.sh undo` puts it back.
 
 ## On the node (laptop on one of the node's LAN ports; log in)
 1. **LAN DHCP → reservation:** the adapter's hardware address, its address (the installer prints it),
@@ -53,7 +42,7 @@ ahead on the QTH.
 |---|---|---|
 | Firewall | Its own chains for the adapter, loaded in one go before the network starts at boot (if they can't load, the adapter is shut instead). Ping and port 80 come in, from mesh addresses only. Nothing passes between the mesh and the station's networks or the internet. The server itself sends only replies and ping into the mesh. No IPv6 | `UNDO.txt` |
 | nginx | Mesh addresses (10.x, 44.32.112.0/20) may only GET/HEAD public pages. Operator pages answer 403 with a short note, whatever the capitals. Sending answers 405. Other names get a note instead of the pop-up. No redirect to https. About 4 Mbit/s per download and 6 connections per visitor, so the mesh's radio links stay usable | the old `nginx.conf` is kept |
-| Adapter | A netplan file matched by hardware address: fixed address, routes 10.0.0.0/8 and 44.32.112.0/20 via the node. No default route, no name service from the node | delete the file |
+| Adapter | A netplan file matched by hardware address: fixed address; its routes to the mesh are in table 142, for answers only. No default route, no name service from the node | delete the file |
 
 Not changed: the kit's address and name service (they never listen on the adapter), Docker, the containers.
 
