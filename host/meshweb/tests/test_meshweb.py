@@ -54,9 +54,10 @@ check('not plugged in: None', mw.find('00:11:22:33:44:55', addrs, routes) is Non
 print('--- netplan file ---')
 y = mw.netplan('6c:6e:07:2d:42:60', '10.96.137.42/27', '10.96.137.33')
 check('matched by hardware address, fixed address', 'macaddress: "6c:6e:07:2d:42:60"' in y
-      and 'addresses: [10.96.137.42/27]' in y and 'dhcp4: false' in y, y)
+      and 'addresses: [10.96.137.42/32]' in y and 'dhcp4: false' in y, y)
 check('only mesh routes, no default, no name service', 'to: 10.0.0.0/8' in y and 'to: 44.32.112.0/20' in y
-      and 'default' not in y and 'nameservers' not in y and '0.0.0.0/0' not in y, y)
+      and 'default' not in y and 'nameservers' not in y and 'to: 0.0.0.0/0' not in y, y)
+check('every route is in the adapter\'s own table (the station\'s routes stay as they are)', y.count('- to: ') == 3 and y.count('table: 142') == 5, y)
 check('no IPv6 on it', 'accept-ra: false' in y and 'link-local: []' in y and 'dhcp6: false' in y)
 for bad in [('192.168.209.5/24', '192.168.209.1'), ('10.96.137.42/27', '10.96.138.1'),
             ('10.96.137.42/16', '10.96.0.1')]:
@@ -162,7 +163,9 @@ else:
     conf = (p.replace('/etc/letsencrypt/live/kj6ttn.com/fullchain.pem', os.path.join(tmp, 'cert.pem'))
              .replace('/etc/letsencrypt/live/kj6ttn.com/privkey.pem', os.path.join(tmp, 'key.pem'))
              .replace('/var/log/nginx-fair/fair.log', os.path.join(tmp, 'fair', 'fair.log'))
+             .replace('/var/log/nginx-fair/speedtest.log', os.path.join(tmp, 'fair', 'speedtest.log'))
              .replace('/etc/nginx/.htpasswd', os.path.join(tmp, 'htpasswd'))
+             .replace('http://winlink-forms:5000', 'http://127.0.0.2:8080')
              .replace('listen 80 default_server;', 'listen 18080 default_server;')
              .replace('listen 80;', 'listen 18080;')
              .replace('listen 443 ssl http2 default_server;', 'listen 18443 ssl http2 default_server;')
@@ -227,8 +230,11 @@ else:
             check('mesh: by kj6ttn.com over http, NOT sent to https', ask(MESH_IP, '/', host='kj6ttn.com')[0] == 200)
             for path in ('/forms/login', '/forms/send', '/forms/', '/manager', '/pat/', '/filebrowser/',
                          '/admin', '/recovery/', '/share/library/', '/fairlog/latest.json', '/info/.fairlog/x',
-                         '/forms-public/', '/translate/text'):
+                         '/forms-public/', '/translate/text', '/noaa/live', '/media/music/a.mp3', '/info/media/tv/live/index.m3u8',
+                         '/info/speedtest/data.bin', '/forms/staticx', '/forms/look/../login', '/forms/static/%2e%2e/login'):
                 check('mesh: %s refused (403)' % path, ask(MESH_IP, path)[0] == 403, ask(MESH_IP, path))
+            for path in ('/forms/static/x.css', '/forms/look/menu.json'):
+                check('mesh: %s served (the public pages need it)' % path, ask(MESH_IP, path)[0] == 200, ask(MESH_IP, path))
             check('mesh: the refusal says why', 'operators at the station' in body(MESH_IP, '/forms/login'))
             check('mesh: POST refused (405)', ask(MESH_IP, '/', method='POST')[0] == 405)
             check('mesh: PUT refused (405)', ask(MESH_IP, '/info/', method='PUT')[0] == 405)

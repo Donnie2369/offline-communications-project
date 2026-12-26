@@ -4,8 +4,10 @@
 A USB network adapter on the server goes to a LAN port of the station's AREDN node.  Mesh users can then
 READ the public site (home, library, info, Current Events); nothing else:
 
-  * the adapter gets a fixed mesh address and one route (10.0.0.0/8 and AREDN's 44.32.112.0/20 via the
-    node).  It is never the internet route and never the name service (the node's DHCP offered both);
+  * the adapter gets a fixed mesh address.  Its routes are in a table of their own (25 Dec 2026), used only to
+    ANSWER visitors who came in by the adapter: the station's own routes don't change at all, so a node whose
+    LAN also reaches the server another way (the QTH, through its gateway) keeps working as before.  The
+    adapter is never the internet route and never the name service (the node's DHCP offered both);
   * firewall: from the mesh only new connections to the website on port 80 (and ping).  No https (FCC
     Part 97: nothing scrambled over the mesh), no SSH, nothing passes through the server between the mesh
     and the station's own networks or the internet, in either direction;
@@ -28,6 +30,8 @@ import sys
 
 MESH_NETS = ('10.0.0.0/8', '44.32.112.0/20')      # AREDN addresses (and the AREDN part of 44net the node routes)
 MESH_RATE = '512k'                                # bytes/s per download (about 4 Mbit/s)
+TABLE = 142                                       # the adapter's own routing table
+MARKNO = 5153                                     # the mark on connections that came in by the adapter (0x1421)
 MESH_CONN = 6                                     # connections at once per mesh address
 MARK = '# --- Website over the AREDN mesh (meshweb)'
 KNOWN = {  # station adapters seen so far: hostname -> (mac, address, node)
@@ -83,9 +87,14 @@ def check_addr(addr, gw):
 def netplan(mac, addr, gw):
     mac = norm_mac(mac)
     addr, gw = check_addr(addr, gw)
-    routes = ''.join('        - to: %s\n          via: %s\n' % (n, gw) for n in MESH_NETS)
-    return ('# kj6ttn: the USB adapter on the AREDN node (meshweb).  Fixed mesh address, routes to the mesh only:\n'
-            '# never the internet route, never the name service.  Undo: delete this file, then\n'
+    iface = ipaddress.ip_interface(addr)
+    ip = str(iface.ip)
+    t = '          table: %d\n' % TABLE
+    routes = '        - to: %s\n          scope: link\n%s' % (iface.network, t)
+    routes += ''.join('        - to: %s\n          via: %s\n          on-link: true\n%s' % (n, gw, t) for n in MESH_NETS)
+    return ('# kj6ttn: the USB adapter on the AREDN node (meshweb).  Fixed mesh address.  Its routes are in table %d,\n'
+            '# used only for answers to visitors who came in by it: never the internet route, never the name service,\n'
+            "# and the station's own routes are untouched.  Undo: delete this file, then\n"
             '#   sudo netplan generate && sudo networkctl reload\n'
             'network:\n'
             '  version: 2\n'
@@ -99,8 +108,12 @@ def netplan(mac, addr, gw):
             '      accept-ra: false\n'
             '      link-local: []\n'
             '      optional: true\n'
-            '      addresses: [%s]\n'
-            '      routes:\n%s') % (mac, addr, routes)
+            '      addresses: [%s/32]\n'
+            '      routes:\n%s'
+            '      routing-policy:\n'
+            '        - from: %s/32\n          table: %d\n          priority: 1420\n'
+            '        - from: 0.0.0.0/0\n          mark: %d\n          table: %d\n          priority: 1421\n'
+            ) % (TABLE, mac, ip, routes, ip, TABLE, MARKNO, TABLE)
 
 
 # ---- the firewall ---------------------------------------------------------------------------------
@@ -136,7 +149,14 @@ def firewall(ifname):
         '-A KJ6TTN-MESH-OUT -o %(if)s -p icmp -j RETURN',
         '-A KJ6TTN-MESH-OUT -o %(if)s -j DROP',
         'COMMIT',
-    ]) % {'if': ifname, 'srcs': srcs}
+        '# connections that came in by the adapter are marked, so their answers (the website is in a container)',
+        '# go back out by the adapter and not by the station\'s own route',
+        '*mangle',
+        ':KJ6TTN-MESH-MARK - [0:0]',
+        '-A KJ6TTN-MESH-MARK -i %(if)s -m conntrack --ctstate NEW -j CONNMARK --set-mark %(mark)d',
+        '-A KJ6TTN-MESH-MARK -m connmark --mark %(mark)d -j MARK --set-mark %(mark)d',
+        'COMMIT',
+    ]) % {'if': ifname, 'srcs': srcs, 'mark': MARKNO}
     return '\n'.join([
         '#!/bin/sh',
         '# kj6ttn mesh website firewall (meshweb).  Runs early at every start, before the network comes up.',
@@ -154,8 +174,12 @@ def firewall(ifname):
         'for j in "INPUT KJ6TTN-MESH-IN" "DOCKER-USER KJ6TTN-MESH-FWD" "FORWARD KJ6TTN-MESH-FWD" "OUTPUT KJ6TTN-MESH-OUT"; do',
         '  set -- $j; iptables -w -C $1 -j $2 2>/dev/null || iptables -w -I $1 1 -j $2 || shut',
         'done',
+        'iptables -w -t mangle -C PREROUTING -j KJ6TTN-MESH-MARK 2>/dev/null || '
+        'iptables -w -t mangle -I PREROUTING 1 -j KJ6TTN-MESH-MARK || shut',
         '# a full shut from an earlier failed run is lifted once the rules are in',
         'for c in "INPUT -i" "FORWARD -i" "OUTPUT -o"; do set -- $c; iptables -w -D $1 $2 $IF -j DROP 2>/dev/null; done',
+        '# the check for forged senders must look at the mark too, or it refuses every visitor',
+        'sysctl -q -w net.ipv4.conf.all.src_valid_mark=1 || shut',
         '# no answers to forged sources on this adapter',
         'sysctl -q -w net.ipv4.conf.$IF.rp_filter=1 2>/dev/null || true',
         '# IPv6: the adapter has none (accept-ra off, no link-local); refuse it anyway',
@@ -200,8 +224,14 @@ map "$from_mesh:$request_method" $mesh_bad_method {
 }
 map "$from_mesh$uri" $mesh_block {
     default                                                                                   0;
+    # the public pages' own look (since 6 Nov 2026 the forms program draws them): styles, pictures and the menu
+    "~^1/forms/(static|look)/"                                                                0;
     "~*^1/(forms|forms-public|pat|protected|filebrowser|admin|fairlog|share|recovery|translate|manager|captive)(/|$)"  1;
     "~*^1/info/\\.fairlog(/|$)"                                                               1;
+    # 25 Dec 2026: no music and no live sound or video over amateur radio, and no speed tests on the shared links
+    "~*^1/(noaa|media/music)(/|$)"                                                            1;
+    "~*^1/info/media/[^/]+/live(/|$)"                                                         1;
+    "~*^1/info/speedtest/(data\\.bin|result|up)$"                                             1;
     "~*^1/index\\.php/admin(/|$)"                                                             1;
 }
 map $from_mesh $https_target {
