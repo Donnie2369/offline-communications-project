@@ -229,8 +229,7 @@ map "$from_mesh$uri" $mesh_block {
     "~^1/forms/(static|look)/"                                                                0;
     "~*^1/(forms|forms-public|pat|protected|filebrowser|admin|fairlog|share|recovery|translate|manager|captive)(/|$)"  1;
     "~*^1/info/\\.fairlog(/|$)"                                                               1;
-    # 25 Dec 2026: no music over amateur radio.  Audio, video and the speed test are fine on AREDN (the owner)
-    "~*^1/media/music(/|$)"                                                                   1;
+    # 25 Dec 2026 (the owner): audio, video, music and the speed test are open to the mesh
     "~*^1/index\\.php/admin(/|$)"                                                             1;
 }
 map $from_mesh $https_target {

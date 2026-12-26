@@ -230,15 +230,14 @@ else:
             check('mesh: by kj6ttn.com over http, NOT sent to https', ask(MESH_IP, '/', host='kj6ttn.com')[0] == 200)
             for path in ('/forms/login', '/forms/send', '/forms/', '/manager', '/pat/', '/filebrowser/',
                          '/admin', '/recovery/', '/share/library/', '/fairlog/latest.json', '/info/.fairlog/x',
-                         '/forms-public/', '/translate/text', '/media/music/a.mp3', '/Media/Music/a.mp3',
-                         '/forms/staticx', '/forms/look/../login', '/forms/static/%2e%2e/login'):
+                         '/forms-public/', '/translate/text', '/forms/staticx', '/forms/look/../login', '/forms/static/%2e%2e/login'):
                 check('mesh: %s refused (403)' % path, ask(MESH_IP, path)[0] == 403, ask(MESH_IP, path))
             for path in ('/forms/static/x.css', '/forms/look/menu.json'):
                 check('mesh: %s served (the public pages need it)' % path, ask(MESH_IP, path)[0] == 200, ask(MESH_IP, path))
             check('mesh: the refusal says why', 'operators at the station' in body(MESH_IP, '/forms/login'))
             check('mesh: POST refused (405)', ask(MESH_IP, '/', method='POST')[0] == 405)
             check('mesh: PUT refused (405)', ask(MESH_IP, '/info/', method='PUT')[0] == 405)
-            for path in ('/noaa/live', '/info/media/tv/live/index.m3u8', '/info/speedtest/data.bin'):
+            for path in ('/media/music/a.mp3', '/noaa/live', '/info/media/tv/live/index.m3u8', '/info/speedtest/data.bin'):
                 check('mesh: %s passes the mesh rules' % path, ask(MESH_IP, path)[0] not in (403, 405), ask(MESH_IP, path))
             check('mesh: speed test upload passes', ask(MESH_IP, '/info/speedtest/up', method='POST')[0] == 204, ask(MESH_IP, '/info/speedtest/up', method='POST'))
             check('mesh: POST beside it refused', ask(MESH_IP, '/info/speedtest/result', method='POST')[0] == 405)
