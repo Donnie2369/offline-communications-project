@@ -217,10 +217,11 @@ HTTP_BLOCK = MARK + """ (2026-10-22; setup/packages/meshweb-install.sh).
 geo $from_mesh {
     default            0;
 %s}
-map "$from_mesh:$request_method" $mesh_bad_method {
-    default                    0;
-    "~^1:(GET|HEAD)$"          0;
-    "~^1:"                     1;
+map "$from_mesh:$request_method:$uri" $mesh_bad_method {
+    default                               0;
+    "~^1:(GET|HEAD):"                     0;
+    "~^1:POST:/info/speedtest/up$"        0;    # the speed test's upload half: thrown away, nothing is kept
+    "~^1:"                                1;
 }
 map "$from_mesh$uri" $mesh_block {
     default                                                                                   0;
@@ -228,19 +229,18 @@ map "$from_mesh$uri" $mesh_block {
     "~^1/forms/(static|look)/"                                                                0;
     "~*^1/(forms|forms-public|pat|protected|filebrowser|admin|fairlog|share|recovery|translate|manager|captive)(/|$)"  1;
     "~*^1/info/\\.fairlog(/|$)"                                                               1;
-    # 25 Dec 2026: no music and no live sound or video over amateur radio, and no speed tests on the shared links
-    "~*^1/(noaa|media/music)(/|$)"                                                            1;
-    "~*^1/info/media/[^/]+/live(/|$)"                                                         1;
-    "~*^1/info/speedtest/(data\\.bin|result|up)$"                                             1;
+    # 25 Dec 2026: no music over amateur radio.  Audio, video and the speed test are fine on AREDN (the owner)
+    "~*^1/media/music(/|$)"                                                                   1;
     "~*^1/index\\.php/admin(/|$)"                                                             1;
 }
 map $from_mesh $https_target {
     1         "";
     default   $https_host;
 }
-map $from_mesh $mesh_rate {
-    1         %s;
-    default   0;
+map "$from_mesh$uri" $mesh_rate {
+    default                 0;
+    "~^1/info/speedtest/"   0;    # a speed test with a limit on it would only measure the limit
+    "~^1"                   %s;
 }
 map $from_mesh $mesh_key {
     1         $binary_remote_addr;
