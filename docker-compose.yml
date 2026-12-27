@@ -221,7 +221,7 @@ services:
       - SITE_GRAV_HOME=/app/grav_home/default.md
       - PAT_CONFIG_FILE=/app/pat_config/config.json
       # - PAT_DEFAULT_SENDER="Emergency_Center"
-      - PAT_DEFAULT_SENDER="KJ6TTN"
+      - PAT_DEFAULT_SENDER=${STATION_CALL:-}   # 26 Dec 2026: this station's own call from setup; none: NOCALL (never another station's)
       # Where the forms program reads Pat's record of who collected what (see the volume below).
       - PAT_DATA_DIR=/app/pat_data
       # Add a document (2026-10-15): the Offline Resources card puts manuals here.
@@ -296,7 +296,7 @@ services:
       - PAT_BASE_URL=http://pat:8080
       - PAT_DEFAULT_TO=${PAT_DEFAULT_TO:-FORMSERVER}
       # - PAT_DEFAULT_SENDER="Emergency_Center"
-      - PAT_DEFAULT_SENDER="KJ6TTN"
+      - PAT_DEFAULT_SENDER=${STATION_CALL:-}   # 26 Dec 2026: this station's own call from setup; none: NOCALL (never another station's)
     networks:
       - eoc
     # No port on the server: reached only through nginx (2026-10-15).

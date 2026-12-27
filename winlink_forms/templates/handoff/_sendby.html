@@ -24,6 +24,9 @@
       {% else %}Everything is on a stick. The stick's README.txt tells the radio operator what to do.{% endif %}
     </div>
 
+    {% if not s.enabled and no_call and not usb_only %}<div class="alert alert-danger py-2 small mb-2" id="sendByNoCall"><b>No call sign is set.</b>
+      Messages can't leave by radio without one. Type it on the <a class="alert-link" href="#patCard">Winlink (Pat) card</a>, below, or choose USB stick.</div>{% endif %}
+
     {# 30 Oct 2026 : USB-stick-only Pi kit: no radio and no Pat, so there is no choice to make. #}
     {% if usb_only %}
     {# 31 Oct 2026 : show the choice, greyed, so staff see why there is none. #}

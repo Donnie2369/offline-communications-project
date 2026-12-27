@@ -1937,7 +1937,7 @@ def show_form(form_path):
 
         # Replace {MsgSender} placeholder with configured default sender
         # and remove readonly from MsgSender inputs so the operator can edit.
-        default_sender = app.config.get('PAT_DEFAULT_SENDER', '')
+        default_sender = pat_sender()
         html_content = html_content.replace('{MsgSender}', default_sender)
         html_content = re.sub(
             r'(<input[^>]*\bname=["\']MsgSender["\'][^>]*?)\s*readonly(?:=["\']readonly["\'])?\s*',
@@ -2267,7 +2267,7 @@ def save_text_file():
                 form_fields = {str(k): '' if v is None else str(v) for k, v in parsed.items()}
 
                 # Inject default sender if not already provided by the form
-                cfg_sender = app.config.get('PAT_DEFAULT_SENDER', '')
+                cfg_sender = pat_sender()
                 if cfg_sender and not form_fields.get('MsgSender'):
                     form_fields['MsgSender'] = cfg_sender
                 form_fields['MsgTo'] = to_addr

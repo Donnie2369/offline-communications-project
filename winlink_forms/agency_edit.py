@@ -131,7 +131,8 @@ def _pat_build(content: str, form_rel: str) -> Tuple[bool, str, str, str, str]:
     appmod = _app_module()
     parsed = json.loads(content)
     fields = {str(k): '' if v is None else str(v) for k, v in parsed.items()}
-    sender = current_app.config.get('PAT_DEFAULT_SENDER', '')
+    from direct_rri_welfare import pat_sender
+    sender = pat_sender()
     if sender and not fields.get('MsgSender'):
         fields['MsgSender'] = sender
     fields['MsgTo'] = current_app.config.get('PAT_DEFAULT_TO', 'FORMSSERVER')

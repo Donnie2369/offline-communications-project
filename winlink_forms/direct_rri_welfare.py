@@ -71,7 +71,14 @@ def _unquote(value) -> str:
 
 
 def _sender() -> str:
-    return _unquote(current_app.config.get('PAT_DEFAULT_SENDER', ''))
+    call = _unquote(current_app.config.get('PAT_DEFAULT_SENDER', ''))
+    if not call:                       # 26 Dec 2026: none from setup: the call sign typed on the Manager, if any
+        try:
+            import rri_batch
+            call = rri_batch.station_call() if rri_batch.has_call_sign() else ''
+        except Exception:
+            call = ''
+    return call
 
 
 def pat_sender() -> str:
