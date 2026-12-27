@@ -11,7 +11,8 @@ in plain words, newest version first. The version heading must match `winlink_fo
 - Fixed: the served agency sign-in goes on to the forms, not to the website's front page.
 - Changed: if a form can't be saved, the page says plainly that nothing was sent and what was typed is still there.
 - Changed: the Winlink (Pat) card says when the call sign from setup is already in use.
-- Fixed: after an update, File Browser's page could answer "404", and Pat's mailbox page could fail too, until the server was restarted. The health check puts it right by itself and now looks at File Browser's page. Messages were not affected.
+- Fixed: Open Pat's mailbox (General, Winlink card) opens Pat's page again, with its messages. It ended at "Page not found".
+- Fixed: after an update, File Browser's page could answer "404" until the server was restarted. The health check puts it right by itself and now looks at File Browser's page. Messages were not affected.
 
 ## 2026.12.27.2
 - Research and development: everything in Field Test 2026.12.27.1, plus the mail features still being tried (the Post Office, agency mail, and replies carried in on an approved stick).
