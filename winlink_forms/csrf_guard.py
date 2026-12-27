@@ -31,6 +31,7 @@ somewhere else ...") with a Back button, and a line in the log; never a bare "40
 message form is shown again with what the person typed, so nothing is lost.
 """
 
+import json
 import os
 from typing import Dict, Optional
 from urllib.parse import urlsplit
@@ -87,6 +88,27 @@ def csrf_field() -> Markup:
 def csrf_meta() -> Markup:
     """For background requests: <meta name="csrf-token">, read by static/js/csrf.js."""
     return Markup('<meta name="csrf-token" content="%s">' % generate_csrf())
+
+
+def page_scripts() -> str:
+    """For a Winlink form page, which is not one of our templates (27 Dec 2026): the code and csrf.js, so the page's
+    own Save and Submit requests carry it.  Without this, every served agency form was refused."""
+    from flask import url_for
+    return '%s\n<script src="%s"></script>\n' % (csrf_meta(), url_for('static', filename='js/csrf.js'))
+
+
+def without_token(content: str) -> str:
+    """A form's saved answers (JSON) without the page's safety code: the form gathers every box, hidden ones too."""
+    if 'csrf_token' not in (content or ''):
+        return content
+    try:
+        data = json.loads(content)
+    except ValueError:
+        return content
+    if not isinstance(data, dict) or 'csrf_token' not in data:
+        return content
+    del data['csrf_token']
+    return json.dumps(data, indent=2, ensure_ascii=False)
 
 
 def _refused(reason: str):
