@@ -75,7 +75,7 @@ Every file setup replaces is kept as `<name>.before-kit-<date>`. Undo: put those
 ## The computer's own Wi-Fi instead of an access point (21 Nov 2026, being tested)
 
 On a small kit (a Raspberry Pi) the info network can run on the computer's built-in Wi-Fi instead of VLAN 20:
-`kit_network.py ... --wifi wlan0`. hostapd makes an open Wi-Fi (default name **KJ6TTN Pi Info (no internet)**,
+`kit_network.py ... --wifi wlan0`. hostapd makes an open Wi-Fi (default name **Shelter Info (no internet)**,
 2.4 GHz channel 6, phones kept apart), systemd-networkd gives it 192.168.212.1/22, and the rest is unchanged: the
 same address range and pop-up hint (dnsmasq), the same name service (kit-dns) and the same firewall rules, with
 the Wi-Fi in place of kit-info. Extra files: `/etc/kj6ttn/hostapd-wifi.conf`, `/etc/systemd/network/60-kj6ttn-wifi.network`,

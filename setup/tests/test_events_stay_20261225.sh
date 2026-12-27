@@ -10,6 +10,8 @@ mkdir -p "$T/kit/grav/user/pages/01.current-events/upd-20261220-100000-aaaaaa" "
 echo 'title: "Current Event - Flying Flags"' > "$T/kit/grav/user/pages/01.current-events/modular.md"
 echo post > "$T/kit/grav/user/pages/01.current-events/upd-20261220-100000-aaaaaa/default.md"
 echo w > "$T/kit/grav/user/pages/04.weather/default.md"
+mkdir -p "$T/kit/grav/user/pages/05.current-aux-comm-communications-plan"
+echo "Call Sign W1OTHER GPS Position" > "$T/kit/grav/user/pages/05.current-aux-comm-communications-plan/default.md"
 tar czf "$T/kit-settings-20261220.tar.gz" -C "$T/kit" grav info
 fn="$(sed -n '/^start_settings() {/,/^}/p' "$REPO/setup/setup.sh")"
 check "start_settings found" test -n "$fn"
@@ -24,6 +26,12 @@ check "the other pages came" test -f "$APP/data/grav/user/pages/04.weather/defau
 echo 'title: "Current Event - Ours"' > "$P/modular.md"
 SETUP_KIT_SETTINGS="$T/kit-settings-20261220.tar.gz" start_settings >/dev/null 2>&1
 check "a station's own event is kept when setup runs again" grep -q Ours "$P/modular.md"
+CP="$APP/data/grav/user/pages/05.current-aux-comm-communications-plan/default.md"   # 26 Dec 2026
+check "the other station's communications plan did not come" bash -c '! grep -rq W1OTHER "$1"' _ "$APP/data"
+check "the plan page is there, not filled in" grep -q "has not been filled in yet" "$CP"
+echo ours > "$CP"; SETUP_KIT_SETTINGS="$T/kit-settings-20261220.tar.gz" start_settings >/dev/null 2>&1
+check "a station's own plan is kept when setup runs again" grep -qx ours "$CP"
+check "make-kit-settings.sh leaves the plan out" grep -q "exclude='grav/user/pages/\*communications-plan'" "$REPO/setup/make-kit-settings.sh"
 check "make-kit-settings.sh leaves the event out" grep -q "exclude='grav/user/pages/01.current-events/\*'" "$REPO/setup/make-kit-settings.sh"
 # every shelf waits for its first book, then runs the image's own start script with the same words
 python3 - "$REPO/docker-compose.yml" "$T" <<'PY' || fail=1

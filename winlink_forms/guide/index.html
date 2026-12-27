@@ -1240,6 +1240,7 @@ the station's number).</p>
 </table>
 <p>The world clock (<code>/info/clock/</code>) shows the time and the day/night map from the station's own clock:</p>
 <p><img alt="World clock" src="images/guide/info-clock.png" /></p>
+<p>The clock uses the time zone of the device showing it. Sunrise and sunset are for a large city in that zone (Los Angeles, Denver, Chicago, New York and others), so they can be a few minutes off where you are. In a zone it has no city for, it shows the time only.</p>
 <p><strong>Under the hood:</strong> plain pages served by nginx from <code>data/info</code> (repository copy <code>site/info</code>). Lists such as the manuals and music indexes are rebuilt every 10 minutes by the library helper. → TECHNICAL.md#information-pages</p>
 <p class="back"><a href="#contents">Back to contents</a></p><h2 id="search-everything">Search everything</h2>
 <p><strong>Purpose:</strong> one search box on the Information page that looks through every book title, page, manual, song and game on the server as you type.</p>
@@ -2229,6 +2230,7 @@ access point uses, so the laptop's cable goes into a spare port on the access po
 <p>Admins only. The words on the website's other pages: Send a Message Now, Information Resources, Weather and Served Agency ICS Message. Each page shows a green <strong>On the website</strong> or grey <strong>Hidden</strong> badge, and <strong>Open the page</strong> shows it as the public does.</p>
 <p>Open a page, change its <strong>Title</strong> or <strong>Text</strong> (a blank line starts a new paragraph; <code>**bold**</code>; <code>[link text](/address)</code>; <code>*</code> starts a list line), tick or untick <strong>Show on the website</strong>, then <strong>Save</strong>. A page needs a title. Every save keeps the page as it was beside it. Others can read the pages here but not change them.</p>
 <h4 id="communications-plan">Communications plan</h4>
+<p>A new station starts with a plan that is not filled in. A plan never travels to another station with its settings: it holds the station's call sign, position and channels.</p>
 <p>The website's <strong>Communications Plan</strong> page is the <strong>ICS-205 form</strong> (Incident Radio Communications Plan), filled in from this card; it prints on one landscape page. It is shown on the website from the start; an admin hides or shows it on the System tab's <strong>Features</strong> card (the plan itself is kept either way). The card is on the Shelter Feed tab; any operator or admin can use it.</p>
 <table>
 <thead>
@@ -3047,7 +3049,7 @@ access point uses, so the laptop's cable goes into a spare port on the access po
 <li><strong>The clock:</strong> a Pi with no clock battery goes back to an old date when it loses power. The Manager then shows a red banner on every tab (the clock went back); set it on System › Kit clock (by hand, or from your phone).</li>
 <li>
 <p><strong>The Pi's own Wi-Fi for phones (being tested; first real test passed 22 Nov 2026):</strong> a small shelter can skip the
-  access point. The Pi's built-in Wi-Fi becomes an open Wi-Fi, <strong>KJ6TTN Pi Info (no internet)</strong>: phones join it, get
+  access point. The Pi's built-in Wi-Fi becomes an open Wi-Fi, <strong>Shelter Info (no internet)</strong>: phones join it, get
   the welcome page and can send a message (about 8 phones at once; one room). USB sticks work as before.
   Turn it on at the Pi's own keyboard: <code>cd ~/docker/auxcomm &amp;&amp; bash setup/setup.sh network</code>. It asks how to use it:</p>
 <ul>

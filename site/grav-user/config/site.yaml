@@ -1,4 +1,4 @@
-title: 'KJ6TTN''s Civil Defense Project'
+title: 'Shelter Information'
 default_lang: en
 author:
   name: 'Joe Bloggs'
@@ -7,7 +7,7 @@ taxonomies:
   - category
   - tag
 metadata:
-  description: 'KJ6TTN''s Civil Defense Project'
+  description: 'Shelter Information'
 summary:
   enabled: true
   format: short

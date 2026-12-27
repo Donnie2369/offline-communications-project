@@ -675,7 +675,8 @@ start_settings() {  # the website, info pages, forms library and web server sett
             # 23 Dec 2026: never the web server settings from another station (an older kit-settings file may
             # still hold them); this station starts from the repository's copy, below.
             mkdir -p "$d" && tar xzf "$f" -C "$d" --skip-old-files --exclude=nginx/nginx.conf \
-                --exclude='grav/user/pages/01.current-events/*' && note "Unpacked."
+                --exclude='grav/user/pages/01.current-events/*' --exclude='grav/user/pages/*communications-plan' &&
+                note "Unpacked."
         fi
     else
         echo
@@ -690,6 +691,10 @@ start_settings() {  # the website, info pages, forms library and web server sett
     if [ -d "$d/grav/user/pages" ] && [ ! -f "$d/grav/user/pages/01.current-events/modular.md" ]; then
         mkdir -p "$d/grav/user/pages/01.current-events"
         cp "$APP/site/grav-user/pages/01.current-events/modular.md" "$d/grav/user/pages/01.current-events/modular.md" 2>/dev/null
+    fi
+    # 26 Dec 2026: the same for the communications plan: it holds the other station's call sign, position and channels.
+    if [ -d "$d/grav/user/pages" ] && ! ls -d "$d"/grav/user/pages/*communications-plan >/dev/null 2>&1; then
+        cp -r "$APP/site/grav-user/pages/05.current-aux-comm-communications-plan" "$d/grav/user/pages/" 2>/dev/null
     fi
     mkdir -p "$d/nginx"
     [ -f "$d/nginx/nginx.conf" ] || cp "$APP/nginx/nginx.conf" "$d/nginx/nginx.conf"
@@ -1121,10 +1126,10 @@ q_network_wifi_only() {
         sudo systemctl disable --now hostapd >/dev/null 2>&1 || true   # ours runs it (kj6ttn-kit-wifi), not the system's
     fi
     local cur; cur="$(sed -n 's/^ssid=//p' /etc/kj6ttn/hostapd-wifi.conf 2>/dev/null)"
-    ssid="$(ask_text wifi_name "   Wi-Fi name (up to 32 characters)" "${SETUP_WIFI_NAME:-${cur:-KJ6TTN Pi Info (no internet)}}")"
+    ssid="$(ask_text wifi_name "   Wi-Fi name (up to 32 characters)" "${SETUP_WIFI_NAME:-${cur:-Shelter Info (no internet)}}")"
     while ! python3 -c 'import sys; s=sys.argv[1]; sys.exit(0 if 0 < len(s.encode()) <= 32 else 1)' "$ssid"; do
         note "That name is $(printf '%s' "$ssid" | wc -c) characters; the most is 32."
-        ssid="$(ask_text wifi_name_again "   Wi-Fi name (up to 32 characters)" "KJ6TTN Pi Info (no internet)")"
+        ssid="$(ask_text wifi_name_again "   Wi-Fi name (up to 32 characters)" "Shelter Info (no internet)")"
     done
     country="${SETUP_WIFI_COUNTRY:-$(get_env WIFI_COUNTRY)}"; country="${country:-US}"
     args=(--mode wifi --wifi "$wl" --ssid "$ssid" --country "$country")
@@ -1356,10 +1361,11 @@ for a in sys.stdin.read().split():
                 fi
                 sudo systemctl disable --now hostapd >/dev/null 2>&1 || true   # ours runs it (kj6ttn-kit-wifi), not Ubuntu's
             fi
-            ssid="$(ask_text wifi_name "   Wi-Fi name (up to 32 characters)" "${SETUP_WIFI_NAME:-KJ6TTN Pi Info (no internet)}")"
+            local cur; cur="$(sed -n 's/^ssid=//p' /etc/kj6ttn/hostapd-wifi.conf 2>/dev/null)"   # 26 Dec 2026: a name already set is kept
+            ssid="$(ask_text wifi_name "   Wi-Fi name (up to 32 characters)" "${SETUP_WIFI_NAME:-${cur:-Shelter Info (no internet)}}")"
             while ! python3 -c 'import sys; s=sys.argv[1]; sys.exit(0 if 0 < len(s.encode()) <= 32 else 1)' "$ssid"; do
                 note "That name is $(printf '%s' "$ssid" | wc -c) characters; the most is 32."
-                ssid="$(ask_text wifi_name_again "   Wi-Fi name (up to 32 characters)" "KJ6TTN Pi Info (no internet)")"
+                ssid="$(ask_text wifi_name_again "   Wi-Fi name (up to 32 characters)" "Shelter Info (no internet)")"
             done
             country="${SETUP_WIFI_COUNTRY:-$(get_env WIFI_COUNTRY)}"; country="${country:-US}"
             wifi="$wl"; wifi_args=(--wifi "$wl" --ssid "$ssid" --country "$country")

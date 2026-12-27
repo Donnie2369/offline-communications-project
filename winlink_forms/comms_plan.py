@@ -15,7 +15,7 @@ lines are written; every other header line stays.  Grav notices the change by it
 
 Nothing is lost: before each save the page as it was (``<stamp>.md``) and the plan as it was (``<stamp>.json``)
 go into ``comms-plan/versions/``; "Put back" restores an earlier plan the same way.  Who changed what is in
-``changes.jsonl``.  The first time, the plan is read from the page's own text (the owner's 12MAY25 plan): each line
+``changes.jsonl``.  The first time, the plan is read from the page's own text (a plan typed as plain text): each line
 becomes a channel row under its bold heading, frequencies and channel numbers picked out, notes to Special
 instructions.  The original page is kept as the first version.
 
@@ -124,6 +124,9 @@ def empty_plan() -> Dict:
     return p
 
 
+# 26 Dec 2026: what a new station's page says until someone fills in its plan (site/grav-user/pages/05...)
+NOT_FILLED_IN = "This station's communications plan has not been filled in yet."
+
 # a frequency: 146.52, 145.090 MHz, 10.145.5 (as typed); not a band name (1.25M, 30M) and not a network address
 _FREQ = re.compile(r'(?<![\d.])(\d{1,5}\.\d{1,4}(?:\.\d{1,3})?)(?![\d.]|[Mm](?![Hh][Zz]))(\s*MHz)?', re.I)
 _ADDRESS = re.compile(r'\b\d{1,3}(?:\.\d{1,3}){3}\b')
@@ -133,7 +136,7 @@ _DIGITAL = re.compile(r'vara|packet|winlink|aprs|js8|ft8|ads-b|ais|voip|digipeat
 
 
 def plan_from_text(body: str) -> Dict:
-    """The first plan, read from the page's own free text (the owner's 12MAY25 plan).  Best effort: every line
+    """The first plan, read from the page's own free text (a plan typed as plain text).  Best effort: every line
     lands somewhere (a row or Special instructions), nothing is dropped."""
     plan = empty_plan()
     special, zone = [], ''
@@ -203,7 +206,7 @@ def load_plan(page: Dict = None) -> Dict:
     except (OSError, ValueError):
         pass
     page = page or current()
-    if page.get('available') and MARK not in page.get('body', ''):
+    if page.get('available') and MARK not in page.get('body', '') and page['body'].strip() != NOT_FILLED_IN:
         p = plan_from_text(page['body'])
         p['from_text'] = True
         return p

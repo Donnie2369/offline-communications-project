@@ -10,7 +10,7 @@ other).
 
 - **How many phones:** about 8 at once (a Raspberry Pi's built-in Wi-Fi). More than that: an access point.
 - **Reach:** one room. It uses 2.4 GHz channel 6, which every phone can join and which reaches the farthest.
-- **The Wi-Fi name:** **KJ6TTN Pi Info (no internet)** unless you typed another. Open, no password. The pop-up's
+- **The Wi-Fi name:** **Shelter Info (no internet)** unless you typed another. Open, no password. The pop-up's
   label shows the same name.
 - **USB sticks** work as before: messages from phones go onto the Message Transfer stick.
 
@@ -49,13 +49,13 @@ the command in step 2 (it needs your password).
 
 ## Checking it with a phone
 
-1. On the phone, Wi-Fi settings: join **KJ6TTN Pi Info (no internet)**.
+1. On the phone, Wi-Fi settings: join **Shelter Info (no internet)**.
 2. Within a few seconds the **welcome page** pops up (on some phones, a "Sign in to network" notice: tap it).
 3. No pop-up? Open the web browser and go to **http://kj6ttn.com**.
 4. Fill out a test message and press **Send**. It shows on the Manager's **Waiting to Send** tab.
 5. The phone says "no internet": that is right. Keep it on this Wi-Fi when it asks.
 
-The health check (`bash setup/health-check.sh`) shows **Wi-Fi "KJ6TTN Pi Info (no internet)" on wlan0: on, N
+The health check (`bash setup/health-check.sh`) shows **Wi-Fi "Shelter Info (no internet)" on wlan0: on, N
 phone(s) joined now**.
 
 ## If it doesn't work
