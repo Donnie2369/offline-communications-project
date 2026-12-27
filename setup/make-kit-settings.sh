@@ -12,7 +12,7 @@
 #   saved messages and records (data/forms*/submissions, evacuee data), the website certificate and its
 #   key (data/letsencrypt, data/nginx/certs), passwords (.env files, data/nginx/.htpasswd, Grav's user
 #   accounts, File Browser's account database), Pat (holds the Winlink password), this station's current
-#   event and Shelter Feed posts (a new station starts with none), the certificate
+#   event, Shelter Feed posts and communications plan (a new station starts with none), the certificate
 #   robot's token (data/certbot), crash reports (data/netwatch), and the big data (library, File
 #   Browser's files, Recovery Kit: those come from a seed drive or "Share with a new server").
 # Read only: nothing on this station is changed.  Some Grav files belong to root, so it asks for sudo.
@@ -35,7 +35,8 @@ done
 EXCL=(--exclude='grav/user/accounts' --exclude='grav/user/data/*/sessions' --exclude='grav/user/config/security.yaml'
       --exclude='*.bak*' --exclude='*.before-*' --exclude='*.part' --exclude='*.tmp'
       --exclude='info/media' --exclude='.git' --exclude='__pycache__'
-      --exclude='grav/user/pages/01.current-events/*')   # 25 Dec 2026: this station's event and its posts stay here
+      --exclude='grav/user/pages/01.current-events/*'      # 25 Dec 2026: this station's event and its posts stay here
+      --exclude='grav/user/pages/*communications-plan')   # 26 Dec 2026: and its communications plan (call sign, position, channels)
 echo "== Copying the station's site settings (no passwords, certificates or messages)"
 . "$(dirname "$(readlink -f "$0")")/progress.sh"   # 13 Dec 2026: its own folder (run as root from a checked copy)
 sudo -v || exit 1

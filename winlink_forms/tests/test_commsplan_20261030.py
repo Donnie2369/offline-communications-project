@@ -20,7 +20,7 @@ PAGES = tempfile.mkdtemp(prefix='grav-pages-')
 SEED = os.path.join(HERE, '..', '..', 'site', 'grav-user', 'pages', '05.current-aux-comm-communications-plan')
 os.makedirs(os.path.join(PAGES, '05.current-aux-comm-communications-plan'))
 PAGE = os.path.join(PAGES, '05.current-aux-comm-communications-plan', 'default.md')
-shutil.copy(os.path.join(SEED, 'default.md'), PAGE)
+shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'comms-plan-text.md'), PAGE)
 comms_plan.PAGES = PAGES
 ORIGINAL = open(PAGE, encoding='utf-8').read()
 with app.app_context():
@@ -64,7 +64,7 @@ check('2m calling: frequency picked out', r['2m Call']['rx_freq'] == '146.52' an
 check('1.25M band name is not a frequency', r['1.25M Packet']['rx_freq'] == '223.54')
 check('mesh phone addresses kept whole, not frequencies', 'VOIP Main Line Direct Dial 10.5.34.200' in r and not r['VOIP Main Line Direct Dial 10.5.34.200']['rx_freq'])
 check('channel numbers', r['Channel 20']['ch'] == '20' and r['Ventura County ACS Area 1 Repeater CH#A01']['ch'] == 'A01')
-check('call sign, GPS and the note go to Special instructions', 'KJ6TTN' in plan['special'] and 'GPS' in plan['special'] and 'JS8' in plan['special'])
+check('call sign, GPS and the note go to Special instructions', 'N0CALL' in plan['special'] and 'GPS' in plan['special'] and 'JS8' in plan['special'])
 with client.session_transaction() as s:
     s.clear()
 check('not signed in: nothing changes', client.post('/manager/comms-plan', data=form_data(plan), headers=H).status_code in (302, 303)
@@ -132,6 +132,16 @@ check('only kept versions can be put back', open(PAGE).read() == ORIGINAL)
 print('\n--- no website (USB-only kit) ---')
 comms_plan.PAGES = os.path.join(PAGES, 'none')
 check('no card when there is no plan page', 'id="commsPlanCard"' not in tab())
+
+print('\n--- what a new station gets (26 Dec 2026) ---')
+seed = open(os.path.join(SEED, 'default.md'), encoding='utf-8').read()
+check('no call sign, position or channels from any station', not any(x in seed for x in ('KJ6TTN', 'GPS', 'MHz', 'Radio A', 'VOIP')))
+comms_plan.PAGES = PAGES
+with app.app_context():
+    shutil.rmtree(comms_plan._folder(), ignore_errors=True)
+    shutil.copy(os.path.join(SEED, 'default.md'), PAGE)
+    blank = comms_plan.load_plan()
+check('its card starts empty', not blank['rows'] and not blank['special'] and not blank.get('from_text'), blank)
 
 shutil.rmtree(PAGES, ignore_errors=True)
 print('\nFAILED: %d' % len(fails) if fails else '\nall passed')

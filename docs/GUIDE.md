@@ -840,6 +840,8 @@ The world clock (`/info/clock/`) shows the time and the day/night map from the s
 
 ![World clock](images/guide/info-clock.png)
 
+The clock uses the time zone of the device showing it. Sunrise and sunset are for a large city in that zone (Los Angeles, Denver, Chicago, New York and others), so they can be a few minutes off where you are. In a zone it has no city for, it shows the time only.
+
 **Under the hood:** plain pages served by nginx from `data/info` (repository copy `site/info`). Lists such as the manuals and music indexes are rebuilt every 10 minutes by the library helper. → [TECHNICAL.md#information-pages](TECHNICAL.md#information-pages)
 
 ## Search everything
@@ -1437,6 +1439,8 @@ Admins only. The words on the website's other pages: Send a Message Now, Informa
 Open a page, change its **Title** or **Text** (a blank line starts a new paragraph; `**bold**`; `[link text](/address)`; `* ` starts a list line), tick or untick **Show on the website**, then **Save**. A page needs a title. Every save keeps the page as it was beside it. Others can read the pages here but not change them.
 
 #### Communications plan
+
+A new station starts with a plan that is not filled in. A plan never travels to another station with its settings: it holds the station's call sign, position and channels.
 
 The website's **Communications Plan** page is the **ICS-205 form** (Incident Radio Communications Plan), filled in from this card; it prints on one landscape page. It is shown on the website from the start; an admin hides or shows it on the System tab's **Features** card (the plan itself is kept either way). The card is on the Shelter Feed tab; any operator or admin can use it.
 
@@ -2065,7 +2069,7 @@ A kit with no radio, often a Raspberry Pi; any computer can be one (setup asks "
 - **Updating a Pi:** with a newer Pi stick in, sign in and type `update-server` (on a Pi set up before 31 Oct: `sudo mount /dev/sda1 /mnt`, then `bash /mnt/KJ6TTN-PI-INSTALL/update.sh`). No questions; answers, accounts, location and messages stay; old files are kept with an UNDO list.
 - **The clock:** a Pi with no clock battery goes back to an old date when it loses power. The Manager then shows a red banner on every tab (the clock went back); set it on System › Kit clock (by hand, or from your phone).
 - **The Pi's own Wi-Fi for phones (being tested; first real test passed 22 Nov 2026):** a small shelter can skip the
-  access point. The Pi's built-in Wi-Fi becomes an open Wi-Fi, **KJ6TTN Pi Info (no internet)**: phones join it, get
+  access point. The Pi's built-in Wi-Fi becomes an open Wi-Fi, **Shelter Info (no internet)**: phones join it, get
   the welcome page and can send a message (about 8 phones at once; one room). USB sticks work as before.
   Turn it on at the Pi's own keyboard: `cd ~/docker/auxcomm && bash setup/setup.sh network`. It asks how to use it:
   - **1 Wi-Fi for phones, cable to a router** (most people; Ubuntu, Debian 13 and Raspberry Pi OS): the network cable

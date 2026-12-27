@@ -126,7 +126,7 @@
 
   <section class="now" aria-label="The time now">
     <div class="panel">
-      <div class="label">Here · Simi Valley (Pacific time)</div>
+      <div class="label">Here</div>
       <div class="big" id="localTime">--:--<span class="sec">--</span></div>
       <div class="date" id="localDate">&nbsp;</div>
     </div>
@@ -163,11 +163,11 @@
     <span><span class="sw" style="background:rgba(var(--night),.28)"></span>Twilight (the grey line)</span>
     <span><span class="sw" style="background:rgba(var(--night),.6)"></span>Night</span>
     <span><span class="sw" style="background:#ffd34d"></span>Sun overhead</span>
-    <span><span class="sw" style="background:#e3a21a"></span>This shelter</span>
+    <span><span class="sw" style="background:#e3a21a"></span>Your time zone</span>
   </div>
   <p class="note">Radio operators: long-distance HF signals often travel best along the twilight edge.</p>
 
-  <h2>The sun here today</h2>
+  <h2 id="sunTitle">The sun today</h2>
   <section class="sun">
     <div class="panel"><div class="v" id="sunrise">--</div><small>Sunrise</small></div>
     <div class="panel"><div class="v" id="sunset">--</div><small>Sunset</small></div>
@@ -188,10 +188,22 @@
 <script>
 (function () {
   'use strict';
-  var HERE = { lat: 34.271, lon: -118.708, tz: 'America/Los_Angeles' };   // Simi Valley, grid DM04pg
+  // 26 Dec 2026: no station's own position is built in.  The time zone is this device's; sunrise and sunset are
+  // for a large city in it (a few minutes different where you are).  Any other zone: times only, no sun.
+  var CITIES = {
+    'America/Los_Angeles': ['Los Angeles', 34.05, -118.24], 'America/Denver': ['Denver', 39.74, -104.99],
+    'America/Phoenix': ['Phoenix', 33.45, -112.07], 'America/Chicago': ['Chicago', 41.88, -87.63],
+    'America/New_York': ['New York', 40.71, -74.01], 'America/Detroit': ['Detroit', 42.33, -83.05],
+    'America/Anchorage': ['Anchorage', 61.22, -149.90], 'Pacific/Honolulu': ['Honolulu', 21.31, -157.86],
+    'America/Boise': ['Boise', 43.62, -116.20], 'America/Indiana/Indianapolis': ['Indianapolis', 39.77, -86.16],
+    'America/Puerto_Rico': ['San Juan', 18.47, -66.11] };
+  var ownZone = ''; try { ownZone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+  ownZone = ownZone || 'America/Los_Angeles';
+  var city = CITIES[ownZone];
+  var HERE = { tz: ownZone, name: city ? city[0] : '', lat: city ? city[1] : null, lon: city ? city[2] : null };
   var ZONES = [
     ['Honolulu', 'Pacific/Honolulu', 'Hawaii'], ['Anchorage', 'America/Anchorage', 'Alaska'],
-    ['Simi Valley', 'America/Los_Angeles', 'Pacific · here'], ['Denver', 'America/Denver', 'Mountain'],
+    ['Los Angeles', 'America/Los_Angeles', 'Pacific'], ['Denver', 'America/Denver', 'Mountain'],
     ['Chicago', 'America/Chicago', 'Central'], ['New York', 'America/New_York', 'Eastern'],
     ['UTC', 'UTC', 'radio / Zulu'], ['London', 'Europe/London', 'UK'], ['Berlin', 'Europe/Berlin', 'Central Europe'],
     ['Manila', 'Asia/Manila', 'Philippines'], ['Tokyo', 'Asia/Tokyo', 'Japan'], ['Sydney', 'Australia/Sydney', 'Australia']];
@@ -343,9 +355,12 @@
     ctx.putImageData(img, 0, 0);
     var sun = document.getElementById('sunMark'), here = document.getElementById('hereMark');
     sun.setAttribute('transform', 'translate(' + ((s.lon + 180) / 360 * 1000).toFixed(1) + ',' + ((90 - s.dec) / 180 * 500).toFixed(1) + ')');
+    if (HERE.lat === null) { here.setAttribute('display', 'none'); return; }
     here.setAttribute('transform', 'translate(' + ((HERE.lon + 180) / 360 * 1000).toFixed(1) + ',' + ((90 - HERE.lat) / 180 * 500).toFixed(1) + ')');
   }
   function drawSun(d) {
+    if (HERE.lat === null) { return; }
+    document.getElementById('sunTitle').textContent = 'The sun today in ' + HERE.name;
     var p = parts(d, HERE.tz);
     var day = { y: +p.year, m: +p.month, d: +p.day };
     var rise = sunCross(day, HERE.lat, HERE.lon, -0.833, true), set = sunCross(day, HERE.lat, HERE.lon, -0.833, false);

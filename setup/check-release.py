@@ -93,6 +93,33 @@ USER_FACING = ('winlink_forms/templates/', 'winlink_forms/static/', 'setup/', 'h
                'usb_handoff/', 'docker-compose')
 
 
+# 26 Dec 2026: the owner's own communications plan, with the station's exact position, went out to every new station.
+POSITION = re.compile(rb'\b\d{1,3}\.\d{4,}\s*(?:\xc2\xb0\s*)?[NSEW]\b|\bGPS Position\s+\d')
+PLAN_PAGE = 'site/grav-user/pages/05.current-aux-comm-communications-plan/default.md'
+
+
+def position_problems():
+    """No station's exact position, and only a plan that is not filled in, goes out."""
+    out = []
+    for rel in subprocess.run(['git', '-C', TOP, 'ls-files'], capture_output=True, text=True).stdout.split('\n'):
+        if not rel or '/tests/' in rel or rel == 'setup/check-release.py':
+            continue
+        try:
+            data = open(os.path.join(TOP, rel), 'rb').read()
+        except OSError:
+            continue
+        if b'\0' not in data[:8192]:
+            out += ['%s:%d has an exact position (GPS): take it out' % (rel, n)
+                    for n, line in enumerate(data.split(b'\n'), 1) if POSITION.search(line)]
+    try:
+        plan = open(os.path.join(TOP, PLAN_PAGE), encoding='utf-8').read()
+        if 'has not been filled in yet' not in plan or len(plan) > 500:
+            out.append(PLAN_PAGE + ' holds a real plan: a new station must start with one that is not filled in')
+    except OSError:
+        pass
+    return out
+
+
 def _sha(path):
     import hashlib
     try:
@@ -153,7 +180,7 @@ def main():
     bad = 0
     if not sys.argv[1:]:
         gp, review = guide_problems()
-        for p in version_problems() + home_path_problems() + gp:
+        for p in version_problems() + home_path_problems() + position_problems() + gp:
             print('  FAIL  ' + p)
             bad += 1
         if review:
