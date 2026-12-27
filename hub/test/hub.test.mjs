@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import worker, { copySignup, esc, accessUser, _resetKeyCache, tidy, parseWhatsNew, _resetLatestCache, newestTag, checkSignup, validCall, signupCsp,
+import worker, { copySignup, esc, accessUser, _resetKeyCache, tidy, parseWhatsNew, _resetOpenRelease, _resetLatestCache, newestTag, checkSignup, validCall, signupCsp,
   dailySummary, dailyWork, errorSig, tokenDaysLeft, _resetBootstickCache, cleanDownloads, durationText, speedText } from '../src/index.js';
 
 const HOST = 'https://hub.hamradiocomms.org';
@@ -99,7 +99,7 @@ test('front page and ping are open, other addresses are not found', async () => 
   assert.equal((await call(env, '/')).status, 200);
   const p = await (await call(env, '/api/v1/ping')).json();
   assert.equal(p.ok, true);
-  assert.equal(p.version, '2026.11.24.1');
+  assert.equal(p.version, '2026.12.26.1');
   assert.equal((await call(env, '/api/v1/nothing')).status, 404);
   assert.equal((await call(env, '/wp-login.php')).status, 404);
 });
@@ -283,7 +283,7 @@ test('a TEST station sends its daily log; the admin log page shows it escaped; o
   assert.equal((await call(env, '/admin/log?station=' + s.station_id)).status, 403, 'log page needs the admin login');
 });
 
-test('release: a joined station gets a short-lived link for its channel; nobody else does', async () => {
+test('release: a joined station gets a short-lived link for its channel; R&D needs the key', async () => {
   const env = setup({ GITHUB_TOKEN: 'ghp_test', GITHUB_REPO: 'owner/repo' });
   const s = await join(env);
   const seen = [];
@@ -303,7 +303,18 @@ test('release: a joined station gets a short-lived link for its channel; nobody 
     assert.ok(seen.every(([, a]) => a === 'Bearer ghp_test'), 'token sent only to GitHub');
     assert.ok(!JSON.stringify(b).includes('ghp_test'), 'token never given to the station');
     assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM downloads').get().n, 1, 'download recorded');
-    assert.equal((await call(env, '/api/v1/release?channel=test')).status, 401, 'no key, no link');
+    // 26 Dec 2026: Stable and Field Test need no code; R&D does; a wrong key is still refused
+    _resetOpenRelease();
+    const open = await call(env, '/api/v1/release?channel=test');
+    assert.equal(open.status, 200, 'no key: Field Test is open');
+    assert.equal((await open.json()).commit, 'abc123');
+    const n = seen.length;
+    assert.equal((await call(env, '/api/v1/release?channel=test')).status, 200);
+    assert.equal(seen.length, n, 'a second open ask within a minute does not go to GitHub');
+    assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM downloads').get().n, 1, 'an open download is not tied to a station');
+    assert.equal((await call(env, '/api/v1/release?channel=rd')).status, 401, 'R&D: no key, no link');
+    assert.equal((await call(env, '/api/v1/release?channel=test', { headers: { authorization: `Station ${s.station_id}:${'0'.repeat(64)}` } })).status, 401, 'a wrong key is refused');
+    _resetOpenRelease();
   } finally { globalThis.fetch = before; }
   const env2 = setup();
   const s2 = await join(env2);
@@ -588,7 +599,7 @@ test('2026.11.7: a Batch unlock code works once, for its own station only; Lock 
   assert.equal(r.status, 403, 'expired');
 });
 
-test('2026.11.11: latest tells a joined station the newest version and what is new; nobody else', async () => {
+test('2026.11.11: latest tells a joined station the newest version and what is new', async () => {
   _resetLatestCache();
   const env = setup({ GITHUB_TOKEN: 'ghp_test', GITHUB_REPO: 'owner/repo' });
   const s = await join(env);
@@ -614,7 +625,9 @@ test('2026.11.11: latest tells a joined station the newest version and what is n
     const n = calls;
     await call(env, '/api/v1/latest?channel=test', { headers: auth(s) });
     assert.equal(calls, n, 'second ask within 10 minutes is answered from memory');
-    assert.equal((await call(env, '/api/v1/latest?channel=test')).status, 401, 'no key, no answer');
+    assert.equal((await call(env, '/api/v1/latest?channel=test')).status, 200, 'no key: Field Test is open (26 Dec 2026)');
+    assert.equal((await call(env, '/api/v1/latest?channel=rd')).status, 401, 'R&D needs a join code');
+    assert.equal((await call(env, '/api/v1/latest?channel=test', { headers: { authorization: 'Bearer nope' } })).status, 401, 'a wrong key is refused');
   } finally { globalThis.fetch = before; _resetLatestCache(); }
   assert.deepEqual(parseWhatsNew('junk\n- not under a heading\n## 2026.11.1\n* star item'), [{ version: '2026.11.1', items: ['star item'] }]);
 });
@@ -1695,12 +1708,12 @@ test('2026.11.14.5: R&D releases are tags rd-<version>, kept apart from Field Te
   assert.equal(newestTag(refs, 'stable').tag, 'stable-2026.11.08');
 });
 
-test('2026.11.14.5: the sign-up page offers Stable and Field Test; R&D is by code only (25 Dec 2026)', async () => {
+test('2026.11.14.5: the sign-up page offers Stable, Field Test and R&D', async () => {
   const env = setup();
   const h = await (await call(env, '/signup')).text();
   assert.ok(h.includes('value="stable" checked'), 'Stable stays the default');
   assert.ok(h.includes('Field Test (the next release'));
-  assert.ok(!h.includes('value="rd"'), 'R&D is not offered');
+  assert.ok(h.includes('value="rd"') && h.includes('Never for a real event'), 'R&D is offered, with a warning (26 Dec 2026)');
   const { v } = checkSignup({ get: (k) => ({ name: 'A B', email: 'a@example.com', state: 'California', affiliation: 'ARES', channel: 'rd' })[k] || '' });
   assert.equal(v.channel, 'rd');
   const { v: w } = checkSignup({ get: (k) => ({ name: 'A B', email: 'a@example.com', state: 'California', affiliation: 'ARES', channel: 'nonsense' })[k] || '' });
@@ -1765,7 +1778,7 @@ test('boot stick image: a joined station gets short-lived links for its own vers
     const none = await (await call(env, '/api/v1/bootstick?version=2026.11.9-test', { headers: auth(s) })).json();
     assert.equal(none.none, true, 'no image for that version (only on a draft release): says so, no links');
     assert.equal((await call(env, '/api/v1/bootstick?version=../../x', { headers: auth(s) })).status, 400, 'odd version refused');
-    assert.equal((await call(env, '/api/v1/bootstick?version=2026.11.17.2-test')).status, 401, 'no key, no links');
+    assert.equal((await call(env, '/api/v1/bootstick?version=2026.11.17.2-test')).status, 401, 'no key, no links to an R&D image (26 Dec 2026: Stable and Field Test images are open)');
   } finally { globalThis.fetch = before; }
 });
 
@@ -1946,10 +1959,10 @@ test('2026.11.24.1: help files are refused when wrong: no request, wrong type, c
   assert.equal((await post(env, '/api/v1/help-file', { ref: 'h-20261108-0001', idx: 0 })).status, 401, 'station key needed');
 });
 
-test('2026.12.25: R&D cannot be picked by hand on the sign-up form, and copied-card requests are limited per address', async () => {
+test('2026.12.25: R&D can be picked on the sign-up form, and copied-card requests are limited per address', async () => {
   const env = setup();
   const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../src/index.js', import.meta.url), 'utf8'));
-  assert.ok(src.includes("if (v.channel === 'rd') v.channel = 'stable'"));
+  assert.ok(!src.includes("if (v.channel === 'rd') v.channel = 'stable'"), 'R&D codes are given to anyone who asks (26 Dec 2026)');
   const card = { name: 'A B', email: '', affiliation: 'CERT', state: 'California', channel: 'stable' };
   const ask = (i, ip) => copySignup(env, 'in_' + String(i).padStart(16, '0'), { ...card, ref: 'ref-' + i, email: `p${i}@example.org` }, {}, new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), 'https://hub.example.org', ip);
   for (let i = 1; i <= 10; i++) assert.equal((await ask(i, '203.0.113.5')).state, 'waiting', 'request ' + i);

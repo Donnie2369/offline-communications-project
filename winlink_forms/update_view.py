@@ -193,14 +193,14 @@ def tried() -> dict:
 
 def _check() -> str:
     import hub_client
-    if not hub_client.joined():
-        return 'this station has not joined the project hub'
     st = hub_client.state()
-    auth = 'Station %s:%s' % (st.get('station_id'), hub_client._key())
+    headers = {'User-Agent': hub_client.UA}
+    if hub_client.joined():                      # 26 Dec 2026: Stable and Field Test need no join code
+        headers['Authorization'] = 'Station %s:%s' % (st.get('station_id'), hub_client._key())
     last = 'no hub address'
     for base in ([st.get('hub_url')] if st.get('hub_url') else []) + hub_client.hub_urls():
         req = urllib.request.Request('%s/api/v1/latest?channel=%s' % (base, hub_client.channel()),
-                                     headers={'Authorization': auth, 'User-Agent': hub_client.UA})
+                                     headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 ans = json.loads(r.read(256 * 1024).decode('utf-8') or '{}')
@@ -425,21 +425,27 @@ def channel_choice_view():
         return no
     import hub_client
     chan = request.form.get('channel')
-    if chan not in hub_client.CHANNELS or not hub_client.joined():
-        flash('Join the project hub first (Hub card, below).', 'warning')
+    if chan not in hub_client.CHANNELS:
+        return _back()
+    if not hub_client.joined() and chan not in hub_client.OPEN_CHANNELS:
+        flash('R&D needs a join code. Ask for one on the Hub card, below, and join with it. '
+              'Stable and Field Test need no code.', 'warning')
         return _back()
     st = hub_client.state()
-    if st.get('channel') != chan:
-        st['channel'] = chan
-        st['next_due'] = 0                                   # tell the hub at the next minute
-        hub_client._save(st)
+    if hub_client.channel() != chan:
+        if hub_client.joined():
+            st['channel'] = chan
+            st['next_due'] = 0                               # tell the hub at the next minute
+            hub_client._save(st)
+        else:
+            hub_client.set_open_channel(chan)
         try:
             os.remove(os.path.join(folder(), 'latest.json'))  # the other channel's offer no longer applies
         except OSError:
             pass
         current_app.logger.warning('update channel set to %s by %s', chan, session.get('username', ''))
-    flash('This station now takes %s.' % ('stable releases (recommended)' if chan == 'stable'
-                                         else 'test releases: the newest changes, before they are stable'), 'success')
+    flash('This station now takes %s.' % {'stable': 'Stable releases (recommended)', 'test': 'Field Test releases: the '
+          'next one, before it is Stable'}.get(chan, 'R&D releases: new ideas that may be broken. Not for a real event'), 'success')
     return _back()
 
 

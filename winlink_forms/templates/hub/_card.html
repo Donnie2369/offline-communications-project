@@ -70,8 +70,9 @@
       {% if off %}Reporting is <b>off</b>: nothing is sent.
       {% else %}It sends a short report once a day when it has internet{% if h.last_report %}; last: {{ h.last_report|ktime }}, {{ h.last_result }}{% endif %}.{% endif %}
       {% if h.last_error and not off %}<br><span class="text-danger">Last try {{ h.last_try|ktime }}: {{ h.last_error }}</span>{% endif %}</p>
-    <p class="mb-2">For the project team to know this station by name (and see more detail when helping you), ask for a
-      <b>join code</b> (it works once, for 7 days): <a href="{{ signup_url }}" target="_blank" rel="noopener" id="hubSignup">ask for one on the project hub</a>{% if from_parent %}
+    <p class="mb-2"><b>Joining is a choice.</b> Stable and Field Test updates need no code (Updates card, above). Join for R&amp;D, or for the
+      project team to know this station by name (and see more detail when helping you). Ask for a
+      <b>join code</b> (it works once, and comes by email): <a href="{{ signup_url }}" target="_blank" rel="noopener" id="hubSignup">ask for one on the project hub</a>{% if from_parent %}
       (it starts with the affiliation and group of the station this one was made from){% endif %}.</p>
     {% endif %}
     {# 8 Nov 2026: notices from the project hub (notices.py): shown only when the signature checks out. #}

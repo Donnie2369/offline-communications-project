@@ -132,9 +132,8 @@ if [ -z "$TEST" ] && [ -n "$FROM_FILE" ]; then
     [ -f "$FROM_FILE" ] || fail "no such file: ${FROM_FILE_ARG:-?}"
     docker info >/dev/null 2>&1 || fail "Docker is not answering for $(id -un).  Sign out and in, then run this again."
 elif [ -z "$TEST" ]; then
-    [ -f "$HUBDIR/station.key" ] && [ -f "$HUBDIR/state.json" ] ||
-        fail "this station has not joined the project hub (Manager > System > Hub).  A stick update needs:  update-server"
-    [ -r "$HUBDIR/station.key" ] || fail "can't read this station's hub key.  Type once:  sudo chown $(id -un) $HUBDIR/station.key"
+    # 26 Dec 2026: Stable and Field Test need no join code; a station that joined still uses its key
+    [ ! -f "$HUBDIR/station.key" ] || [ -r "$HUBDIR/station.key" ] || fail "can't read this station's hub key.  Type once:  sudo chown $(id -un) $HUBDIR/station.key"
     docker info >/dev/null 2>&1 || fail "Docker is not answering for $(id -un).  Sign out and in, then run this again."
 fi
 free_mb=$(( $(df -Pk "$HOME" | awk 'NR==2{print $4}') / 1024 ))

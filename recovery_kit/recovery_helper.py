@@ -1279,18 +1279,20 @@ class Helper:
             st.update(version=version, note='up to date (%s is here)' % version)
             return
         hub, station, key = self._hub_creds()
-        if not station:
-            st.update(state='waiting', note='this station has not joined the project hub, so it cannot fetch the '
-                                            'image; copy it in by hand (Boot sticks card)')
-            return
+        # 26 Dec 2026: Stable and Field Test images need no join code
+        hub = hub or BOOTSTICK_DEFAULT_HUB
         try:
             with self.web.open('%s/api/v1/bootstick?version=%s' % (hub, urllib.parse.quote(version)),
-                               headers={'Authorization': 'Station %s:%s' % (station, key)}) as r:
+                               headers={'Authorization': 'Station %s:%s' % (station, key)} if station else {}) as r:
                 ans = json.loads(r.read(64 * 1024).decode('utf-8') or '{}')
         except urllib.error.HTTPError as e:
             if e.code in (404, 502, 503):        # an older hub, or the hub can't reach GitHub just now
                 st.update(state='waiting', note='the project hub does not offer the image right now (%s); tries again later'
                           % e.code)
+                return
+            if e.code == 401 and not station:
+                st.update(state='waiting', note='this version\'s image needs a join code (R&D), so it was not fetched; join on '
+                                                'the Hub card, or copy it in by hand (Boot sticks card)')
                 return
             raise Problem('the hub said no (%s)' % e.code)
         except (urllib.error.URLError, OSError, ValueError) as e:

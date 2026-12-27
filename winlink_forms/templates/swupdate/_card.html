@@ -5,7 +5,7 @@
     <strong><i class="bi bi-arrow-up-circle"></i> Updates</strong>
     {% if running %}<span class="badge bg-primary">Updating</span>
     {% elif a %}<span class="badge bg-warning text-dark">Update ready</span>
-    {% elif joined %}<span class="badge bg-success">Up to date</span>{% endif %}
+    {% elif lt.checked_at %}<span class="badge bg-success">Up to date</span>{% endif %}
   </div>
   <div class="card-body small">
     {# 22 Nov 2026: Install now can't replace the helpers on Ubuntu itself (they need the password) #}
@@ -216,15 +216,13 @@
     {% endif %}
 
     {% else %}
-    {% if joined %}
-    <p class="mb-2">This server is up to date: <b>{{ this }}</b>.
-      {% if lt.checked_at %}Last checked {{ lt.checked_at|ktime }}.{% else %}Not checked yet.{% endif %}
-      The server checks when it checks in with the hub; nothing installs without an admin's OK.</p>
-    {% else %}
-    {# 24 Dec 2026: a station that hasn't joined showed only this line; say what to do, with or without internet #}
-    <p class="mb-1">This server: <b>{{ this }}</b>. It hasn't joined the project hub, so the hub can't offer it updates yet.</p>
+    <p class="mb-2">{% if lt.checked_at %}This server is up to date: <b>{{ this }}</b>. Last checked {{ lt.checked_at|ktime }}.
+      {%- else %}This server: <b>{{ this }}</b>. Not checked for updates yet.{% endif %}
+      It checks once a day when it has internet; nothing installs without an admin's OK.</p>
+    {% if not joined %}
+    {# 26 Dec 2026: Stable and Field Test updates need no join code #}
     <ul class="mb-2" id="updNotJoined">
-      <li><b>With internet:</b> ask for a join code on the <b>Hub</b> card (below), then join with it. Updates then show here.</li>
+      <li><b>No join code is needed</b> for Stable or Field Test updates.</li>
       <li><b>With no internet:</b> update from the station this one was made from, over the same cable as a copy
         (<b>Update from another station</b>, below), or plug in an install stick from a newer station and type <code>update-server</code>.</li>
     </ul>
@@ -254,11 +252,11 @@
       {% endif %}
     </div>
     {% endif %}
-    {% if joined and tried.problem and (tried.at or '') > (lt.checked_at or '') %}
+    {% if tried.problem and (tried.at or '') > (lt.checked_at or '') %}
     <p class="small text-warning-emphasis mb-2" id="updLastTry"><i class="bi bi-exclamation-circle"></i> Last try {{ tried.at|ktime }}
-      didn't reach the hub: {{ tried.problem }}. It tries again at the next check-in, or press Check now.</p>
+      didn't reach the hub: {{ tried.problem }}. It tries again by itself, or press Check now.</p>
     {% endif %}
-    {% if joined and not running %}
+    {% if not running %}
     {# 7 Nov 2026 (the owner): stable is the default.  8 Nov 2026: Field Test (test) and R&D (rd) as well. #}
     <form method="POST" action="{{ url_for('swupdate.channel_choice_view') }}" class="mt-3 mb-2" id="updateChannel">{{ csrf_field() if csrf_field is defined else '' }}
       <div class="fw-semibold mb-1">Which updates this station takes</div>
@@ -269,12 +267,12 @@
       <div class="form-check">
         <input class="form-check-input" type="radio" name="channel" id="chanTest" value="test" {% if channel == 'test' %}checked{% endif %}>
         <label class="form-check-label" for="chanTest"><b>Field Test</b>: the next release, before it is called Stable. Helps
-          the project test it in real use; this station then sends the project a fuller daily log (Hub card: what's sent).</label>
+          the project test it in real use{% if joined %}; this station then sends the project a fuller daily log (Hub card: what's sent){% endif %}.</label>
       </div>
       <div class="form-check">
-        <input class="form-check-input" type="radio" name="channel" id="chanRd" value="rd" {% if channel == 'rd' %}checked{% endif %}>
+        <input class="form-check-input" type="radio" name="channel" id="chanRd" value="rd" {% if channel == 'rd' %}checked{% endif %}{% if not joined %} disabled{% endif %}>
         <label class="form-check-label" for="chanRd"><b>R&amp;D</b>: ideas being built. <span class="text-danger">Parts may be broken,
-          change without notice or be removed. Not for a real event.</span> Sends the fuller daily log too.</label>
+          change without notice or be removed. Not for a real event.</span> {% if joined %}Sends the fuller daily log too.{% else %}<b>Needs a join code:</b> ask for one on the Hub card, below.{% endif %}</label>
       </div>
       <button class="btn btn-sm btn-outline-secondary mt-1" title="Save which updates this station takes">Save</button>
     </form>

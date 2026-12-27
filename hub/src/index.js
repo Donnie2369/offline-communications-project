@@ -170,7 +170,7 @@
 //   check-in 2026.11.14.2: the answer may carry contact_set:{name, email, call, affiliation, group, state, news, at}
 //                           (after a move); the station sends contact_taken:<at> once its Manager shows it
 
-export const HUB_VERSION = '2026.11.24.1';
+export const HUB_VERSION = '2026.12.26.1';
 const MAX_BODY = 64 * 1024;
 const MAX_LOG = 200 * 1024;
 const LOG_DAYS = 90;              // 2026.11.5: detail kept 90 days (was 30)
@@ -1140,12 +1140,26 @@ async function releaseCommit(gh, channel, stopped = null) {
   return { sha: (await c.json()).sha || '', tag: '' };
 }
 
-async function release(request, env, url) {
+// 26 Dec 2026: Stable and Field Test are open: a station that has not joined may ask for them with no key.  R&D needs a
+// station that joined with a code.  A key that is sent but wrong is still refused.
+export const OPEN_CHANNELS = ['stable', 'test'];
+async function stationOrOpen(request, env, channel) {
   const st = await stationFrom(request, env);
-  if (!st) return problem(401, 'station key not valid');
+  if (st) return st;
+  return !request.headers.get('authorization') && OPEN_CHANNELS.includes(channel) ? { id: '', open: true, channel } : null;
+}
+const askedChannel = (url) => (CHANNELS.includes(url.searchParams.get('channel')) ? url.searchParams.get('channel') : '');
+// The open answer is kept for a minute, so a crowd of stations can't use up the hub's GitHub allowance.
+let openRelease = {};
+export function _resetOpenRelease() { openRelease = {}; }
+
+async function release(request, env, url) {
+  const st = await stationOrOpen(request, env, askedChannel(url) || 'stable');
+  if (!st) return problem(401, askedChannel(url) === 'rd' && !request.headers.get('authorization') ? 'R&D needs a join code' : 'station key not valid');
   if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return problem(503, 'downloads are not set up on the hub yet');
   const channel = CHANNELS.includes(url.searchParams.get('channel')) ? url.searchParams.get('channel') : (st.channel || 'stable');
   const branch = BRANCH_FOR[channel];
+  if (st.open && openRelease[channel] && Date.now() - openRelease[channel].at < 60 * 1000) return json(openRelease[channel].body);
   const gh = (p, redirect = 'follow') => fetch(`https://api.github.com/repos/${env.GITHUB_REPO}${p}`, {
     redirect, headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'emcomm-hub' } });
   const rc = await releaseCommit(gh, channel, await stoppedTags(env, channel));
@@ -1155,8 +1169,10 @@ async function release(request, env, url) {
   const t = await gh(`/tarball/${sha}`, 'manual');
   const link = t.headers.get('location');
   if (t.status < 300 || t.status >= 400 || !link) return problem(502, `could not make a download link (${t.status})`);
+  const body = { ok: true, channel, branch, tag: rc.tag, commit: sha, url: link, note: 'The link works for a few minutes.' };
+  if (st.open) { openRelease[channel] = { at: Date.now(), body }; return json(body); }
   await env.DB.prepare('INSERT INTO downloads (station_id, at, channel, commit_sha) VALUES (?, ?, ?, ?)').bind(st.id, now(), channel, sha).run();
-  return json({ ok: true, channel, branch, tag: rc.tag, commit: sha, url: link, note: 'The link works for a few minutes.' });
+  return json(body);
 }
 
 // 2026.11.17.2: the boot stick image for a station's own version, so every station keeps one ready offline
@@ -1169,7 +1185,7 @@ let bootstickCache = { at: 0, releases: null };
 export function _resetBootstickCache() { bootstickCache = { at: 0, releases: null }; }
 
 async function bootstickImage(request, env, url) {
-  const st = await stationFrom(request, env);
+  const st = await stationOrOpen(request, env, 'stable');
   if (!st) return problem(401, 'station key not valid');
   if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return problem(503, 'downloads are not set up on the hub yet');
   const version = String(url.searchParams.get('version') || '');
@@ -1190,6 +1206,7 @@ async function bootstickImage(request, env, url) {
   }
   const rel = find();
   if (!rel) return json({ ok: true, version, none: true, note: 'No boot stick image for this version has been published yet.' });
+  if (st.open && !OPEN_CHANNELS.some((c) => String(rel.tag_name || '').startsWith(c + '-'))) return problem(401, 'R&D needs a join code');
   const want = [image, 'SHA256SUMS', 'SHA256SUMS.minisig'];
   const files = [];
   for (const name of want) {
@@ -1222,8 +1239,8 @@ export function parseWhatsNew(text) {
 }
 
 async function latest(request, env, url) {
-  const st = await stationFrom(request, env);
-  if (!st) return problem(401, 'station key not valid');
+  const st = await stationOrOpen(request, env, askedChannel(url) || 'stable');
+  if (!st) return problem(401, askedChannel(url) === 'rd' && !request.headers.get('authorization') ? 'R&D needs a join code' : 'station key not valid');
   if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return problem(503, 'updates are not set up on the hub yet');
   const channel = CHANNELS.includes(url.searchParams.get('channel')) ? url.searchParams.get('channel') : (st.channel || 'stable');
   // 2026.11.14: a stopped release changes the answer at once (the remembered answer is for the same stops only).
@@ -1635,7 +1652,7 @@ function signupForm(env, v = {}, errors = []) {
   const nonce = newNonce();
   const errs = errors.length ? `<section class="bad"><b>Please fix:</b><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></section>` : '';
   return page('Ask for a join code', `<h1>Ask for a join code</h1>
-<p class="muted">A join code lets a new emergency communications server join the project. Fill this in and the code comes to you by email.</p>
+<p class="muted"><b>You don't need a code to install or update Stable or Field Test.</b> Ask for one if you want R&amp;D, or if you want the project team to know your station by name so it can help you. Fill this in and the code comes to you by email.</p>
 ${errs}
 <section><form method="post" action="/signup" class="form">
 <label for="name">Your name</label><input type="text" id="name" name="name" maxlength="80" required autocomplete="name" value="${esc(v.name)}">
@@ -1647,8 +1664,9 @@ ${errs}
 <label for="call">Call sign <span class="muted">(needed for ACS, ARES, RACES, radio clubs and ham operators)</span></label><input type="text" id="call" name="call" maxlength="20" autocapitalize="characters" value="${esc(v.call)}">
 <label for="state">State</label><select id="state" name="state" required>${sel(US_STATES, v.state, 'Choose one')}</select>
 <label>Updates</label>
-<span class="pick"><input type="radio" id="chs" name="channel" value="stable"${v.channel === 'test' ? '' : ' checked'}> <label for="chs" class="plain">Stable (recommended)</label></span>
+<span class="pick"><input type="radio" id="chs" name="channel" value="stable"${v.channel === 'test' || v.channel === 'rd' ? '' : ' checked'}> <label for="chs" class="plain">Stable (recommended)</label></span>
 <span class="pick"><input type="radio" id="cht" name="channel" value="test"${v.channel === 'test' ? ' checked' : ''}> <label for="cht" class="plain">Field Test (the next release, before Stable: to help test it in real use)</label></span>
+<span class="pick"><input type="radio" id="chr" name="channel" value="rd"${v.channel === 'rd' ? ' checked' : ''}> <label for="chr" class="plain">R&amp;D (new ideas, for testing only: parts may be broken or removed. <b>Never for a real event</b>)</label></span>
 <span class="pick"><input type="checkbox" id="news" name="news" value="yes"${v.news ? ' checked' : ''}> <label for="news" class="plain">Send me project news</label></span>
 <p class="muted">Security notices go to everyone who runs a station. We never share your details. Every email has a link to delete them.</p>
 ${ts ? `<div class="cf-turnstile" data-sitekey="${esc(env.TURNSTILE_SITE_KEY)}"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : ''}
@@ -1672,7 +1690,6 @@ async function signup(request, env, url) {
   const f = await formData(request);
   if (!f) return signupDone('Too big', 'That was too much to send.', 413);
   const { v, errors } = checkSignup(f);
-  if (v.channel === 'rd') v.channel = 'stable';     // 25 Dec 2026: R&D only with a code from the project team
   if (errors.length) return signupForm(env, v, errors);
   if (!(await turnstileOk(env, request, f.get('cf-turnstile-response')))) {
     return signupForm(env, v, ['The check that you are a person did not pass. Please try again.']);
