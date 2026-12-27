@@ -7,7 +7,9 @@ from werkzeug.utils import secure_filename
 from datetime import datetime
 import re
 from html import escape as html_escape
+from werkzeug.exceptions import MethodNotAllowed, NotFound
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.routing import RequestRedirect
 import zipfile
 import io
 from functools import wraps
@@ -1308,6 +1310,28 @@ def standard_forms_tested():
     flash('Thank you: the forms test is recorded.', 'success')
     return redirect(url_for('manager', tab='general'))
 
+def _can_open(path: str) -> bool:
+    """False for an address of this program that only takes a button's press (POST), or that isn't there."""
+    root = (request.script_root or '').rstrip('/')
+    path = path.split('?', 1)[0].split('#', 1)[0]
+    if root:
+        if path != root and not path.startswith(root + '/'):
+            return True                                     # another program on this website (/pat/)
+        path = path[len(root):] or '/'
+    try:
+        app.url_map.bind('').match(urllib.parse.unquote(path), method='GET')
+    except RequestRedirect:
+        return True
+    except (MethodNotAllowed, NotFound):
+        return bool(not root and path.startswith('/pat/'))
+    return True
+
+
+@app.template_global('laptop_backup_there')
+def _laptop_backup_there() -> bool:
+    return os.path.isfile(os.path.join(app.static_folder, 'backup', 'KJ6TTN-laptop-backup.zip'))
+
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     """Handle user login"""
@@ -1347,6 +1371,10 @@ def login():
             # 2026-10-19: only our own pages (no "//other-site" or full addresses).
             if not (next_page and next_page.startswith('/') and not next_page.startswith('//') and '\\' not in next_page):
                 next_page = url_for('manager')
+            elif not _can_open(next_page):
+                # 27 Dec 2026: signed out in between, and the button they pressed can't be opened as a page (it said 405)
+                next_page = url_for('manager')
+                flash('You had been signed out, so the last button did nothing. Please press it again.', 'warning')
             return signin_limits.remember_kind(redirect(next_page), session['computer'])
         else:
             flash('Invalid username or password', 'error')

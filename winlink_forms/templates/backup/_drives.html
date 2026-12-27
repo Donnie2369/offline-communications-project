@@ -70,7 +70,8 @@
       {% if not data.drives and not data.found %}
       <p class="small text-muted mb-2">Plug in a USB drive (exFAT is best: Windows and Mac can read it). It shows here within a minute; press "Check again" if it does not.</p>
       {% endif %}
-      <details class="small mb-0"><summary class="text-muted">A drive on a laptop instead, and how the drives work</summary>
+      <details class="small mb-0"><summary class="text-muted">{{ 'A drive on a laptop instead, and how' if laptop_backup_there() else 'How' }} the drives work</summary>
+      {% if laptop_backup_there() %}{# 27 Dec 2026: only where the helper is on this server #}
       <div class="border rounded p-2 my-2">
         <strong><i class="bi bi-laptop"></i> Back up to a drive on a laptop instead.</strong>
         Download <a href="{{ url_for('static', filename='backup/KJ6TTN-laptop-backup.zip') }}">the laptop backup helper</a>
@@ -78,6 +79,7 @@
         double-click <em>KJ6TTN Backup.cmd</em>. It logs in as kj6ttn and copies from the server's read-only shares,
         same folders, one or several drives. The small system backup downloads straight from the list below.
       </div>
+      {% endif %}
       <p class="small text-muted mb-0">One drive at a time is fine: the backup copies to whichever drives are plugged in and shows which others
         still have changes waiting. Every drive carries <code>CONTENTS.txt</code>, the list of what is on which drive.
         Press "Safely remove" before unplugging a drive.</p>

@@ -34,10 +34,10 @@ def guide_page_slash():
     return redirect(url_for('guide.guide_page'))
 
 
-@guide_bp.route('/manager/guide/images/guide/<path:name>')
+@guide_bp.route('/manager/guide/images/<path:name>')      # 27 Dec 2026: every picture folder, not only images/guide
 def guide_picture(name):
     if not _signed_in():
         abort(403)
     if not name.endswith(('.png', '.svg', '.jpg')):
         abort(404)
-    return send_from_directory(os.path.join(GUIDE_DIR, 'images', 'guide'), name)   # refuses ../ by itself
+    return send_from_directory(os.path.join(GUIDE_DIR, 'images'), name)   # refuses ../ by itself

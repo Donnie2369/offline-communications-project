@@ -115,7 +115,7 @@ def _sign_out(why: str):
     return redirect(url_for('login'))
 
 
-EXEMPT = ('static', 'login', 'logout', 'signin.alive', 'signin.confirm')
+EXEMPT = ('static', 'login', 'logout', 'signin.alive', 'signin.confirm', 'signin.when')
 
 
 def check():
@@ -146,6 +146,18 @@ def signin_watch():
     d = deadlines()
     return Markup(render_template('signin/_watch.html', d=d, warn=WARN_SECONDS, now=int(time.time()),
                                   user=session.get('username', '')))
+
+
+@signin_bp.route('/manager/session/when')
+def when():
+    """When this sign-in really ends (27 Dec 2026).  A second, unused tab asks before it signs everyone out: the person
+    may be busy in another tab.  Only asks; it never keeps a sign-in going."""
+    if not session.get('logged_in'):
+        return jsonify({'signed_out': True}), 401
+    d = deadlines()
+    resp = jsonify({'ok': True, 'out_at': d['out_at'], 'reauth_at': d['reauth_at'], 'idle': d['idle'], 'now': int(time.time())})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 @signin_bp.route('/manager/session/alive', methods=['POST'])
