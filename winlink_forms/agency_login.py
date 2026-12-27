@@ -100,7 +100,12 @@ def sender_text(s: Dict) -> str:
 
 
 def _safe_next(target: str) -> str:
+    """Where to go after the sign-in: only a page of this program.  27 Dec 2026: the program lives under /forms, and
+    request.path leaves that part out, so signing in from the menu went to the website's front page, not the forms."""
     if target and target.startswith('/') and not target.startswith('//') and '\\' not in target:
+        root = (request.script_root or '').rstrip('/')
+        if root and target != root and not target.startswith((root + '/', root + '?')):
+            target = root + target
         return target
     return url_for('index')
 
