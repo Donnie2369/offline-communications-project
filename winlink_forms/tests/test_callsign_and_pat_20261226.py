@@ -31,4 +31,8 @@ with app.app_context():
     manager_settings.save({'station_call': '', 'changed_by': 'tester'})
     check('Pat in use with the call taken out: a red note', 'sendByNoCall' in c.get('/manager').get_data(as_text=True))
     check('Pat\'s reason is in the message log', 'missing forminstance key' in message_log.describe({'event': 'pat_failed', 'seq': 7, 'detail': 'missing forminstance key\n'}))
+import station_look
+keys = lambda host: [i['key'] for i in c.get('/look/menu.json', headers={'Host': host}).get_json()['menu']]
+check('mesh visitors are not offered forms or sign-in', not set(keys('n0call-library.local.mesh')) & {'send', 'agency', 'staff'}, keys('n0call-library.local.mesh'))
+check('everyone else is', {'send', 'staff'} <= set(keys('n0call.local')), keys('n0call.local'))
 print('\nALL PASSED' if not fails else '\nFAILED: %d' % len(fails)); sys.exit(1 if fails else 0)

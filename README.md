@@ -6,6 +6,8 @@ After a disaster, a shelter fills with people who can't reach their families, an
 
 ![The public home page of a station](docs/images/guide/home-page.png)
 
+**Built on other people's work.** This project brings together many free and open source programs, made by people who shared them with everyone. The offline library runs on [Kiwix](https://kiwix.org), the station's own Winlink mailbox is [Pat](https://getpat.io), and there are many more. We didn't make those. What we added is the part that ties them together for a shelter. [See who made what](THIRD-PARTY-NOTICES.md).
+
 ## What each person gets
 
 - **People in the shelter** join the Wi-Fi or walk up to a laptop. No app, no account. They can send a short welfare message, and read health, government and practical information, maps, books, games and a translator.
@@ -52,7 +54,7 @@ A shelter isn't only about messages. People wait, sometimes for days, with worri
 | **Boot stick** | A USB stick that turns most laptops into a message kiosk for a while. Nothing on the laptop is changed | No server on hand, or extra kiosks |
 | **Personal edition** | The library and information pages on one Windows, Mac or Linux computer | Your own use at home |
 
-Each setup in pictures: [docs/KJ6TTN-shelter-server-setups.pdf](docs/KJ6TTN-shelter-server-setups.pdf) (pages marked "Planned" are ideas, not finished features).
+Each setup in pictures: [the setups PDF](https://raw.githubusercontent.com/Donnie2369/offline-communications-project/stable/docs/KJ6TTN-shelter-server-setups.pdf) (2.7 MB; pages marked "Planned" are ideas, not finished features).
 
 ## Please know before you use it
 
@@ -68,8 +70,12 @@ The full terms are in [docs/TERMS.md](docs/TERMS.md).
 ## Get started
 
 1. **See what it does:** [the user guide](docs/GUIDE.md), starting with "The idea in one minute".
-2. **Install it:** [docs/INSTALL-UBUNTU.md](docs/INSTALL-UBUNTU.md), step by step with pictures. You need a computer that can be erased and Ubuntu Server 26.04. It can also be installed with no internet, from a station that is already running.
-3. **Get updates:** ask for a join code at [hub.hamradiocomms.org/signup](https://hub.hamradiocomms.org/signup). A station that hasn't joined still works, but it isn't offered updates.
+2. **Install it.** No code is needed.
+   - **On a Raspberry Pi 5:** [the user guide, "Install over the internet"](docs/GUIDE.md#install-over-the-internet-raspberry-pi-or-pc), step by step with pictures.
+   - **On a PC:** [docs/INSTALL-UBUNTU.md](docs/INSTALL-UBUNTU.md), step by step with pictures. You need a computer that can be erased and Ubuntu Server 26.04.
+   - **With no internet:** from a station that is already running.
+3. **Get updates:** when a newer version is out, the Manager says so, and installs it when an admin presses the button. No code is needed for Stable or Field Test.
+4. **Tell us who you are, if you like:** [sign up](https://hub.hamradiocomms.org/signup) and the project team knows your station by name and can help you. R&D needs this step.
 
 ### Which version should I download?
 
@@ -82,9 +88,9 @@ The full terms are in [docs/TERMS.md](docs/TERMS.md).
 | **What to expect** | Few changes, mostly important fixes. It can still have problems, like any software | New features first, and some problems | Parts may break, change or be removed |
 | **Use it in a real event?** | Your decision, after you have tried your own station. Keep a backup plan | Not recommended. Test it yourself first, and keep a backup plan | **No** |
 | **Only here** | | Features waiting to become Stable | Return mail: replies that come back to the shelter |
-| **How to get it** | Download it here, or ask for a join code | Download it here, or ask for a join code | Download it here, or ask the project team for a code |
+| **How to get it** | Download it here. No code needed | Download it here. No code needed | [Sign up](https://hub.hamradiocomms.org/signup) and choose R&D. The code comes by email |
 
-**Changing later:** a station that has joined the project can switch on the Manager's System tab, **Updates** card. Moving up to Field Test or R&D happens at the next update. Moving back down doesn't put an older version on: the station keeps what it has until the version you chose catches up.
+**Changing later:** switch on the Manager's System tab, **Updates** card (R&D asks for a join code). Moving up to Field Test or R&D happens at the next update. Moving back down doesn't put an older version on: the station keeps what it has until the version you chose catches up.
 
 **Version numbers are dates.** 2026.12.25 was built on 25 December 2026, and 2026.12.25.1 is a second one from the same day.
 
@@ -97,6 +103,15 @@ Each release is signed. Before a station installs an update, it checks the signa
 - **Want to help?** Testing at a drill is one of the most useful things you can do. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Please bring improvements back here**, where one fix helps every shelter.
+
+## Support the project
+
+This is volunteer work, and it is free for everyone. If it helps you or your group, a donation keeps the project going:
+
+- [Ko-fi](https://ko-fi.com/kj6ttn) (card or PayPal)
+- [GitHub Sponsors](https://github.com/sponsors/Donnie2369)
+
+Nothing is held back for people who donate, and nobody is expected to.
 
 ## Free software
 
@@ -155,4 +170,18 @@ Both are private (mode 600) and never in this repository.
 Passwords, keys and certificates; `.env`; Pat's mailbox and account; message records and logs; the library (ZIM files, often over 1 TB); File Browser files; device backups (UniFi, AREDN, phones, Winlink gateway PC); the VARA licence. These stay on each station, and its System backup carries them.
 
 ## Credits
-Started by KJ6TTN, an amateur radio operator in Ventura County, California.
+
+This project was started by KJ6TTN, an amateur radio operator in Ventura County, California.
+
+**What this project made:** the message forms and the Manager, the shelter pages, the installer and updates, the portable kit's network setup, and the boot stick.
+
+**What others made, and we are grateful for:**
+- **The offline library:** Kiwix and openZIM, and everyone who writes and publishes what's in it, including Wikipedia, Project Gutenberg, iFixit, Khan Academy and TED
+- **Radio and weather:** Pat, WeeWX and rtl-sdr
+- **Translation and speech:** LibreTranslate, Argos Translate, whisper.cpp and Piper
+- **Games:** Simon Tatham's Puzzle Collection, Hextris, A Dark Room and others
+- **What it all runs on:** Ubuntu, Docker, nginx, Python and Flask
+
+Winlink and Winlink Express belong to their own makers. This project works with them but isn't part of them. None of the groups named here run or endorse this project.
+
+The full list, with every license, is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). If we missed you or got something wrong, please tell us and we'll fix it.

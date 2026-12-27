@@ -222,7 +222,6 @@
     {% if not joined %}
     {# 26 Dec 2026: Stable and Field Test updates need no join code #}
     <ul class="mb-2" id="updNotJoined">
-      <li><b>No join code is needed</b> for Stable or Field Test updates.</li>
       <li><b>With no internet:</b> update from the station this one was made from, over the same cable as a copy
         (<b>Update from another station</b>, below), or plug in an install stick from a newer station and type <code>update-server</code>.</li>
     </ul>
@@ -260,6 +259,7 @@
     {# 7 Nov 2026 (the owner): stable is the default.  8 Nov 2026: Field Test (test) and R&D (rd) as well. #}
     <form method="POST" action="{{ url_for('swupdate.channel_choice_view') }}" class="mt-3 mb-2" id="updateChannel">{{ csrf_field() if csrf_field is defined else '' }}
       <div class="fw-semibold mb-1">Which updates this station takes</div>
+      {% if not joined %}<p class="text-muted mb-1">No join code is needed for Stable or Field Test.</p>{% endif %}
       <div class="form-check">
         <input class="form-check-input" type="radio" name="channel" id="chanStable" value="stable" {% if channel not in ('test', 'rd') %}checked{% endif %}>
         <label class="form-check-label" for="chanStable"><b>Stable</b> (recommended): tested releases.</label>

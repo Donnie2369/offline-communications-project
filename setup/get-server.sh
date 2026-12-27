@@ -3,8 +3,11 @@
 #
 # One line on the new server (signed in as your normal user):
 #
-#   From GitHub (a station that has not joined the hub is not offered updates):
+#   From GitHub: Stable, no code needed; updates then show on the Manager:
 #     curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/stable/setup/get-server.sh -o get-server.sh && bash get-server.sh
+#
+#   The same for Field Test (the next release, before Stable; no code needed):
+#     curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/dev/setup/get-server.sh -o get-server.sh && bash get-server.sh --field-test
 #
 #   From a file you already copied here (WinSCP, USB stick):
 #     bash get-server.sh ~/gobox-server-20261020.tar.gz
@@ -34,6 +37,8 @@ FROM=""; CODE=""; JOIN=""
 METHOD="${GET_SERVER_METHOD:-}"; PARENT="${GET_SERVER_PARENT:-}"
 HUBS="${GET_SERVER_HUBS:-https://hub.hamradiocomms.org}"   # one hub address (5 Nov 2026: no backup address)
 if [ "$SRC" = --join ]; then JOIN=yes; SRC=""; fi
+OPENCHAN=""
+if [ "$SRC" = --field-test ]; then BRANCH="${GET_SERVER_BRANCH:-dev}"; OPENCHAN=test; SRC=""; fi   # 26 Dec 2026: no code needed
 if [ "$SRC" = --from ]; then FROM="${2:-}"; SRC=""; [ -n "$FROM" ] || { echo "Usage: bash get-server.sh --from <station address>"; exit 1; }; fi
 say()  { printf '\n== %s\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
@@ -339,6 +344,12 @@ if [ -n "$UNCHECKED" ]; then
         "$(printf '%s' "$UNCHECKED" | tr -d '"\\' | cut -c1-200)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WORK/unchecked.json"
     { mkdir -p "$udir" 2>/dev/null || sudo mkdir -p "$udir"; } && { cp "$WORK/unchecked.json" "$udir/" 2>/dev/null || sudo cp "$WORK/unchecked.json" "$udir/"; }
 elif [ -e "$udir/unchecked.json" ]; then rm -f "$udir/unchecked.json" 2>/dev/null || sudo rm -f "$udir/unchecked.json"
+fi
+if [ -n "$OPENCHAN" ] && [ ! -e "$DEST/data/forms/submissions/manager/hub/state.json" ]; then   # which updates it takes
+    hubdir="$DEST/data/forms/submissions/manager/hub"
+    printf '{"open_channel": "%s"}\n' "$OPENCHAN" > "$WORK/state.json"
+    { mkdir -p "$hubdir" 2>/dev/null || sudo mkdir -p "$hubdir"; } && { cp "$WORK/state.json" "$hubdir/" 2>/dev/null || sudo cp "$WORK/state.json" "$hubdir/"; } \
+        && note "This station takes Field Test updates (change it on the Manager's Updates card)"
 fi
 if [ -n "$JOIN" ]; then   # the Manager finds these and checks in once it is running (System > Hub card)
     hubdir="$DEST/data/forms/submissions/manager/hub"

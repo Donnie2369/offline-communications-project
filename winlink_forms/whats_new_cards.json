@@ -21,5 +21,7 @@
   {"id": "temps-20261225", "since": "2026.12.25.1", "tab": "system", "card": "netwatchCard", "text": "Each drive's temperature, its highest today and its own limit."},
   {"id": "install-files-20261225", "since": "2026.12.25.1", "tab": "system", "card": "installStickCard", "who": "admin", "text": "The install files start right after an update, with a progress bar."},
   {"id": "device-kinds-20261225", "since": "2026.12.25.1", "tab": "system", "card": "backupCard", "who": "admin", "text": "Network device settings are sorted by what the device does (switch, access point, router); give each one a name."},
-  {"id": "copy-changed-20261225", "since": "2026.12.25.1", "tab": "wiki", "card": "copyFromCard", "who": "admin", "text": "Files that changed on the other station since Look are copied as they are now, and Everything not here yet stays ticked."}
+  {"id": "copy-changed-20261225", "since": "2026.12.25.1", "tab": "wiki", "card": "copyFromCard", "who": "admin", "text": "Files that changed on the other station since Look are copied as they are now, and Everything not here yet stays ticked."},
+  {"id": "no-code-updates-20261227", "since": "2026.12.27.1", "tab": "system", "card": "updateCard", "who": "admin", "text": "Stable and Field Test updates need no join code. Choose which one this station takes here."},
+  {"id": "pat-callsign-20261227", "since": "2026.12.27.1", "tab": "general", "card": "patCard", "who": "admin", "text": "Check that your call sign is typed here. Sending by Pat (radio) needs one, and none is filled in for you any more."}
 ]
