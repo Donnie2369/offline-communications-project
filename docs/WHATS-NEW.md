@@ -3,6 +3,12 @@
 The Manager's Updates card shows the lines under each version newer than the station's own. One short line each,
 in plain words, newest version first. The version heading must match `winlink_forms/VERSION` exactly.
 
+## 2026.12.27.3
+- Fixed: served agency forms can be sent again. Versions from 24 November up to 2026.12.27.2 refused every one ("Error saving check-in to server"), and nothing was saved. Correcting a waiting agency form in the Manager was refused too. Public messages were not affected.
+- Fixed: the served agency sign-in goes on to the forms, not to the website's front page.
+- Changed: if a form can't be saved, the page says plainly that nothing was sent and what was typed is still there.
+- Changed: the Winlink (Pat) card says when the call sign from setup is already in use.
+
 ## 2026.12.27.1
 - Fixed: messages reach Pat again. Pat 1.1.0 (6 December) changed how it takes a form and refused every public and served-agency message from stations that send by Pat. USB stick stations were not affected.
 - New: the health check hands Pat a test form and says if Pat refuses it.

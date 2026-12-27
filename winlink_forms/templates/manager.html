@@ -137,7 +137,8 @@
               <li>the whole-event ICS-309: <strong>From</strong>, <strong>Operator Name</strong> and <strong>Station ID</strong></li>
               <li>the stick's README</li></ul>
               3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like KJ6TTN/P).
-              Left blank, radiograms say NOCALL and the radio operator who sends them puts in their own.
+              {% if station.default_call %}Left blank, <b>{{ station.default_call }}</b> is used: the call sign given when this station was set up.
+              {% else %}Left blank, radiograms say NOCALL and the radio operator who sends them puts in their own.{% endif %}
               Messages already filed keep the call sign they were filed under.
               {% if not usb_only %}
               <div class="mt-1">Pat sends as <code>{{ pat_call or pat_sender or 'unknown' }}</code>: the Winlink call sign on every
