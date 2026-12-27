@@ -390,6 +390,17 @@ def restart_after(base):
     if st.get('state') != 'done':
         print('no restart: the update did not finish cleanly')
         return 0
+    try:
+        return _ask_restart(base)
+    except (OSError, Refused) as e:
+        why = 'the update may not write in the restart folder' if isinstance(e, PermissionError) else str(e)[:120]
+        st['restart_failed'] = why
+        write_json(base, 'status.json', st)
+        print(why)
+        return 1
+
+
+def _ask_restart(base):
     fd = _open_folder(base, ('manager', 'power', 'requests'))
     try:
         name = '%d-restart.json' % int(time.time() * 1000)

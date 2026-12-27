@@ -15,6 +15,19 @@
     <div class="alert alert-info py-2 mb-2" id="helpersSelf"><i class="bi bi-tools"></i>
       <b>The server's helpers are bringing themselves up to date</b> for this version, within about an hour
       {%- if uh.state == 'running' %} (working on it now){% endif %}. Nothing to type.</div>
+    <script>
+      (function () {   /* 26 Dec 2026: this line looks for itself and goes when it is done (it stayed until a reload) */
+        function look() {
+          var box = document.getElementById('helpersSelf'); if (!box) { return; }
+          fetch('{{ url_for('swupdate.status_view') }}', {credentials: 'same-origin'}).then(function (r) { return r.json(); })
+            .then(function (s) {
+              if (s.helpers === 'ok') { box.className = 'alert alert-success py-2 mb-2'; box.innerHTML = '<i class="bi bi-check-circle"></i> The server\u2019s helpers are up to date.'; return; }
+              setTimeout(look, 30000);
+            }).catch(function () { setTimeout(look, 30000); });
+        }
+        setTimeout(look, 30000);
+      })();
+    </script>
     {% elif helpers in ('old', 'never') and not running %}
     <div class="alert alert-warning py-2 mb-2" id="helpersOld"><i class="bi bi-tools"></i>
       {% if upkeep and upkeep.installed and uh.state == 'failed' %}<b>The helpers could not update themselves:</b> {{ uh.detail }}.<br>{% endif %}

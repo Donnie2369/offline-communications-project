@@ -92,6 +92,17 @@ def give_to_station_user(path, top=None, submissions_folder=None):
         pass
 
 
+def folder_to_station_user(path, submissions_folder):
+    """A folder root made that the station's user must write in: owned by the submissions folder's owner.  Never a link."""
+    try:
+        top = os.stat(submissions_folder)
+        st = os.lstat(path)
+        if stat.S_ISDIR(st.st_mode) and st.st_uid == 0 and top.st_uid != 0 and os.geteuid() == 0:
+            os.chown(path, top.st_uid, top.st_gid, follow_symlinks=False)
+    except OSError:
+        pass
+
+
 def harden(submissions_folder, records_folder):
     """Start-up pass: lock the records folder, strip world-write from the whole submissions tree, and keep the
     update helper's path open (24 Dec 2026)."""

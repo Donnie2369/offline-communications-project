@@ -338,5 +338,9 @@ status done 5 "Updated to $VERSION_NEW"
 say ""
 say "Done: updated from ${VERSION_NOW:-?} to $VERSION_NEW.  Health: all OK."
 # 13 Nov 2026: "Restart when the update finishes" ticked on Install now: the power helper restarts once this ends
-[ -n "$TEST" ] || { r=$(python3 "$HELPER" restart-after "$SUB" 2>&1) && [ -n "$r" ] && say "$r"; } || true
+# 26 Dec 2026: when it can't be asked for, say so here and on the Updates card (it failed without a word on the QTH)
+if [ -z "$TEST" ]; then
+    if r=$(python3 "$HELPER" restart-after "$SUB" 2>&1); then [ -n "$r" ] && say "$r"
+    else say "The restart after this update could not be asked for: ${r##*$'\n'}"; say "Restart from the Manager (System > Restart)."; fi
+fi
 say "Kept: the old files in $BK, and how to undo: $U/UNDO.txt"

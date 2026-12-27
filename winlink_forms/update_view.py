@@ -122,9 +122,12 @@ def after_restart() -> dict:
     done_at = _epoch(p.get('at'))
     if not done_at:
         return {}
+    failed = str(p.get('restart_failed') or '')[:160]     # 26 Dec 2026: the update could not ask for it
     boot = booted_at()
     if boot and boot > done_at - 5:
         return {'state': 'back', 'boot': boot, 'took': int(max(0, boot - done_at))}
+    if failed:
+        return {'state': 'missed', 'why': failed}
     if time.time() - done_at < 25 * 60:
         return {'state': 'waiting', 'done_at': done_at}
     why = ''
@@ -402,6 +405,9 @@ def install_view():
           'to': a['version'], 'at': _now()}
     st['started'] = st['at']
     if request.form.get('restart_after') == '1' and restart_offer():
+        import records_perms                      # 26 Dec 2026: the update (the station's user) asks for it in here
+        records_perms.folder_to_station_user(os.path.join(os.path.dirname(folder()), 'power', 'requests'),
+                                             current_app.config.get('SUBMISSIONS_FOLDER', 'submissions'))
         st['restart_after'] = True               # 13 Nov 2026: the update asks for the restart once it is done
     _write('status.json', st)
     current_app.logger.warning('update to %s asked by %s', a['version'], session.get('username', ''))
@@ -442,4 +448,4 @@ def status_view():
     if session.get('role') != 'admin':
         return jsonify({}), 403
     return jsonify({**progress(), 'running': running(), 'now': _now(), 'boot': int(booted_at()),
-                    'after': after_restart()})
+                    'after': after_restart(), 'helpers': helpers_state()})
