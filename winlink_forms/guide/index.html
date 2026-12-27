@@ -4210,6 +4210,11 @@ anyone on the mesh could read one.</p>
 <td>Update this station, then fill in the form again</td>
 </tr>
 <tr>
+<td>"Page /filebrowser/ fails (404)" on the System tab after an update, or Pat's mailbox page doesn't open</td>
+<td>the web server still uses the programs' old inside addresses (2026.12.27.2 and older)</td>
+<td>Type once: <code>docker exec nginx nginx -s reload</code>, or restart the server. Later versions do it by themselves</td>
+</tr>
+<tr>
 <td>After the served agency sign-in, the website's front page opens, not the forms</td>
 <td>2026.12.27.2 and older; the sign-in did work</td>
 <td>Press <strong>Served agency forms</strong> in the menu again. Fixed in later versions</td>

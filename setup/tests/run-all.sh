@@ -69,6 +69,7 @@ run_one "$REPO" setup/tests/test_kit_lan_pins_20261224.py python3
 run_one "$REPO" setup/tests/test_data_to_drive_20261224.sh bash
 run_one "$REPO" setup/tests/test_cable_programs_20261224.sh bash
 run_one "$REPO" setup/tests/test_kit_settings_nginx_20261223.sh bash
+run_one "$REPO" setup/tests/test_web_addresses_20261227.sh bash
 run_one "$REPO" setup/tests/test_release_verify_20261107.py python3
 run_one "$REPO" setup/tests/test_installed_check_20261215.py python3
 run_one "$REPO" setup/tests/test_ask_upkeep_20261217.py python3
