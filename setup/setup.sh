@@ -1716,6 +1716,8 @@ q_host() {  # the pieces that run on Ubuntu itself, outside Docker (2026-10-21; 
     install -D -m 644 "$APP/host/chrony/chrony.conf" "$stage/etc/chrony/chrony.conf"
     # 12 Nov 2026: the system's own log kept on the drive (capped at 200 MB), so a drop-out leaves a record
     install -D -m 644 "$APP/host/journal/50-kj6ttn-journal.conf" "$stage/etc/systemd/journald.conf.d/50-kj6ttn-journal.conf"
+    # 26 Dec 2026: SATA drives' temperatures on the Manager
+    install -D -m 644 "$APP/host/sensors/kj6ttn-drivetemp.conf" "$stage/etc/modules-load.d/kj6ttn-drivetemp.conf"
     local light_units=; [ -f "$stage/usr/local/lib/kj6ttn/kj6ttn-usb-light" ] && light_units="$APP/host/usb-light/systemd/kj6ttn-usb-light.service"
     # 7 Nov 2026: Install now on the Manager's Updates card (setup/hub-update.sh, run as this user)
     for f in "$APP"/host/usb-eject/systemd/* "$APP"/host/usb-label/systemd/* $light_units "$APP"/host/timewatch/systemd/* "$APP"/host/power/systemd/* "$APP"/host/wifi-switch/systemd/* "$APP"/host/clocksave/systemd/* "$APP"/host/update/systemd/* "$APP"/host/bootstick-writer/systemd/* "$APP"/host/upkeep/systemd/* "$APP"/host/stationlink/systemd/*; do
@@ -1759,6 +1761,7 @@ q_host() {  # the pieces that run on Ubuntu itself, outside Docker (2026-10-21; 
         sudo install -D -m "$(stat -c %a "$stage/$f")" "$stage/$f" "/$f"
     done
     sudo udevadm control --reload 2>/dev/null
+    sudo modprobe drivetemp 2>/dev/null || true      # now, not only after the next restart
     # 24 Nov 2026 (USB security finding F): USB drives in the Linux ext4 format are no longer opened by themselves.
     # Backup drives already in use in that format are kept working: each one open now (it carries the backup
     # set's tag) goes on a root-owned list the stick opener reads.  Nothing else is added.
@@ -1782,6 +1785,8 @@ q_host() {  # the pieces that run on Ubuntu itself, outside Docker (2026-10-21; 
         sudo mkdir -p "$data/forms/submissions/manager/usb" "$data/forms/submissions/manager/time/requests" "$data/info/time"
     sudo systemctl enable --now kj6ttn-usb-eject.path kj6ttn-usb-label.path >/dev/null 2>&1
     mkdir -p "$data/forms/submissions/manager/power/requests" 2>/dev/null || sudo mkdir -p "$data/forms/submissions/manager/power/requests"
+    # 26 Dec 2026: an update asks for its restart here as this user; made by root, it could not (the QTH, 25 Dec)
+    [ -O "$data/forms/submissions/manager/power/requests" ] || sudo chown "$(id -u):$(id -g)" "$data/forms/submissions/manager/power/requests"
     echo "installed $(date -u +%Y-%m-%dT%H:%M:%SZ) by setup.sh host; update-safe" | sudo tee "$data/forms/submissions/manager/power/helper.txt" >/dev/null
     sudo systemctl enable --now kj6ttn-power.path kj6ttn-power.timer >/dev/null 2>&1
     mkdir -p "$data/forms/submissions/manager/wifi/requests" 2>/dev/null || sudo mkdir -p "$data/forms/submissions/manager/wifi/requests"

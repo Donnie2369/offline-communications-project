@@ -156,6 +156,14 @@ with open(os.path.join(pf, 'log.jsonl'), 'a') as f:
     f.write(json.dumps({'done': 'nothing', 'why': 'the update did not finish cleanly, so no restart after it'}) + '\n')
 html = page()
 check('no restart within 25 minutes: says so, with the reason', 'id="restartMissed"' in html and 'did not finish cleanly' in html)
+keep = open(os.path.join(uf, 'status.json')).read()
+json.dump({'state': 'done', 'step': 5, 'to': newer, 'restart_after': True, 'at': stamp(now),
+           'restart_failed': 'the update may not write in the restart folder'}, open(os.path.join(uf, 'status.json'), 'w'))
+html = page()                                    # 26 Dec 2026 (the QTH, 25 Dec): said nothing for 25 minutes
+check('the restart could not be asked for: says so at once, with the reason', 'id="restartMissed"' in html
+      and 'may not write in the restart folder' in html and 'id="restartAfter"' not in html)
+check('the status answer says how the helpers are', 'helpers' in client.get('/manager/software-update/status').get_json())
+open(os.path.join(uf, 'status.json'), 'w').write(keep)
 update_view.booted_at = real_boot
 json.dump({'state': 'running', 'step': 2, 'to': newer, 'at': stamp(now)}, open(os.path.join(uf, 'status.json'), 'w'))
 html = page()
