@@ -294,6 +294,19 @@
    "about": "Writes images to USB sticks and SD cards (Windows, Mac, Linux)."
   },
   {
+   "id": "minisign",
+   "name": "minisign (check a signed file)",
+   "category": "2-rescue-tools",
+   "method": "github",
+   "repo": "jedisct1/minisign",
+   "assets": [
+    "win64\\.zip$",
+    "macos\\.zip$",
+    "linux\\.tar\\.gz$"
+   ],
+   "about": "Checks that a file is the project's own and unchanged, with no internet. How: the user guide, 'Check a signed file by hand'. The program only: no key is in it."
+  },
+  {
    "id": "win32diskimager",
    "name": "Win32 Disk Imager",
    "category": "2-rescue-tools",

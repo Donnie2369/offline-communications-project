@@ -678,7 +678,7 @@ services:
 
   pat:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
-    image: docker.io/la5nta/pat:latest
+    image: docker.io/la5nta/pat:1.1.0      # 26 Dec 2026: a fixed version; a newer one only after setup/check-pat.py passes with it
     user: "${KJ6TTN_UID:-1000}:${KJ6TTN_GID:-1000}"   # 30 Oct: the installing user (1001 on a Pi, where ubuntu is 1000)
     container_name: pat
     restart: unless-stopped

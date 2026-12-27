@@ -55,6 +55,19 @@ def news_on() -> bool:
     return has_website() and kit_kind.news_on()
 
 
+MESH_CLOSED = ('send', 'agency', 'staff', 'post', 'postoffice', 'mail')
+
+
+def mesh_visitor() -> bool:
+    """26 Dec 2026: reading the pages over the AREDN mesh (by the station's mesh name).  Forms and sign-in are closed
+    there (host/meshweb), so the menu doesn't offer them."""
+    try:
+        from flask import has_request_context, request
+        return has_request_context() and request.host.split(':')[0].lower().endswith('.local.mesh')
+    except Exception:
+        return False
+
+
 def menu() -> List[Dict]:
     """[{'label', 'href', 'key'}] in the home station's order."""
     web = has_website()
@@ -79,6 +92,8 @@ def menu() -> List[Dict]:
         items.append({'key': 'agency', 'label': 'Served agency forms',
                       'href': '/served-agency-ics-message' if web else '/forms/'})
     items.append({'key': 'staff', 'label': 'Staff sign-in', 'href': '/forms/login'})
+    if mesh_visitor():
+        items = [i for i in items if i['key'] not in MESH_CLOSED]
     return items
 
 

@@ -3,6 +3,24 @@
 The Manager's Updates card shows the lines under each version newer than the station's own. One short line each,
 in plain words, newest version first. The version heading must match `winlink_forms/VERSION` exactly.
 
+## 2026.12.27.2
+- Research and development: everything in Field Test 2026.12.27.1, plus the mail features still being tried (the Post Office, agency mail, and replies carried in on an approved stick).
+
+## 2026.12.27.1
+- Fixed: messages reach Pat again. Pat 1.1.0 (6 December) changed how it takes a form and refused every public and served-agency message from stations that send by Pat. USB stick stations were not affected.
+- New: the health check hands Pat a test form and says if Pat refuses it. New installs get a Pat version that has been tried with this release.
+- New: no join code is needed for Stable or Field Test, to install or to update. Choose between them on the Updates card. R&D still needs a code; anyone can ask for one on the sign-up page.
+- Changed: a station with no call sign files messages as NOCALL, as setup says. It could file them as KJ6TTN. If your Call sign box (General, Winlink card) is empty, type yours after this update.
+- Changed: sending by Pat (radio) needs a call sign before it can be saved.
+- Changed: when Pat refuses a message, Sent Messages and Message numbers show Pat's own reason.
+- Changed: a new station starts with a communications plan that is not filled in, and plain names for its website and Wi-Fi. A station's own plan no longer goes to another station with its settings. Your station keeps what it has.
+- Changed: the World clock uses the time zone of the device showing it, with sunrise and sunset for a large city in that zone.
+- New: temperatures of SATA drives too, after the helpers have updated themselves.
+- New: minisign in the Recovery Kit, to check a signed file by hand with no internet.
+- New: the website over an AREDN mesh has its own installer (tried on one station). Its menu leaves out what mesh visitors can't open.
+- Fixed: a restart asked for after an update says so when it can't happen. The line about the helpers updating goes away by itself.
+- Fixed: the staff sign-in page no longer calls a cable Wi-Fi, and says which port to use.
+
 ## 2026.12.25.2
 - Research and development: everything in Field Test 2026.12.25.1, plus the mail features still being tried. They are the Post Office, where the public reads a reply to a message they sent; agency mail; and replies carried in on an approved stick.
 - Changed: the Post Office asks for the first and last name the way the message was signed, with an example. Middle names, order, capitals and accents don't matter; a surname alone no longer works.

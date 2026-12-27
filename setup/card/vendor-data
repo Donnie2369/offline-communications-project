@@ -1,5 +1,6 @@
 #!/bin/sh
-# The card file for a Raspberry Pi joining the project hub (online path), 6 Nov 2026.
+# The card file for a Raspberry Pi: installs the Stable version from the project's public GitHub page, no join
+# code (online path), 26 Dec 2026.
 #
 # Download it from https://hub.hamradiocomms.org/card and copy it, named exactly  vendor-data  (no .txt), onto the
 # card's "system-boot" drive right after Raspberry Pi Imager has written it.  Ubuntu runs it once, by itself, on
@@ -9,8 +10,7 @@
 #   1. installs Ubuntu's small "avahi-daemon", so a laptop on the same network finds the Pi as <its name>.local
 #      straight away (no looking up its number);
 #   2. shows the Pi's name and number on its own screen above "login:";
-#   3. at the first sign-in, offers "Join the project hub now? Press Enter": that runs the join line, so the only
-#      things typed are the join code and the station name.
+#   3. at the first sign-in, offers "Install it now? Press Enter": that downloads Stable and starts the setup.
 # It holds no password, code or key.  Nothing here runs again after the first start.
 LOG=/var/log/hamradiocomms-card.log
 exec >>"$LOG" 2>&1
@@ -24,29 +24,28 @@ cat > /etc/issue.d/hamradiocomms.issue <<'ISSUE'
 
 ISSUE
 
-# 3. The first sign-in offers to join the hub (only until the station software is in place).
-cat > /etc/profile.d/zz-hamradiocomms-join.sh <<'HOOK'
-# hamradiocomms: offer to join the project hub at sign-in, until this Pi has the station software (card file, 6 Nov 2026)
-if [ -t 0 ] && [ -z "${TMUX:-}" ] && [ ! -f "$HOME/docker/auxcomm/setup/setup.sh" ] && [ ! -e "$HOME/.hamradiocomms-join-later" ] \
+# 3. The first sign-in offers to install (only until the station software is in place).
+cat > /etc/profile.d/zz-hamradiocomms-install.sh <<'HOOK'
+# hamradiocomms: offer to install the station software at sign-in, until this Pi has it (card file, 26 Dec 2026)
+if [ -t 0 ] && [ -z "${TMUX:-}" ] && [ ! -f "$HOME/docker/auxcomm/setup/setup.sh" ] \
    && [ ! -f "$HOME/.kj6ttn-setup-resume" ] && [ "$(id -u)" != 0 ]; then
     echo ""
     echo "  This Pi is ready to install the station software."
-    echo "  You need the join code from the project team, and a name for this station."
-    printf "  Join the project hub now? Press Enter (or type n, then Enter, to do it later) "
+    echo "  It downloads the Stable version, then asks a few setup questions. No code is needed."
+    printf "  Install it now? Press Enter (or type n, then Enter, to do it later) "
     read -r _a
     case "$_a" in
-        [Nn]*) touch "$HOME/.hamradiocomms-join-later"
-               echo "  Later, type:  curl -fsSL https://hub.hamradiocomms.org/join | bash";;
-        *)     if curl -fsS -m 15 https://hub.hamradiocomms.org/api/v1/ping >/dev/null 2>&1; then
-                   curl -fsSL https://hub.hamradiocomms.org/join | bash
+        [Nn]*) echo "  Nothing was installed. It asks again the next time you sign in.";;
+        *)     if curl -fsSL -m 60 https://raw.githubusercontent.com/Donnie2369/offline-communications-project/stable/setup/get-server.sh -o "$HOME/get-server.sh"; then
+                   ( cd "$HOME" && bash get-server.sh )
                else
-                   echo "  No internet yet (the hub didn't answer). Check the network cable, then sign out (exit) and in again."
+                   echo "  Could not reach the download page. Check the network cable, then sign out (exit) and in again."
                fi;;
     esac
     unset _a
 fi
 HOOK
-chmod 644 /etc/profile.d/zz-hamradiocomms-join.sh
+chmod 644 /etc/profile.d/zz-hamradiocomms-install.sh
 
 # 1. Find-by-name (needs the internet; waits for Ubuntu's own first-start updates to let go of the package lock).
 for n in 1 2 3; do
