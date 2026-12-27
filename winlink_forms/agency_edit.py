@@ -297,7 +297,8 @@ def edit_agency(name):
     page = form_view._read(form_rel)
     page = form_view._with_base(page, form_rel)
     page = _set_action(page, url_for('agency_edit.save_agency', name=name))
-    page = form_view._inject_end(page, _EDIT_SCRIPT % (
+    import csrf_guard                                     # 27 Dec 2026: the page's own Save carries the safety code
+    page = form_view._inject_end(page, csrf_guard.page_scripts() + _EDIT_SCRIPT % (
         json.dumps(answers, ensure_ascii=False).replace('</', '<\\/'), json.dumps(_token()),
         json.dumps(url_for('agency_edit.save_agency', name=name)), json.dumps(_back())))
     info = agency_info(name)
@@ -332,7 +333,8 @@ def save_agency(name):
     if not path or not os.path.isfile(path):
         return _reply(False, 'Not changed: %s is no longer waiting (it was downloaded while you were editing).'
                       % name, 409, leave=True)
-    new_content = str(data.get('content') or '').strip()
+    import csrf_guard
+    new_content = csrf_guard.without_token(str(data.get('content') or '').strip())
     new = _answers(new_content)
     if new is None:
         return _reply(False, 'Not saved: the form did not give back Winlink form data.', 400)

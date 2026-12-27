@@ -2071,7 +2071,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 })
                 .catch(error => {
                     console.error('Error:', error);
-                    alert('Error saving form to server');
+                    alert('NOT SAVED: the server did not take this form, and nothing was sent. What you typed is still on this page. Please tell the radio operator.');
                 });
             };
         } else {
@@ -2140,7 +2140,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     })
                     .catch(error => {
                         console.error('Error:', error);
-                        alert('Error saving check-in to server');
+                        alert('NOT SAVED: the server did not take this form, and nothing was sent. What you typed is still on this page. Please tell the radio operator.');
                     });
                 } catch (err) {
                     console.error('Submit intercept error:', err);
@@ -2160,7 +2160,8 @@ document.addEventListener('DOMContentLoaded', function() {
 </body>'''
         
         # Insert our script before the closing body tag
-        html_content = html_content.replace('</body>', inject_script)
+        # 27 Dec 2026: with the page's safety code, or the server refuses the Save and Submit (csrf_guard.py)
+        html_content = html_content.replace('</body>', csrf_guard.page_scripts() + inject_script)
 
         # 2026-10-23 (fair testing): a way back from a form.  The Winlink forms are served as they come,
         # so there was no link back except the browser's Back button.  A slim bar at the top; it asks first,
@@ -2185,7 +2186,7 @@ def save_text_file():
         if not data or 'content' not in data or 'filename' not in data:
             return jsonify({'success': False, 'error': 'Missing content or filename'}), 400
         
-        content = data['content']
+        content = csrf_guard.without_token(data['content'])
         filename = data['filename']
         form_name = data.get('form_name', 'unknown_form')
 
