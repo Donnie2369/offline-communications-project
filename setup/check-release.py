@@ -120,6 +120,19 @@ def position_problems():
     return out
 
 
+def image_problems():
+    """26 Dec 2026: every outside program has a fixed version (Pat 1.1.0 came in by itself and refused every message)."""
+    import glob
+    out = []
+    for path in sorted(glob.glob(os.path.join(TOP, 'docker-compose*.yml'))):
+        for n, line in enumerate(open(path, encoding='utf-8'), 1):
+            m = re.match(r"\s*image:\s*['\"]?([^'\"\s#]+)", line)
+            if m and (':' not in m.group(1).rsplit('/', 1)[-1] or m.group(1).endswith(':latest')):
+                out.append('%s:%d %s has no fixed version: name the one that ran on one of our stations'
+                           % (os.path.basename(path), n, m.group(1)))
+    return out
+
+
 def _sha(path):
     import hashlib
     try:
@@ -180,7 +193,7 @@ def main():
     bad = 0
     if not sys.argv[1:]:
         gp, review = guide_problems()
-        for p in version_problems() + home_path_problems() + position_problems() + gp:
+        for p in version_problems() + home_path_problems() + position_problems() + image_problems() + gp:
             print('  FAIL  ' + p)
             bad += 1
         if review:

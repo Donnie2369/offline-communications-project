@@ -26,7 +26,7 @@ services:
   kiwix-shelf-government:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Government
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_government
     networks:
@@ -41,7 +41,7 @@ services:
   kiwix-shelf-medical:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Health & Medicine
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_medical
     networks:
@@ -56,7 +56,7 @@ services:
   kiwix-shelf-self-reliance:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Practical Skills
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_self_reliance
     networks:
@@ -71,7 +71,7 @@ services:
   kiwix-shelf-reference:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Reference
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_reference
     networks:
@@ -86,7 +86,7 @@ services:
   kiwix-shelf-learning:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Learning
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_learning
     networks:
@@ -101,7 +101,7 @@ services:
   kiwix-shelf-entertainment:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Books, Music & Games
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_entertainment
     networks:
@@ -116,7 +116,7 @@ services:
   kiwix-shelf-videos:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Videos
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_videos
     networks:
@@ -131,7 +131,7 @@ services:
   kiwix-shelf-faith:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Faith & Spirituality
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_faith
     networks:
@@ -146,7 +146,7 @@ services:
   kiwix-shelf-tech:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Computers & Tech
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_tech
     networks:
@@ -161,7 +161,7 @@ services:
   kiwix-shelf-stackoverflow:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Stack Overflow
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_stackoverflow
     networks:
@@ -175,7 +175,7 @@ services:
 
   filebrowser:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
-    image: hurlenko/filebrowser
+    image: hurlenko/filebrowser:v2.63.23
     container_name: filebrowser
     restart: always
     networks:
@@ -444,7 +444,7 @@ services:
     network_mode: none
     environment:
       - CERT_STATE_DIR=/app/submissions/manager/cert
-      - CERTBOT_IMAGE=certbot/dns-cloudflare
+      - CERTBOT_IMAGE=certbot/dns-cloudflare:v5.11.0
       - CERT_LE_HOST=${AUXCOMM_HOST_DIR:-/home/kj6ttn/docker/auxcomm}/data/letsencrypt
       - CERT_CF_HOST=${AUXCOMM_HOST_DIR:-/home/kj6ttn/docker/auxcomm}/data/certbot/cloudflare
     volumes:
@@ -703,7 +703,7 @@ services:
 
   certbot:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
-    image: certbot/dns-cloudflare
+    image: certbot/dns-cloudflare:v5.11.0
     # 17 Dec 2026: only ever run to renew the certificate (the nightly `docker compose run --rm certbot renew ...`,
     # and the Manager's Renew now, which starts the image itself).  In its own profile, `docker compose up` (every
     # update) no longer starts it with no command, which left an "Exited (1)" certbot container behind each time.
@@ -739,7 +739,7 @@ services:
   # by itself).  No port of its own and no web page of its own: only the translate service uses it.
   libretranslate:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
-    image: libretranslate/libretranslate:latest
+    image: libretranslate/libretranslate:v1.10.0
     container_name: libretranslate
     restart: unless-stopped
     profiles: ["translator"]
