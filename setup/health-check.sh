@@ -57,6 +57,16 @@ else
     fi
 fi
 
+# 27 Dec 2026: a program made again (an update does that) gets a new inside address, and a web server started before it
+# may still use the old one: File Browser's page then gave "404".  Have the web server look the addresses up again.
+# Here, because an update from an older version runs this file, not its own newer steps.
+web_at="$(docker inspect -f '{{.State.StartedAt}}' nginx 2>/dev/null)"
+for c in filebrowser pat; do
+    at="$(docker inspect -f '{{.State.StartedAt}}' "$c" 2>/dev/null)"
+    [ -n "$web_at" ] && [ -n "$at" ] && [[ "$at" > "$web_at" ]] || continue
+    docker exec nginx nginx -t >/dev/null 2>&1 && docker exec nginx nginx -s reload >/dev/null 2>&1 && sleep 2
+    break
+done
 # --- pages, through the web server, as a visitor would see them
 page() {  # page PATH WANT_CODES LABEL
     local c; c="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 --resolve kj6ttn.com:443:127.0.0.1 "https://kj6ttn.com$1" 2>/dev/null)"
@@ -75,6 +85,12 @@ if curl -sk -o /dev/null --max-time 5 https://127.0.0.1/ 2>/dev/null || curl -s 
     # 30 Oct 2026: the USB-stick-only kit has no library
     [ -n "$lib" ] && [ "$(envv KIT_KIND)" != usb ] && page "/resources/$(basename "$lib")/" "200 302" "library shelf $(basename "$lib")"
     [ "$(envv WEATHER_STATION)" = no ] || page /weather/ "200" "weather"
+    # 27 Dec 2026: File Browser's page (only a warning: messages don't depend on it)
+    if [ "$(envv KIT_KIND)" != usb ] && docker inspect filebrowser >/dev/null 2>&1; then
+        c="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 --resolve kj6ttn.com:443:127.0.0.1 https://kj6ttn.com/filebrowser/ 2>/dev/null)"
+        [ "$c" = 200 ] && OK "page File Browser (/filebrowser/): 200" ||
+            WARN "page File Browser (/filebrowser/): ${c:-no answer} (expected 200; try: docker exec nginx nginx -s reload)"
+    fi
 else
     FAIL "the web server does not answer on this computer (docker compose ps nginx)"
 fi

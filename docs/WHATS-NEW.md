@@ -8,6 +8,7 @@ in plain words, newest version first. The version heading must match `winlink_fo
 - Fixed: the served agency sign-in goes on to the forms, not to the website's front page.
 - Changed: if a form can't be saved, the page says plainly that nothing was sent and what was typed is still there.
 - Changed: the Winlink (Pat) card says when the call sign from setup is already in use.
+- Fixed: after an update, File Browser's page could answer "404", and Pat's mailbox page could fail too, until the server was restarted. The health check puts it right by itself and now looks at File Browser's page. Messages were not affected.
 
 ## 2026.12.27.1
 - Fixed: messages reach Pat again. Pat 1.1.0 (6 December) changed how it takes a form and refused every public and served-agency message from stations that send by Pat. USB stick stations were not affected.
