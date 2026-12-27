@@ -59,7 +59,8 @@ class FakePat:
                 pass
 
             def _cookie(self):
-                m = re.search(r'forminstance=(\d+)', self.headers.get('Cookie', ''))
+                # Pat 1.1.0 (6 Dec 2026) reads the key from the address only; the cookie is for older ones.
+                m = re.search(r'[?&]forminstance=(\d+)', self.path)
                 return m.group(1) if m else ''
 
             def _reply(self, status, body=b'', ctype='text/plain'):
@@ -79,6 +80,8 @@ class FakePat:
                                for mid, subject in fake.messages('out')]
                     return self._reply(200, json.dumps(listing).encode(), 'application/json')
                 if self.path.startswith('/api/form'):
+                    if not self._cookie():
+                        return self._reply(400, b'missing forminstance key')
                     raw = fake.forms.get(self._cookie(), '')
                     fields = dict(re.findall(r'name="([^"]+)"\r\n\r\n(.*?)\r\n--', raw, re.S))
                     body = json.dumps({'msg_subject': fields.get('Subjectline', ''),
@@ -91,6 +94,8 @@ class FakePat:
                 if fake.fail:
                     return self._reply(500, b'pat: simulated failure')
                 if self.path.startswith('/api/form'):
+                    if not self._cookie():
+                        return self._reply(400, b'missing forminstance key')
                     fake.forms[self._cookie()] = raw
                     from urllib.parse import unquote_plus
                     fake.form_paths.append(unquote_plus(self.path))

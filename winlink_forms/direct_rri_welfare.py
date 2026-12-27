@@ -123,7 +123,9 @@ def _pat_request(req, timeout):
 
 
 def _pat_post_form_submission(template_rel_path, form_fields, forminstance):
-    qs = parse.urlencode({'template': template_rel_path})
+    # 26 Dec 2026: Pat 1.1.0 (6 Dec 2026) takes the form's key from the address (and, for the outbox, from a
+    # form field); Pat 1.0.1 and older take it from the cookie.  Both are sent, so either Pat works.
+    qs = parse.urlencode({'template': template_rel_path, 'forminstance': forminstance})
     url = f"{current_app.config['PAT_BASE_URL']}/api/form?{qs}"
     payload, content_type = _encode_multipart_formdata(form_fields, files=[])
     req = request.Request(
@@ -140,7 +142,8 @@ def _pat_post_form_submission(template_rel_path, form_fields, forminstance):
 
 
 def _pat_get_built_form_message(forminstance):
-    url = f"{current_app.config['PAT_BASE_URL']}/api/form"
+    qs = parse.urlencode({'forminstance': forminstance})
+    url = f"{current_app.config['PAT_BASE_URL']}/api/form?{qs}"
     req = request.Request(
         url,
         headers={
@@ -182,6 +185,7 @@ def _post_to_pat_outbox_from_form(to_addr, forminstance, subject, body, attachme
         'subject': subject or '<No subject>',
         'body': body or '<No message body>',
         'date': datetime.utcnow().replace(microsecond=0).isoformat() + 'Z',
+        'forminstance': forminstance,
     }
     files = [
         ('files', filename, content, 'application/xml')
