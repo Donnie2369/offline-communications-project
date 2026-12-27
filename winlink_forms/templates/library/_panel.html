@@ -405,8 +405,10 @@
       <script>
         (function () {
           // Website or YouTube: show that kind's boxes; hidden boxes are switched off so they are not sent or required.
+          var ytBox = document.getElementById('zimKindYt');
+          if (!ytBox) { return; }          // operators don't see this form
           function show() {
-            var yt = document.getElementById('zimKindYt').checked;
+            var yt = ytBox.checked;
             document.querySelectorAll('#zimCard .zim-yt, #zimCard .zim-web').forEach(function (el) {
               var mine = el.classList.contains('zim-yt') === yt;
               el.hidden = !mine;

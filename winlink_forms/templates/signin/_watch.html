@@ -32,6 +32,16 @@
   function shown() { return box.style.display === 'flex'; }
   function show(v) { box.style.display = v ? 'flex' : 'none'; }
   function out() { location.href = {{ url_for('logout')|tojson }}; }
+  // Another tab may be in use: ask the server when the sign-in really ends, before warning or signing out.
+  var asking = false;
+  function ask(then) {
+    if (asking) { return; }
+    asking = true;
+    fetch({{ url_for('signin.when')|tojson }}, {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { if (!r.ok) { throw 0; } return r.json(); })
+      .then(function (a) { asking = false; skew = a.now * 1000 - Date.now(); then(a); })
+      .catch(function () { asking = false; out(); });
+  }
   function post(url, body) {
     return fetch(url, {method: 'POST', credentials: 'same-origin', body: body || new FormData()})
       .then(function (r) { if (r.status === 401) out(); return r.json(); });
@@ -49,8 +59,15 @@
     });
     setInterval(function () {
       var rest = idle - (now() - last);
-      if (rest <= 0) return out();
-      if (rest <= warn) { show(true); left.textContent = Math.ceil(rest / 1000); }
+      if (rest > warn) { return; }
+      if (shown() && rest > 0) { left.textContent = Math.ceil(rest / 1000); return; }
+      ask(function (a) {
+        var there = (a.out_at - 15) * 1000 - idle;            // the last time anyone did something, in any tab
+        if (there > last) { last = pinged = there; }
+        rest = idle - (now() - last);
+        if (rest <= 0) { return out(); }
+        show(rest <= warn); left.textContent = Math.ceil(rest / 1000);
+      });
     }, 1000);
   } else {
     var reauth = {{ d.reauth_at }} * 1000, grace = {{ d.out_at - d.reauth_at }} * 1000;
@@ -64,11 +81,16 @@
     });
     setInterval(function () {
       var t = now();
-      if (t >= reauth + grace) return out();
-      if (t >= reauth) {
+      if (t < reauth) { return; }
+      if (shown() && t < reauth + grace) { left.textContent = Math.ceil((reauth + grace - t) / 60000) + ' minutes'; return; }
+      ask(function (a) {
+        reauth = a.reauth_at * 1000;                          // the password may have been typed in another tab
+        t = now();
+        if (t < reauth) { return show(false); }
+        if (t >= reauth + grace) { return out(); }
         if (!shown()) { show(true); form.password.focus(); }
         left.textContent = Math.ceil((reauth + grace - t) / 60000) + ' minutes';
-      }
+      });
     }, 1000);
   }
 })();

@@ -11,6 +11,10 @@ in plain words, newest version first. The version heading must match `winlink_fo
 - Fixed: the served agency sign-in goes on to the forms, not to the website's front page.
 - Changed: if a form can't be saved, the page says plainly that nothing was sent and what was typed is still there.
 - Changed: the Winlink (Pat) card says when the call sign from setup is already in use.
+- Fixed: with two Manager tabs open, the unused one could sign the person out of both. It now asks the server first.
+- Fixed: pressing a button after being signed out led to "Method Not Allowed" after signing in again. The Manager opens now, and says the button has to be pressed again.
+- Fixed: 37 pictures in the Manager's User Guide did not show (the wiring drawings and the Raspberry Pi screens).
+- Fixed: the Backup card no longer offers a laptop backup helper that isn't on the server, and an old rule no longer refuses some library pages and File Browser folders.
 - Fixed: Open Pat's mailbox (General, Winlink card) opens Pat's page again, with its messages. It ended at "Page not found".
 - Fixed: after an update, File Browser's page could answer "404" until the server was restarted. The health check puts it right by itself and now looks at File Browser's page. Messages were not affected.
 
