@@ -23,5 +23,5 @@
   {"id": "device-kinds-20261225", "since": "2026.12.25.1", "tab": "system", "card": "backupCard", "who": "admin", "text": "Network device settings are sorted by what the device does (switch, access point, router); give each one a name."},
   {"id": "copy-changed-20261225", "since": "2026.12.25.1", "tab": "wiki", "card": "copyFromCard", "who": "admin", "text": "Files that changed on the other station since Look are copied as they are now, and Everything not here yet stays ticked."},
   {"id": "no-code-updates-20261227", "since": "2026.12.27.1", "tab": "system", "card": "updateCard", "who": "admin", "text": "Stable and Field Test updates need no join code. Choose which one this station takes here."},
-  {"id": "pat-callsign-20261227", "since": "2026.12.27.1", "tab": "general", "card": "patCard", "who": "admin", "text": "Check that your call sign is typed here. Sending by Pat (radio) needs one, and none is filled in for you any more."}
+  {"id": "pat-callsign-20261227", "since": "2026.12.27.1", "tab": "general", "card": "patCard", "who": "admin", "text": "Sending by Pat (radio) needs a call sign. A gray one in the box is the one from setup and is already in use; if it says NOCALL, type yours."}
 ]

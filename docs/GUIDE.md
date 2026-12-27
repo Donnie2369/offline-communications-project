@@ -1117,7 +1117,7 @@ The badge at the top right says how Pat is doing, in one glance:
 
 | On this card | This field is used to fill in | What to put |
 |---|---|---|
-| **Call sign** | Every radiogram, as the **station of origin**; the whole-event ICS-309's **From**, **Operator Name** and **Station ID**; the stick's README. Left blank, radiograms say **NOCALL** (the default until the NTS says otherwise) and the radio operator who sends them puts in their own. Under it: the call sign Pat itself sends as (set in Pat's own settings). | 3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like `KJ6TTN/P`). 13 at most. |
+| **Call sign** | Every radiogram, as the **station of origin**; the whole-event ICS-309's **From**, **Operator Name** and **Station ID**; the stick's README. A gray call sign in the box is the one given at setup, and is used as it is. With none there either, radiograms say **NOCALL** (the default until the NTS says otherwise) and the radio operator who sends them puts in their own. Under it: the call sign Pat itself sends as (set in Pat's own settings). | 3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like `KJ6TTN/P`). 13 at most. |
 | Tactical call (admin) | A functional Winlink address set up for this shelter (like `SHELTER1`), rather than an individual's account. Pat collects mail sent to it, so a radio operator can connect under that name. Saving it restarts Pat (about 15 seconds). Under it: where public messages and batch files are addressed (FORMSERVER). | 3 to 12 letters and numbers, no spaces; a hyphen is allowed in the middle (like `SIMI-SHELTER`). Optional. |
 
 Each card saves only its own boxes: saving This site never changes the call sign, and saving this card never changes the location.
@@ -1128,7 +1128,7 @@ Shown instead of the Winlink (Pat) card on a USB-stick-only kit (no Pat there). 
 
 | On this card | This field is used to fill in | What to put |
 |---|---|---|
-| **Call sign** | Every radiogram, as the **station of origin**; the whole-event ICS-309's **From**, **Operator Name** and **Station ID**; the stick's README. Left blank, radiograms say **NOCALL** and the radio operator who sends them puts in their own. | 3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like `KJ6TTN/P`). 13 at most. |
+| **Call sign** | Every radiogram, as the **station of origin**; the whole-event ICS-309's **From**, **Operator Name** and **Station ID**; the stick's README. A gray call sign in the box is the one given at setup, and is used as it is. With none there either, radiograms say **NOCALL** and the radio operator who sends them puts in their own. | 3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like `KJ6TTN/P`). 13 at most. |
 | **Save** | Saves the call sign. Messages already filed keep the call sign they were filed under. | After typing it. |
 
 There is no tactical call and no Pat badge on this kit: messages leave by USB stick.
@@ -2040,7 +2040,7 @@ Admins only. Fill in **User name** (2 to 32 letters, numbers, dot, dash or under
 
 #### Served agency sign-in
 
-In the folded **Served agency list** on this tab. Agency staff open the forms from any Wi-Fi or the internet and sign in with name, agency and ID number (no password; it lasts 12 hours). It opens only the forms, not the Manager.
+In the folded **Served agency list** on this tab. Agency staff open the forms from any Wi-Fi or the internet and sign in with name, agency and ID number (no password; it lasts 12 hours). It opens only the forms, not the Manager. After signing in they land on the forms list, or on the form they asked for. When a form is sent, a box says **Your form is saved**; if it says **NOT SAVED**, nothing was sent and what they typed is still on the page.
 
 - **Agencies in the list:** the agencies people pick at the agency sign-in, one per line. "Other" with a box is always added. Admins change it and press **Save list**; operators see the list only. Most sites keep the standard list.
 - **Latest sign-ins:** the last sign-ins, with time, name, agency and ID number. "None yet." until the first.
@@ -2798,6 +2798,8 @@ More about each step: [Connecting two stations](#connecting-two-stations-no-inte
 | On a laptop, `https://<station>.local` opens the **other** station, or a page says "This is kj6ttn-gobox, not kj6ttn-trailer" | the laptop has cables to **two kits**: both use the same numbers (192.168.223.1) | One kit cable on the laptop at a time. To reach two stations at once, use their link addresses over LAN 1 (each station's Share card or Network ports card shows it). |
 | The laptop shows the **welcome page** instead of the Manager | it joined the public Wi-Fi (Info or Calls + Info) | Operators use the **Ops** Wi-Fi, or a cable in the switch's **service port** (the devices network). Never the public Wi-Fi names. |
 | The Updates card shows no Install now, only a few lines | there is no newer version, or the station couldn't ask (the card says which) | With internet: press **Check now**. A station older than the release after 2026.12.25 still needs a join code (**Hub** card) for this one update. With none: **Update from another station** (Updates card), or an install stick and `update-server`. |
+| An agency form says "Error saving check-in to server" or "Error saving form to server" | versions from 24 November 2026 up to 2026.12.27.2 refused every served agency form (nothing was saved). Public messages were not affected | Update this station, then fill in the form again |
+| After the served agency sign-in, the website's front page opens, not the forms | 2026.12.27.2 and older; the sign-in did work | Press **Served agency forms** in the menu again. Fixed in later versions |
 | A visitor sees "We could not send your message just now" | Pat refused the message or isn't running. Sent Messages and Message numbers show Pat's own reason. "missing forminstance key" is an older release with Pat 1.1.0: update this station | Until it is fixed: General › **Send messages by** › **USB stick**. Then open the message's **Edit** and send it again |
 | Updated, but the restart after it didn't happen | the update could not ask for it; the Updates card says why | Restart from the Restart card. Type `bash setup/setup.sh host` once at the server if it says it may not write in the restart folder |
 | Install now stops at once: "can't read this station's hub key" | the Manager saved the key as root when the station joined (2026.12.23 and older) | Since 2026.12.24 the station puts it right by itself at its next start. On an older version, type once: `sudo chown kj6ttn ~/docker/auxcomm/data/forms/submissions/manager/hub/station.key`. |
