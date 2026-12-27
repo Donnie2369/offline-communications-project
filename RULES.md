@@ -28,6 +28,12 @@ It is for people working on the code; running a station needs none of it.
   Too slow for every daily commit (`--quick` skips the links, about a minute). A licence change means updating
   `THIRD-PARTY-NOTICES.md` and the baseline together. Translate page voices are added only when their MODEL_CARD shows
   recordings, and any voice they were built on, free for any use.
+- **Messages must reach Pat before any release (26 Dec 2026).** Run `python3 setup/check-pat.py` (about 1 minute, needs
+  internet). It hands a made-up message to the real Pat programs, the newest and the one before. It must end in PASS
+  before Field Test, R&D or Stable goes out. The link and version check above can't see this: Pat 1.1.0 was there,
+  current and under the same licence, and refused every message.
+- **No outside program goes to stations untried (26 Dec 2026).** Each one is named with a fixed version that ran on
+  one of our own stations, never `latest`. A newer version is a change like any other: tried first, then released.
 - **Commits are the owner's (4 Nov 2026).** Author `Donnie2369 <Donnie2369@users.noreply.github.com>`
   (the owner's own commits); no co-author, session or tool lines in commit messages.
 - **No AI or tool names in shipped files (4 Nov 2026).** Code, screens, messages and docs never name an AI

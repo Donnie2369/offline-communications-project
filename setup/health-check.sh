@@ -104,6 +104,12 @@ if docker info >/dev/null 2>&1 && [ "$(envv KIT_KIND)" != usb ]; then
             FAIL "Pat has no form templates: served-agency forms will fail (docker compose up -d pat)"
     fi
 fi
+# 26 Dec 2026: hand Pat a made-up form the way a real message goes (nothing is queued or sent).  Pat 1.1.0 changed
+# this and refused every message, with everything above still OK.
+if docker info >/dev/null 2>&1 && [ "$(envv KIT_KIND)" != usb ] && [ "$nt" -gt 0 ]; then
+    if pc="$(timeout 60 docker exec winlink-forms python3 pat_check.py 2>&1 | tail -1; exit "${PIPESTATUS[0]}")"; then OK "$pc"
+    else FAIL "messages can't reach Pat: ${pc:-no answer} (until fixed: Manager > General > Send messages by > USB stick)"; fi
+fi
 # every website file shipped in site/info must be in the live website (data/info)
 if [ -d "$APP/site/info" ] && [ -d "$APP/data/info" ]; then
     # 3 Nov 2026: a USB-stick-only kit has no video player (media/), so its page is not expected there
