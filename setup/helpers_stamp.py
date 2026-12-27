@@ -23,7 +23,7 @@ import time
 
 # the files setup.sh host installs (folders under host/, and two single files); tests and caches left out
 FOLDERS = ('usb', 'usb-eject', 'usb-label', 'usb-light', 'timewatch', 'power', 'reset-admin', 'bootstick-writer',
-           'clocksave', 'chrony', 'journal', 'update', 'fairlog', 'upkeep', 'stationlink')
+           'clocksave', 'chrony', 'journal', 'update', 'fairlog', 'upkeep', 'stationlink', 'wifi-switch', 'sensors')
 FILES = ('setup/release_verify.py', 'winlink_forms/release-keys.pub')
 
 

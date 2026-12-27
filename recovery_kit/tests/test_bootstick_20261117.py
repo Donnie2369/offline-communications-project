@@ -134,7 +134,9 @@ st = run()
 check('no version from the Manager yet: waits, no error', st['state'] == 'waiting' and 'version' in st['note'], st)
 want(version=VER)
 st = run()
-check('not joined to the hub: waits and says to copy it by hand', st['state'] == 'waiting' and 'joined' in st['note'], st)
+check('not joined, an R&D image: waits, says a join code is needed, or to copy it by hand (26 Dec 2026)',
+      st['state'] == 'waiting' and 'join code' in st['note'] and 'by hand' in st['note'], st)
+check('... and it asked without a key', SEEN and 'Authorization' not in SEEN[-1][1], SEEN[-1:])
 json.dump({'station_id': 'st_0123456789abcdef', 'hub_url': 'https://hub.example'}, open(os.path.join(HUB, 'state.json'), 'w'))
 open(os.path.join(HUB, 'station.key'), 'w').write('k' * 64)
 
