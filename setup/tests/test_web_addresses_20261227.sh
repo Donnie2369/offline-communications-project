@@ -6,6 +6,10 @@ cd "$(dirname "$0")/../.."; bad=0
 ok() { printf '  ok   %s\n' "$1"; }; no() { printf '  FAIL %s\n' "$1"; bad=$((bad+1)); }
 if grep -nE '^\s*proxy_pass\s+http://' nginx/nginx.conf; then no "a program is named directly in nginx.conf (use: set \$x_upstream ...; proxy_pass \$x_upstream;)"
 else ok "every program in nginx.conf is looked up per request"; fi
+pat="$(sed -n '/location \/pat\/ {/,/^   }/p' nginx/nginx.conf)"
+for w in "proxy_redirect / /pat/;" "'\"/api/' '\"/pat/api/'" "'\"/ws\"'  '\"/pat/ws\"'"; do
+    case "$pat" in *"$w"*) ok "Pat's page is told where it lives: $w";; *) no "Pat's page: missing $w";; esac
+done
 T="$(mktemp -d)"; mkdir "$T/bin"
 cat > "$T/bin/docker" <<'D'
 #!/usr/bin/env bash
