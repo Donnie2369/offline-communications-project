@@ -26,8 +26,8 @@ the pieces are tested and installed. Written 21 Oct 2026. The services table is 
 | Service (container) | Image / built from | Data it uses | Notes |
 |---|---|---|---|
 | grav (grav) | `dsavell/grav:admin` | `./data/grav/backup`, `./data/grav/logs`, `./data/grav/user` |  |
-| kiwix-shelf-* (10 shelves) (kiwix_shelf_government) | `ghcr.io/kiwix/kiwix-serve:latest` | `./data/kiwix/government` | one per shelf: government, medical, self-reliance, reference, learning, entertainment, videos, faith, tech, stackoverflow |
-| filebrowser (filebrowser) | `hurlenko/filebrowser` | `./data/filebrowser/data`, `./data/filebrowser/settings.json`, `./data/filebrowser/filebrowser.db` |  |
+| kiwix-shelf-* (10 shelves) (kiwix_shelf_government) | `ghcr.io/kiwix/kiwix-serve:3.8.2` | `./data/kiwix/government` | one per shelf: government, medical, self-reliance, reference, learning, entertainment, videos, faith, tech, stackoverflow |
+| filebrowser (filebrowser) | `hurlenko/filebrowser:v2.63.23` | `./data/filebrowser/data`, `./data/filebrowser/settings.json`, `./data/filebrowser/filebrowser.db` |  |
 | forms (winlink-forms) | built: `winlink_forms/` | `./data/forms/submissions`, `./data/forms/Standard_Templates`, `./data/pat` |  |
 | forms_public (winlink-forms-public) | built: `winlink_forms_public/` | `./data/forms-public/submissions`, `./data/forms-public/Standard_Templates` |  |
 | library_helper (library-helper) | built: `winlink_forms/` | `./data/kiwix`, `./data/filebrowser/data`, `./data/info/data` |  |
@@ -40,14 +40,14 @@ the pieces are tested and installed. Written 21 Oct 2026. The services table is 
 | media (media) | built: `media/` | `./data/forms/submissions/manager/media`, `./data/info/media` |  |
 | netwatch (netwatch) | built: `netwatch/` | `./data/netwatch`, `./data/forms/submissions` |  |
 | captive (captive) | built: `winlink_forms/` | `./data/forms/submissions` |  |
-| pat (pat) | `docker.io/la5nta/pat:latest` | `./data/pat` |  |
-| certbot (certbot) | `certbot/dns-cloudflare` | `./data/letsencrypt`, `./data/certbot/cloudflare` |  |
+| pat (pat) | `docker.io/la5nta/pat:1.1.0` | `./data/pat` |  |
+| certbot (certbot) | `certbot/dns-cloudflare:v5.11.0` | `./data/letsencrypt`, `./data/certbot/cloudflare` |  |
 | translate (translate) | built: `media/` | `./data/forms/submissions/manager/media/models` |  |
-| libretranslate (libretranslate) | `libretranslate/libretranslate:latest` | - | profile: translator |
+| libretranslate (libretranslate) | `libretranslate/libretranslate:v1.10.0` | - | profile: translator |
 | nginx (nginx) | `nginx:1.31-alpine` | `./data/nginx/httproot`, `./data/nginx/nginx.conf`, `./data/nginx/.htpasswd` |  |
 | kit_dns (kit-dns) | built: `winlink_forms/` | - | kit only (docker-compose.kit.yml), profile: kitnet |
 | unifi-db (unifi-db) | `mongo:7.0` | `./data/unifi/db`, `./setup/unifi/init-mongo.sh` | kit only (docker-compose.kit.yml), profile: unifi |
-| unifi (unifi) | `lscr.io/linuxserver/unifi-network-application:latest` | `./data/unifi/config` | kit only (docker-compose.kit.yml), profile: unifi |
+| unifi (unifi) | `lscr.io/linuxserver/unifi-network-application:10.6.109-ls158` | `./data/unifi/config` | kit only (docker-compose.kit.yml), profile: unifi |
 
 ## How a request travels
 

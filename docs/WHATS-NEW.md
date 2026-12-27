@@ -8,7 +8,8 @@ in plain words, newest version first. The version heading must match `winlink_fo
 
 ## 2026.12.27.1
 - Fixed: messages reach Pat again. Pat 1.1.0 (6 December) changed how it takes a form and refused every public and served-agency message from stations that send by Pat. USB stick stations were not affected.
-- New: the health check hands Pat a test form and says if Pat refuses it. New installs get a Pat version that has been tried with this release.
+- New: the health check hands Pat a test form and says if Pat refuses it.
+- Changed: Pat, the library reader, File Browser, the translator, the certificate tool and the UniFi controller now come at a fixed version, the ones running on one of our stations, not whatever is newest that day. The first update downloads any of them that are missing.
 - New: no join code is needed for Stable or Field Test, to install or to update. Choose between them on the Updates card. R&D still needs a code; anyone can ask for one on the sign-up page.
 - Changed: a station with no call sign files messages as NOCALL, as setup says. It could file them as KJ6TTN. If your Call sign box (General, Winlink card) is empty, type yours after this update.
 - Changed: sending by Pat (radio) needs a call sign before it can be saved.
