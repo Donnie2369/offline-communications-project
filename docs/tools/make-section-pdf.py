@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a short PDF from one section of docs/GUIDE.md, with its pictures in line (6 Nov 2026).
 
-    python3 docs/tools/make-section-pdf.py "### Install with a join code" "**For the project team (owner):**" \
+    python3 docs/tools/make-section-pdf.py "### Install over the internet (Raspberry Pi or PC)" "**For the project team (owner):**" \
         "Raspberry Pi install with a join code" "Pi Install with a Join Code.pdf"
 
 Takes the text from the start marker up to (not including) the end marker, so a paragraph meant only for the

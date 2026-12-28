@@ -118,7 +118,19 @@ t('plain http is refused', 'not the project hub' in str(hubreq(hub_url='http://h
 t('a look-alike is refused', 'not the project hub' in str(hubreq(hub_url='https://hub.hamradiocomms.org.evil.example')))
 t('an unknown channel is refused', 'REFUSED' in str(hubreq(channel='stable&x=1')))
 t('a damaged station id is refused', 'REFUSED' in str(hubreq(station_id='st_1\r\nX: y')))
+# 26 Dec 2026: a station that has not joined: Stable or Field Test with no key; never R&D
+os.rename(os.path.join(hub, 'station.key'), os.path.join(hub, 'k'))
+w(os.path.join(hub, 'state.json'), json.dumps({'last_report': 'x', 'open_channel': 'test'}))
+t('not joined: Field Test, no key sent', uf.hub_request(hub) == ('https://hub.hamradiocomms.org/api/v1/release?channel=test', {'User-Agent': 'offline-comms-station'}))
+w(os.path.join(hub, 'state.json'), json.dumps({'open_channel': 'rd'}))
+try:
+    res = uf.hub_request(hub)
+except uf.Refused as e:
+    res = str(e)
+t('not joined: R&D is refused', 'needs a join code' in str(res), res)
 os.remove(os.path.join(hub, 'state.json'))
+t('never been online: Stable', uf.hub_request(hub)[0].endswith('channel=stable'))
+os.rename(os.path.join(hub, 'k'), os.path.join(hub, 'station.key'))
 os.symlink(os.path.join(work, 'victim.txt'), os.path.join(hub, 'state.json'))
 try:
     uf.hub_request(hub)

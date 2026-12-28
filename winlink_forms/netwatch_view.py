@@ -244,6 +244,19 @@ def wifi_never_set(wifi: Dict) -> bool:
     return not wifi.get('ok') and any(w in str(wifi.get('error', '')) for w in WIFI_NEVER_SET)
 
 
+def temp_parts(status: Dict, unit: str) -> List[Dict]:
+    """25 Dec 2026: each part's temperature now, its highest today (UTC) and its own limit, for the health card."""
+    show = (lambda c: '%.0f °F' % to_f(c)) if unit == 'imperial' else (lambda c: '%.0f °C' % c)
+    out = []
+    for name, r in sorted((status.get('sensors') or {}).items(), key=lambda kv: (kv[0] != 'processor', kv[0])):
+        try:
+            out.append({'name': name, 'now': show(r['c']), 'peak': show((status.get('temp_peaks') or {}).get(name, r['c'])),
+                        'limit': show(r['limit']) if r.get('limit') else ''})
+        except (TypeError, KeyError, ValueError):
+            continue
+    return out
+
+
 def summary() -> Dict:
     status = _json('status.json')
     unit = units()
@@ -299,6 +312,7 @@ def summary() -> Dict:
         'internet': status.get('internet'), 'cert_days': status.get('cert_days'),
         'hottest': (to_f(hottest) if unit == 'imperial' else hottest) if hottest is not None else None,
         'temp_unit': 'F' if unit == 'imperial' else 'C',
+        'parts': temp_parts(status, unit),
         'temp_chart_2h': temp_chart(2, unit), 'temp_chart_24h': temp_chart(24, unit),
         'units': unit,
         'disk_free': disk.get('free'), 'disk_total': disk.get('total'),

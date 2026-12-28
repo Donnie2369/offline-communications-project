@@ -144,7 +144,10 @@ SETUP_ANSWER_weather=no run weather
 SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=2 SETUP_ANSWER_omada=yes run network
 check "ap: Omada runs the Omada controller, not UniFi" bash -c 'grep -q "^AP_TYPE=omada" "$0/.env" && grep -q "^COMPOSE_PROFILES=kitnet,omada$" "$0/.env"' "$A"
 SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=4 run network
-check "ap: a basic access point gets the warning and no controller" bash -c 'grep -q "^COMPOSE_PROFILES=kitnet$" "$0/.env" && grep -q "WARNING: with no VLANs" "$1"' "$A" "$T/out.txt"
+check "ap: a basic access point: operators only unless told otherwise, and no controller" bash -c 'grep -q "^COMPOSE_PROFILES=kitnet$" "$0/.env" && grep -q "^AP_BASIC_USE=operators" "$0/.env" && grep -q "Never let the public use it on an ordinary port" "$1"' "$A" "$T/out.txt"
+SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=4 SETUP_ANSWER_ap_basic=2 run network
+check "ap: a basic one for the public: the switch port setting is printed" bash -c 'grep -q "^AP_BASIC_USE=public" "$0/.env" && grep -q "untagged VLAN 20 (PVID 20)" "$1"' "$A" "$T/out.txt"
+check "ap: what can not work offline is said before the choice" grep -q 'Not for a kit with no internet: eero' "$T/out.txt"
 SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=1 SETUP_ANSWER_unifi=yes run network
 check "ap: UniFi is still the default path" bash -c 'grep -q "^AP_TYPE=unifi" "$0/.env" && grep -q "^COMPOSE_PROFILES=kitnet,unifi$" "$0/.env"' "$A"
 check "ap: every page has a name line" bash -c 'for f in "$0"/docs/ap/*.md; do grep -q "^name: " "$f" || exit 1; done' "$A"
@@ -152,7 +155,7 @@ check "ap: every page has a name line" bash -c 'for f in "$0"/docs/ap/*.md; do g
 # 21 Nov 2026: this computer's own Wi-Fi (a Pi's) as the info network, no access point
 (cd "$A" && SETUP_WIFI_IF=wlan0 SETUP_OS_RELEASE="$T/os-ubuntu" SETUP_ANSWER_network_mode=2 SETUP_ANSWER_network_apply=yes SETUP_ANSWER_wifi_builtin=yes timeout 60 bash setup/setup.sh network < /dev/null > "$T/out.txt" 2>&1)
 check "wifi: offered when the computer has its own Wi-Fi" grep -q 'This computer has its own Wi-Fi (wlan0)' "$T/out.txt"
-check "wifi: the default name is shown, no access point question" bash -c 'grep -q "KJ6TTN Pi Info (no internet)" "$0" && ! grep -q "Which Wi-Fi access point" "$0"' "$T/out.txt"
+check "wifi: the default name is shown, no access point question" bash -c 'grep -q "Shelter Info (no internet)" "$0" && ! grep -q "Which Wi-Fi access point" "$0"' "$T/out.txt"
 check "wifi: settings say which Wi-Fi; the monitor counts from the address list" bash -c 'grep -q "^KIT_WIFI_IF=wlan0$" "$0/.env" && grep -q "^AP_TYPE=other$" "$0/.env" && grep -q "^WIFI_COUNTRY=US$" "$0/.env" && grep -q "^COMPOSE_PROFILES=kitnet$" "$0/.env"' "$A"
 check "wifi: the setup page for it is named" grep -q 'docs/ap/6-builtin.md' "$T/out.txt"
 SETUP_ANSWER_network_apply=yes SETUP_ANSWER_ap_type=1 SETUP_ANSWER_unifi=yes run network
@@ -162,7 +165,7 @@ d2="$T/patfw"; python3 "$A/setup/kit_network.py" write "$d2" --lan1 enp1s0 --lan
 check "pat p2p: the kit firewall refuses 8774 from LAN 1" bash -c 'f="$0/usr/local/sbin/kj6ttn-kit-firewall"; sh -n "$f" && grep -q "^L1=enp1s0$" "$f" && grep -q "KJ6TTN-FWD -i \$L1 -p tcp -m conntrack --ctstate DNAT --ctorigdstport 8774 -j DROP" "$f"' "$d2"
 check "pat p2p: on a kit 8774 is on the network only with the kit firewall (KIT_PAT_P2P), localhost otherwise and on the main station" bash -c 'grep -q "PAT_P2P_BIND:-\${KIT_PAT_P2P:-127.0.0.1}}:8774:8774" "$0/docker-compose.kit.yml" && grep -q "PAT_P2P_BIND:-127.0.0.1}:8774:8774" "$0/docker-compose.yml" && python3 "$0/setup/kit_network.py" env | grep -qx KIT_PAT_P2P=0.0.0.0 && python3 "$0/setup/kit_network.py" env --mode wifi --wifi wlan0 | grep -qx KIT_PAT_P2P=127.0.0.1' "$A"
 d="$T/wififiles"; python3 "$A/setup/kit_network.py" write "$d" --lan1 none --lan2 eth0 --wifi wlan0 >/dev/null 2>&1
-check "wifi files: hostapd makes an open Wi-Fi with the default name, phones kept apart" bash -c 'f="$0/etc/kj6ttn/hostapd-wifi.conf"; grep -q "^interface=wlan0$" "$f" && grep -q "^ssid=KJ6TTN Pi Info (no internet)$" "$f" && grep -q "^ap_isolate=1$" "$f" && grep -q "^country_code=US$" "$f" && ! grep -q "^wpa=" "$f"' "$d"
+check "wifi files: hostapd makes an open Wi-Fi with the default name, phones kept apart" bash -c 'f="$0/etc/kj6ttn/hostapd-wifi.conf"; grep -q "^interface=wlan0$" "$f" && grep -q "^ssid=Shelter Info (no internet)$" "$f" && grep -q "^ap_isolate=1$" "$f" && grep -q "^country_code=US$" "$f" && ! grep -q "^wpa=" "$f"' "$d"
 check "wifi files: the Wi-Fi gets the info network address" grep -q '^Address=192.168.212.1/22$' "$d/etc/systemd/network/60-kj6ttn-wifi.network"
 check "wifi files: no info VLAN (the Wi-Fi has its address), netplan still valid" bash -c '! grep -q "kit-info" "$0/etc/netplan/60-kj6ttn-kit.yaml" && grep -q "kit-ops" "$0/etc/netplan/60-kj6ttn-kit.yaml" && python3 -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" "$0/etc/netplan/60-kj6ttn-kit.yaml"' "$d"
 check "wifi files: addresses handed out on the Wi-Fi; no pop-up API hint with the kit's own certificate" bash -c 'f="$0/etc/kj6ttn/dnsmasq-dhcp.conf"; grep -q "^interface=wlan0$" "$f" && grep -q "^dhcp-range=set:info,192.168.212.20,192.168.215.250" "$f" && ! grep -q "^dhcp-option=tag:info,114," "$f" && grep -q "tag:info,option:dns-server,192.168.208.83" "$f"' "$d"

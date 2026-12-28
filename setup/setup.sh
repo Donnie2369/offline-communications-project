@@ -674,7 +674,9 @@ start_settings() {  # the website, info pages, forms library and web server sett
         else
             # 23 Dec 2026: never the web server settings from another station (an older kit-settings file may
             # still hold them); this station starts from the repository's copy, below.
-            mkdir -p "$d" && tar xzf "$f" -C "$d" --skip-old-files --exclude=nginx/nginx.conf && note "Unpacked."
+            mkdir -p "$d" && tar xzf "$f" -C "$d" --skip-old-files --exclude=nginx/nginx.conf \
+                --exclude='grav/user/pages/01.current-events/*' --exclude='grav/user/pages/*communications-plan' &&
+                note "Unpacked."
         fi
     else
         echo
@@ -683,6 +685,16 @@ start_settings() {  # the website, info pages, forms library and web server sett
         mkdir -p "$d/grav/user" "$d/info" "$d/nginx"
         cp -rn "$APP/site/grav-user/." "$d/grav/user/" 2>/dev/null
         cp -rn "$APP/site/info/." "$d/info/" 2>/dev/null
+    fi
+    # 25 Dec 2026: another station's event and posts never come along (the Trailer showed the go box's); a new station
+    # starts with the standard, empty Current Event page.  A station that has one keeps it.
+    if [ -d "$d/grav/user/pages" ] && [ ! -f "$d/grav/user/pages/01.current-events/modular.md" ]; then
+        mkdir -p "$d/grav/user/pages/01.current-events"
+        cp "$APP/site/grav-user/pages/01.current-events/modular.md" "$d/grav/user/pages/01.current-events/modular.md" 2>/dev/null
+    fi
+    # 26 Dec 2026: the same for the communications plan: it holds the other station's call sign, position and channels.
+    if [ -d "$d/grav/user/pages" ] && ! ls -d "$d"/grav/user/pages/*communications-plan >/dev/null 2>&1; then
+        cp -r "$APP/site/grav-user/pages/05.current-aux-comm-communications-plan" "$d/grav/user/pages/" 2>/dev/null
     fi
     mkdir -p "$d/nginx"
     [ -f "$d/nginx/nginx.conf" ] || cp "$APP/nginx/nginx.conf" "$d/nginx/nginx.conf"
@@ -1114,10 +1126,10 @@ q_network_wifi_only() {
         sudo systemctl disable --now hostapd >/dev/null 2>&1 || true   # ours runs it (kj6ttn-kit-wifi), not the system's
     fi
     local cur; cur="$(sed -n 's/^ssid=//p' /etc/kj6ttn/hostapd-wifi.conf 2>/dev/null)"
-    ssid="$(ask_text wifi_name "   Wi-Fi name (up to 32 characters)" "${SETUP_WIFI_NAME:-${cur:-KJ6TTN Pi Info (no internet)}}")"
+    ssid="$(ask_text wifi_name "   Wi-Fi name (up to 32 characters)" "${SETUP_WIFI_NAME:-${cur:-Shelter Info (no internet)}}")"
     while ! python3 -c 'import sys; s=sys.argv[1]; sys.exit(0 if 0 < len(s.encode()) <= 32 else 1)' "$ssid"; do
         note "That name is $(printf '%s' "$ssid" | wc -c) characters; the most is 32."
-        ssid="$(ask_text wifi_name_again "   Wi-Fi name (up to 32 characters)" "KJ6TTN Pi Info (no internet)")"
+        ssid="$(ask_text wifi_name_again "   Wi-Fi name (up to 32 characters)" "Shelter Info (no internet)")"
     done
     country="${SETUP_WIFI_COUNTRY:-$(get_env WIFI_COUNTRY)}"; country="${country:-US}"
     args=(--mode wifi --wifi "$wl" --ssid "$ssid" --country "$country")
@@ -1349,10 +1361,11 @@ for a in sys.stdin.read().split():
                 fi
                 sudo systemctl disable --now hostapd >/dev/null 2>&1 || true   # ours runs it (kj6ttn-kit-wifi), not Ubuntu's
             fi
-            ssid="$(ask_text wifi_name "   Wi-Fi name (up to 32 characters)" "${SETUP_WIFI_NAME:-KJ6TTN Pi Info (no internet)}")"
+            local cur; cur="$(sed -n 's/^ssid=//p' /etc/kj6ttn/hostapd-wifi.conf 2>/dev/null)"   # 26 Dec 2026: a name already set is kept
+            ssid="$(ask_text wifi_name "   Wi-Fi name (up to 32 characters)" "${SETUP_WIFI_NAME:-${cur:-Shelter Info (no internet)}}")"
             while ! python3 -c 'import sys; s=sys.argv[1]; sys.exit(0 if 0 < len(s.encode()) <= 32 else 1)' "$ssid"; do
                 note "That name is $(printf '%s' "$ssid" | wc -c) characters; the most is 32."
-                ssid="$(ask_text wifi_name_again "   Wi-Fi name (up to 32 characters)" "KJ6TTN Pi Info (no internet)")"
+                ssid="$(ask_text wifi_name_again "   Wi-Fi name (up to 32 characters)" "Shelter Info (no internet)")"
             done
             country="${SETUP_WIFI_COUNTRY:-$(get_env WIFI_COUNTRY)}"; country="${country:-US}"
             wifi="$wl"; wifi_args=(--wifi "$wl" --ssid "$ssid" --country "$country")
@@ -1463,6 +1476,9 @@ for a in sys.stdin.read().split():
         i=$((i+1)); note "  $i  $(sed -n 's/^name: //p' "$f")"
         [ "$(basename "$f" .md | cut -d- -f2-)" = "$cur_ap" ] && pick="$i"
     done
+    # 25 Dec 2026: what can't work, said before the choice (docs/ap/3-other-vlan.md has the list and why)
+    note "Not for a kit with no internet: eero, Google/Nest, TP-Link Deco, Aruba Instant On, Meraki, EnGenius Cloud."
+    note "Never plug a 24 V device (some older or outdoor access points and antennas) into the kit's PoE switch."
     pick="$(ask_text ap_type "   Number" "${pick:-1}")"
     case "$pick" in ''|*[!0-9]*) pick=1;; esac
     [ "$pick" -ge 1 ] && [ "$pick" -le ${#aps[@]} ] || pick=1
@@ -1483,12 +1499,26 @@ for a in sys.stdin.read().split():
     case "$ap" in
         unifi) u="$(ask_yn unifi "Run the UniFi controller here for the kit's UniFi access point?" yes)";;
         omada) if [ "$(ask_yn omada "Run the Omada controller here (not yet tried on hardware)?" yes)" = yes ]; then
-                   profiles=kitnet,omada; mkdir -p "$APP/data/omada/data" "$APP/data/omada/logs"
+                   profiles=kitnet,omada; mkdir -p "$APP/data/omada6/data" "$APP/data/omada6/logs"
+                   # its database needs AVX (Intel, AMD) or armv8.2 (a Pi 5; not a Pi 4)
+                   grep -qwE 'avx|asimdhp' /proc/cpuinfo 2>/dev/null ||
+                       note "WARNING: this computer's processor is too old for the Omada controller. Set the access point up in its own web page instead (docs/ap/2-omada.md)."
                    note "Omada controller: https://192.168.223.1:8043 from a laptop on the kit switch, once started (2-5 minutes)."
                fi;;
         none)  note "No Wi-Fi: laptops plug into $( [ "$lan1" = none ] && echo "its one port" || echo "LAN 2"), or a plain switch on it.";;
-        basic) note "WARNING: with no VLANs everyone on that Wi-Fi lands on the devices network, which reaches the"
-               note "whole server. Use it for operators only (with a password); see docs/ap/4-basic.md.";;
+        basic) note "One Wi-Fi name can serve one kind of user. Which one is set by the switch port it is plugged into:"
+               note "  1  Operators only, with a password: any ordinary port on the kit switch (the devices network)."
+               note "  2  The public: a managed switch port set to VLAN 20 only (untagged). Not tried on a kit yet."
+               note "Never let the public use it on an ordinary port: they could reach the whole server."
+               if [ "$(ask_text ap_basic "   Number" "$( [ "$(get_env AP_BASIC_USE)" = public ] && echo 2 || echo 1)")" = 2 ]; then
+                   set_env AP_BASIC_USE public
+                   note "Set the access point's switch port to: untagged VLAN 20 (PVID 20), no other VLANs."
+                   note "In the access point: one open name, access point (bridge) mode, its own DHCP off, a strong admin password."
+               else
+                   set_env AP_BASIC_USE operators
+                   note "In the access point: a WPA2/WPA3 password, access point (bridge) mode, its own DHCP off."
+               fi
+               note "Steps and checks: docs/ap/4-basic.md.";;
         *)     note "No controller needed: set the 3 Wi-Fi names and VLANs in the access point's own app.";;
     esac
     if [ "$u" = yes ]; then
@@ -1686,6 +1716,8 @@ q_host() {  # the pieces that run on Ubuntu itself, outside Docker (2026-10-21; 
     install -D -m 644 "$APP/host/chrony/chrony.conf" "$stage/etc/chrony/chrony.conf"
     # 12 Nov 2026: the system's own log kept on the drive (capped at 200 MB), so a drop-out leaves a record
     install -D -m 644 "$APP/host/journal/50-kj6ttn-journal.conf" "$stage/etc/systemd/journald.conf.d/50-kj6ttn-journal.conf"
+    # 26 Dec 2026: SATA drives' temperatures on the Manager
+    install -D -m 644 "$APP/host/sensors/kj6ttn-drivetemp.conf" "$stage/etc/modules-load.d/kj6ttn-drivetemp.conf"
     local light_units=; [ -f "$stage/usr/local/lib/kj6ttn/kj6ttn-usb-light" ] && light_units="$APP/host/usb-light/systemd/kj6ttn-usb-light.service"
     # 7 Nov 2026: Install now on the Manager's Updates card (setup/hub-update.sh, run as this user)
     for f in "$APP"/host/usb-eject/systemd/* "$APP"/host/usb-label/systemd/* $light_units "$APP"/host/timewatch/systemd/* "$APP"/host/power/systemd/* "$APP"/host/wifi-switch/systemd/* "$APP"/host/clocksave/systemd/* "$APP"/host/update/systemd/* "$APP"/host/bootstick-writer/systemd/* "$APP"/host/upkeep/systemd/* "$APP"/host/stationlink/systemd/*; do
@@ -1729,6 +1761,7 @@ q_host() {  # the pieces that run on Ubuntu itself, outside Docker (2026-10-21; 
         sudo install -D -m "$(stat -c %a "$stage/$f")" "$stage/$f" "/$f"
     done
     sudo udevadm control --reload 2>/dev/null
+    sudo modprobe drivetemp 2>/dev/null || true      # now, not only after the next restart
     # 24 Nov 2026 (USB security finding F): USB drives in the Linux ext4 format are no longer opened by themselves.
     # Backup drives already in use in that format are kept working: each one open now (it carries the backup
     # set's tag) goes on a root-owned list the stick opener reads.  Nothing else is added.
@@ -1752,6 +1785,8 @@ q_host() {  # the pieces that run on Ubuntu itself, outside Docker (2026-10-21; 
         sudo mkdir -p "$data/forms/submissions/manager/usb" "$data/forms/submissions/manager/time/requests" "$data/info/time"
     sudo systemctl enable --now kj6ttn-usb-eject.path kj6ttn-usb-label.path >/dev/null 2>&1
     mkdir -p "$data/forms/submissions/manager/power/requests" 2>/dev/null || sudo mkdir -p "$data/forms/submissions/manager/power/requests"
+    # 26 Dec 2026: an update asks for its restart here as this user; made by root, it could not (the QTH, 25 Dec)
+    [ -O "$data/forms/submissions/manager/power/requests" ] || sudo chown "$(id -u):$(id -g)" "$data/forms/submissions/manager/power/requests"
     echo "installed $(date -u +%Y-%m-%dT%H:%M:%SZ) by setup.sh host; update-safe" | sudo tee "$data/forms/submissions/manager/power/helper.txt" >/dev/null
     sudo systemctl enable --now kj6ttn-power.path kj6ttn-power.timer >/dev/null 2>&1
     mkdir -p "$data/forms/submissions/manager/wifi/requests" 2>/dev/null || sudo mkdir -p "$data/forms/submissions/manager/wifi/requests"

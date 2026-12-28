@@ -28,9 +28,11 @@ import urllib.error
 from typing import Dict, List, Optional
 
 import library_shared as shared
+import sensors
 import station_copy as sc
 
 STATUS_EVERY = 2.0
+TEMPS_EVERY = 60.0          # seconds between temperature readings during a copy (25 Dec 2026)
 
 
 COPY_PART = '.from-station.part'      # what a file is called while it arrives (never the library download's ".part")
@@ -72,6 +74,8 @@ class Helper:
         self.worker: Optional[threading.Thread] = None
         self.status: Dict = {'state': 'idle'}
         self._last_write = 0.0
+        self._last_temps = 0.0
+        self.sizes: Dict = {}         # (part, file) -> the size it really has on the other station now
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------------ status
@@ -106,6 +110,23 @@ class Helper:
         except Exception:
             reserve = shared.message_reserve(path)
         return {'free': free, 'reserve': reserve, 'room': max(0, free - reserve)}
+
+    def temps(self, start: bool = False) -> None:
+        """25 Dec 2026: this station's temperatures during a copy (a long one works the drives hard): at the start, the
+        highest since, and now.  A look at most once a minute; a computer that shows no temperatures shows none."""
+        if not start and time.time() - self._last_temps < TEMPS_EVERY:
+            return
+        self._last_temps = time.time()
+        try:
+            got = sensors.read()
+        except Exception:  # noqa: BLE001 - never stops a copy
+            return
+        if not got:
+            return
+        if start:
+            self.status['temps_start'] = {k: v['c'] for k, v in got.items()}
+        self.status['temps_now'] = {k: v['c'] for k, v in got.items()}
+        self.status['temps_peak'] = sensors.peak(dict(self.status.get('temps_peak') or {}), got)
 
     # ------------------------------------------------------------------ requests
 
@@ -365,6 +386,8 @@ class Helper:
                                shared.human_size(room['reserve']))}
             self.say(force=True)
             return
+        self.sizes = {}
+        self.temps(start=True)
         self.say(force=True)
         sc.log_line(self.p, event='copy started', station=cat.get('station', ''), by=by, total=total, files=len(todo))
         out('copy started from %s by %s: %d file(s), %s%s' % (cat.get('station', '?'), by or '?', len(todo),
@@ -396,7 +419,9 @@ class Helper:
             self.status['error'] = ('the other station stopped the copy: %s Get a new code, press Look again, then '
                                     'Copy; it carries on from what arrived.' % sc.plain_error(e))
         self.restart_shelves(shelves_done, by)
-        missing = [t for t in todo if self.have(t[0], t[1]) != t[2]]
+        missing = [t for t in todo if self.have(t[0], t[1]) != self.sizes.get((t[0], t[1]), t[2])]
+        self._last_temps = 0.0
+        self.temps()
         if held:
             sc.log_line(self.p, event='copy left alone', detail='being downloaded on this station: %s' %
                         ', '.join(t[1] for t in held))
@@ -408,13 +433,15 @@ class Helper:
         self.say(force=True)
         sc.log_line(self.p, event='copy %s' % self.status['state'], station=cat.get('station', ''), by=by,
                     done=self.status['done'], total=total, missing=len(missing),
-                    not_arrived=[t[1] for t in missing][:20], held=[t[1] for t in held][:20])
+                    not_arrived=[t[1] for t in missing][:20], held=[t[1] for t in held][:20],
+                    temps_start=self.status.get('temps_start'), temps_peak=self.status.get('temps_peak'),
+                    temps_end=self.status.get('temps_now'))
         out('copy %s: %s of %s; %d file(s) did not arrive%s' % (
             self.status['state'], shared.human_size(self.status['done']), shared.human_size(total), len(missing),
             (': ' + ', '.join(t[1] for t in missing[:20])) if missing else ''))
         # what is here now
         try:
-            cat['items'] = sc.group({part: {f[0]: (f[1], f[2]) for i in items if i['part'] == part
+            cat['items'] = sc.group({part: {f[0]: (self.sizes.get((part, f[0]), f[1]), f[2]) for i in items if i['part'] == part
                                             for f in i['files']} for part in sc.PARTS}, self.have)
             cat.update(self.room())
             shared.write_json(self.p.catalog, cat)
@@ -449,6 +476,16 @@ class Helper:
                 out.add(os.path.join(str(i.get('folder') or ''), str(i['filename'])).lstrip(os.sep))
         return out
 
+    @staticmethod
+    def size_now(r, start: int) -> Optional[int]:
+        """The whole file's size as the other station's answer gives it, or None when it doesn't say."""
+        try:
+            if r.status == 206:
+                return int((r.headers.get('Content-Range') or '').rsplit('/', 1)[1])
+            return int(r.headers['Content-Length'])
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+            return None
+
     def fetch(self, st: sc.Station, part: str, rel: str, size: int, mtime: int, local_root: str = '',
               local_rel: str = '') -> bool:
         root = os.path.realpath(local_root or self.dst[part])
@@ -469,6 +506,23 @@ class Helper:
             try:
                 if have < size or size == 0:
                     with st.open('/share/%s/%s' % (part, rel), start=have, timeout=60) as r:
+                        # 25 Dec 2026: the file may have changed on the other station since Look (a log, an index, a newer
+                        # download).  Its size now is the right one; what arrived of the old one is thrown away.
+                        real = self.size_now(r, have)
+                        if real is not None and real != size:
+                            grew = real - size
+                            if grew > 0 and grew > self.room()['room'] - max(0, self.status.get('total', 0) - self.status['done']):
+                                self.say(force=True, retry='%s has grown on the other station and does not fit here' % os.path.basename(rel))
+                                return False
+                            self.status['total'] = max(0, self.status.get('total', 0) + grew)
+                            size = real
+                            self.sizes[(part, rel)] = real
+                            out('%s/%s changed on the other station since Look: now %s' % (part, rel, shared.human_size(real)))
+                            if have:
+                                self.status['done'] -= have
+                                have = 0
+                                os.remove(part_file)
+                                raise IOError('it changed on the other station; starting it again')
                         if have and r.status != 206:
                             self.status['done'] -= have
                             have = 0
@@ -483,6 +537,7 @@ class Helper:
                                 have += len(block)
                                 self.status['done'] += len(block)
                                 self.status['changed_at'] = time.time()
+                                self.temps()
                                 self.say()
                 if have != size:
                     raise IOError('got %d of %d bytes' % (have, size))
@@ -495,6 +550,11 @@ class Helper:
                     raise
                 if e.code in (403, 404):
                     return False
+                if e.code == 416 and have:       # shorter there now than what arrived of the old one: start it again
+                    self.status['done'] -= have
+                    have = 0
+                    os.remove(part_file)
+                    continue
                 err = e
             except (urllib.error.URLError, OSError, ConnectionError) as e:
                 err = e

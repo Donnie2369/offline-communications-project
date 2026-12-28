@@ -30,6 +30,42 @@ def _add(out: List[Dict], level: str, short: str, text: str, link: str) -> None:
     out.append({'level': level, 'short': short, 'text': text, 'link': link})
 
 
+def library_folders() -> List[str]:
+    """The library's shelf folders, as the shelf list names them."""
+    import station_copy
+    return [s['folder'] for s in station_copy.shelves() if s.get('folder')]
+
+
+def fold_empty_shelves(found: List[Dict]):
+    """25 Dec 2026 (Trailer, built with no books: "21 system problems").  (the other problems, how many shelves are
+    empty): a page or program problem of a shelf that has no book in it is not a fault, so it is counted, not listed."""
+    root = os.environ.get('SHARE_LIBRARY_DIR') or '/share/library'
+    if not os.path.isdir(root):
+        return found, 0
+    empty = set()
+    for f in library_folders():
+        try:
+            if not any(n.endswith('.zim') for n in os.listdir(os.path.join(root, f))):
+                empty.add(f)
+        except FileNotFoundError:
+            empty.add(f)
+        except OSError:
+            pass                                 # can't tell: keep its problems as they are
+    rest, hit = [], set()
+    for p in found:
+        key = str(p.get('key') or '')
+        shelf = ''
+        if key.startswith('page:/resources/'):
+            shelf = key[len('page:/resources/'):].strip('/')
+        elif ':kiwix_shelf_' in key:
+            shelf = key.split(':kiwix_shelf_', 1)[1].replace('_', '-')
+        if shelf in empty:
+            hit.add(shelf)
+        else:
+            rest.append(p)
+    return rest, len(hit)
+
+
 def problems() -> List[Dict]:
     out: List[Dict] = []
     sys_tab = url_for('manager', tab='system')
@@ -54,7 +90,13 @@ def problems() -> List[Dict]:
         if nw.get('available') and not nw.get('alive'):
             _add(out, 'yellow', 'Monitor', 'The system monitor has not reported for a few minutes; it may be stopped.',
                  sys_tab + '#netwatchCard')
-        for p in nw.get('problems') or []:
+        rest, empty = fold_empty_shelves(nw.get('problems') or [])
+        if empty:
+            _add(out, 'yellow', 'Library', 'No library books yet on %s. Everything else works. To add books: Offline '
+                 'Resources, Copy from another station, or download them there.' % (
+                     'any shelf' if empty == len(library_folders()) else '%d of the library shelves' % empty),
+                 url_for('manager', tab='wiki') + '#copyFromCard')
+        for p in rest:
             _add(out, 'red', 'Health', p.get('what', ''), sys_tab + '#netwatchCard')
     except Exception:
         current_app.logger.exception('system problems: monitor')
@@ -89,6 +131,20 @@ def problems() -> List[Dict]:
             _add(out, tp[0], 'Tamper check', tp[1], sys_tab + '#tamperCard')
     except Exception:
         current_app.logger.exception('system problems: tamper check')
+    try:
+        import json                # 25 Dec 2026: installed from a copy whose signature didn't check out (get-server.sh)
+        import update_view
+        with open(os.path.join(current_app.config.get('SUBMISSIONS_FOLDER', 'submissions'), 'manager', 'update',
+                               'unchecked.json'), encoding='utf-8') as fh:
+            u = json.load(fh)
+        if isinstance(u, dict) and u.get('version') == update_view.this_version():
+            _add(out, 'red', 'Unchecked copy', 'This station was installed from a copy that is not the project\'s signed release '
+                 '(%s). Update it, or install it again from a copy you trust, before it is used.' % str(u.get('why') or '?')[:200],
+                 sys_tab + '#updateCard')
+    except FileNotFoundError:
+        pass
+    except Exception:
+        current_app.logger.exception('system problems: unchecked copy')
     try:
         for level, short, text in network_problems():
             _add(out, level, short, text, sys_tab + '#netportsCard')

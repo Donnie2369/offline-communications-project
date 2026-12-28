@@ -22,7 +22,7 @@ There are three ways to build a server. They share the same Ubuntu steps (parts 
 
 | Path | When | Ubuntu and Rufus from | The server from | Steps |
 |---|---|---|---|---|
-| **1. With internet** | At home, an EOC, anywhere with a working internet connection | ubuntu.com and rufus.ie (or a station's Recovery Kit) | The project hub, with a **join code** | A to F |
+| **1. With internet** | At home, an EOC, anywhere with a working internet connection | ubuntu.com and rufus.ie (or a station's Recovery Kit) | GitHub, with one line. No code needed | A to F |
 | **2. No internet, from a running station** | In the field: a go box or Trailer is running and you need another server | That station's Recovery Kit | An **install stick** made on that station, or **over a cable** with a share code | A to E (with the **No internet** notes), then **I** |
 | **3. From a sealed kit** (cyber attack) | Nothing can be trusted yet: build one station you can prove is clean | The kit's own sticks, made and sealed beforehand | The kit's **install stick**, checked against the printed **kit card** | **J** (it uses A to E and I) |
 
@@ -473,27 +473,35 @@ The first build installed 38 updates (54 MB). Lines saying "File descriptor 3 ..
 
 The Ubuntu installer only asks about Ubuntu. This server's setup is done by `setup/setup.sh`, in stages, with a check at each step and a break where one is needed. **Path 2 (no internet):** start it from the install stick or over a cable, as in part I, then come back here for the questions. **Path 3 (sealed kit):** part J. **Path 1:** start it with one line on the new server (signed in with PuTTY or at the screen):
 
-**With a join code from the project team** (testers; no GitHub account needed):
-
-```
-curl -fsSL https://hub.hamradiocomms.org/join | bash
-```
-
-One space between each part. The **|** before `bash` is the "pipe" key: hold **Shift** and press the **\** key (on a US keyboard, above Enter).
-
-![The pipe key: Shift and the backslash key](images/install/25-pipe-key.svg)
-
-(The longer line it stands for, if you'd rather keep the installer file: `curl -fsSL "https://hub.hamradiocomms.org/get-server.sh?channel=test" -o get-server.sh && bash get-server.sh --join`.) **To copy and paste instead of typing**, work from a laptop: in Windows' Command Prompt type `ssh <username>@<address>` (the address the server shows after you sign in, "IPv4 address for ..."), answer **yes** the first time, then your password; copy the line and **right-click** to paste.
-
-![Command Prompt: ssh, yes the first time, the hidden password, then paste](images/install/32-ssh-command-prompt.svg)
-
-It asks for the join code (it works once, for 7 days), a name for this station and what kind of computer it is. The station joins the project hub as a **TEST** station and downloads the server files from it. If the download is interrupted, run the same line again: the computer has joined already, so no new code is needed. After the setup, the Manager's **System › Hub** card shows the station and it checks in once a day.
-
-**With access to the GitHub repository:**
+**Stable (no code needed).** Paste this line:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/stable/setup/get-server.sh -o get-server.sh && bash get-server.sh
 ```
+
+**To copy and paste instead of typing**, work from a laptop: in Windows' Command Prompt type `ssh <username>@<address>` (the address the server shows after you sign in, "IPv4 address for ..."), answer **yes** the first time, then your password; copy the line and **right-click** to paste.
+
+![Command Prompt: ssh, yes the first time, the hidden password, then paste](images/install/32-ssh-command-prompt.svg)
+
+If the download is interrupted, run the same line again. After the setup, the Manager's **System › Updates** card says when a newer version is out.
+
+**Field Test (the next release, before it is Stable; no code needed):**
+
+```
+curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/dev/setup/get-server.sh -o get-server.sh && bash get-server.sh --field-test
+```
+
+**R&D only (new ideas that may be broken; never for a real event)** needs a join code. Ask at `https://hub.hamradiocomms.org/signup` and choose R&D; the code comes by email and works once, within 24 hours. Then:
+
+```
+curl -fsSL "https://hub.hamradiocomms.org/join?channel=rd" | bash
+```
+
+The **|** before `bash` is the "pipe" key: hold **Shift** and press the **\** key (on a US keyboard, above Enter).
+
+![The pipe key: Shift and the backslash key](images/install/25-pipe-key.svg)
+
+It asks for the code and a name for this station.
 
 **No internet, but another station on the network?** Its admin makes a code on the Manager (**System -> Share with a new server -> Make a code**), then on the new server:
 
@@ -504,7 +512,7 @@ bash get-server.sh --from 192.168.208.83
 
 (use that station's address: on its kit network a kit station answers at 192.168.208.83; on a home network, the address in your router's list). Setup uses the same code again, by itself, for the server's programs (about 5 GB) and the translator voices; library books are then chosen on the Manager (Offline Resources › **Copy from another station**), where nothing starts ticked. The Recovery Kit item **Install a new server** (group *Rebuild this server*) holds this guide as one offline page, a START-HERE note and `get-server.sh`.
 
-`get-server.sh` downloads the server files into `~/docker/auxcomm` (from the hub with a join code, or from GitHub), or unpacks a file you copied over: `bash get-server.sh ~/gobox-server-YYYYMMDD.tar.gz`. It then starts the setup inside **tmux**, so a dropped connection does not stop it: reconnect with `tmux attach -t setup`.
+`get-server.sh` downloads the server files into `~/docker/auxcomm` (from GitHub, or from the hub with a join code), or unpacks a file you copied over: `bash get-server.sh ~/gobox-server-YYYYMMDD.tar.gz`. It then starts the setup inside **tmux**, so a dropped connection does not stop it: reconnect with `tmux attach -t setup`.
 
 ### F0. Before you install: the terms
 
@@ -646,7 +654,7 @@ An Intel Mac can be the server: Ubuntu Server goes on it, then everything is the
 3. Pick the orange **EFI Boot** icon (the stick) and press Enter. The Ubuntu installer starts: from here it is part D.
 4. **D6, ⚠ CRITICAL: which drive.** The Mac's own drive is called **APPLE SSD**. To keep macOS, change the drive to the **external SSD** (check its size and name twice). Only pick APPLE SSD to erase the Mac on purpose.
 5. **D14:** when it says *Reboot Now*, pull out the stick. If the Mac starts macOS or shows a folder with a question mark, hold **Option** at power-on and pick **EFI Boot** (now the drive Ubuntu is on). Whether it then starts Ubuntu by itself each time is one of the things being tested: write down what it does.
-6. Install the server as usual (*Install with a join code*, or the PC install stick). At the step **Server helpers on Ubuntu itself**, setup sees the Mac and asks **Make the Mac changes now?** Press Enter (yes). It:
+6. Install the server as usual (the user guide's *Install over the internet*, or the PC install stick). At the step **Server helpers on Ubuntu itself**, setup sees the Mac and asks **Make the Mac changes now?** Press Enter (yes). It:
    - keeps a MacBook running with the lid closed, never asleep;
    - installs **mbpfan**, so the fans follow the temperature (without it a Mac runs hot under Ubuntu);
    - on a T2 Mac, installs the T2 kernel from the Recovery Kit;

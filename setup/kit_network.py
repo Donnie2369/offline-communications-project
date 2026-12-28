@@ -47,7 +47,7 @@ NETS = [  # name, vlan (0 = untagged), interface suffix, cidr of the kit's addre
     ('info', 20, 'kit-info', '192.168.212.1/22', '192.168.212.20', '192.168.215.250', '4h'),
     ('calling', 30, 'kit-call', '192.168.216.1/22', '192.168.216.20', '192.168.219.250', '4h'),
 ]
-WIFI_SSID = 'KJ6TTN Pi Info (no internet)'   # 21 Nov 2026: not the QTH's or the gobox's name (phones never mix them)
+WIFI_SSID = 'Shelter Info (no internet)'   # 26 Dec 2026: only when no name was chosen (setup asks)
 WIFI_COUNTRY = 'US'
 SERVER_ADDR = '192.168.208.83'          # the server's own address, the same as the QTH's (on a dummy interface)
 SERVER_IF = 'kit-server'

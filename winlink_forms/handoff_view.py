@@ -828,11 +828,19 @@ def usb_copy_card():
         return ''
 
 
+def no_call_sign() -> bool:
+    try:
+        import rri_batch
+        return not rri_batch.has_call_sign()
+    except Exception:
+        return False
+
+
 @handoff_bp.app_template_global('sendby_card')
 def sendby_card(pat_answering=True):
     """The small "Send messages by" card at the top of General (2026-10-29)."""
     try:
-        return Markup(render_template('handoff/_sendby.html', h=status(), pat_answering=pat_answering))
+        return Markup(render_template('handoff/_sendby.html', h=status(), pat_answering=pat_answering, no_call=no_call_sign()))
     except Exception:
         current_app.logger.exception('could not draw the Send messages by card')
         return ''
@@ -877,6 +885,11 @@ def save_settings():
         flash('This kit sends by USB stick only; there is nothing to change.', 'info')
         return _back_sendby()
     want = request.form.get('enabled') == 'on'
+    if not want and no_call_sign():
+        # 26 Dec 2026 (the owner): a message can't leave by radio without the station's own call sign.
+        flash('Not saved: sending by Pat (radio) needs a call sign. Type yours on the Winlink (Pat) card, below, and '
+              'press Save there. Then choose Pat (radio) again.', 'error')
+        return _back_sendby()
     if want and not s['enabled']:
         # 2026-10-28 : switching to USB stick hands off everything already waiting (15 old test forms
         # on 27 Oct): say how many first, and go ahead only once that is ticked.

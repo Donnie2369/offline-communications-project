@@ -3,10 +3,11 @@
 {% block content %}
 {% if intro %}<p>{{ intro }}</p>{% endif %}
 <h1>{{ heading }}</h1>
+{% if calm and not posts %}<p>News from the station's staff will show here. The menu has everything else this station offers.</p>{% endif %}
 {% if info %}{{ info }}{% endif %}
 {% for p in posts %}
 <div class="st-post">{{ p.html }}</div>
 {% else %}
-<p class="st-muted">Nothing has been posted yet.</p>
+{% if not calm %}<p class="st-muted">Nothing has been posted yet.</p>{% endif %}
 {% endfor %}
 {% endblock %}

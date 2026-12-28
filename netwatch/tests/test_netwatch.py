@@ -299,6 +299,24 @@ check('after start-up: nginx and usb-handoff never started are problems', 'down:
 check('after start-up: a shelf still restarting is a problem', 'restarting:kiwix_shelf_government' in keys, keys)
 check('an old leftover that was never started is still not a problem', 'down:kiwix_server_programming_unknown' not in keys, keys)
 
+# 25 Dec 2026: the drives, each against its own limits, and the highest of the day
+heat = {'processor': {'c': 60.0, 'warn': None, 'limit': 105.0}, 'drive nvme0': {'c': 83.0, 'warn': 82.0, 'limit': 85.0}}
+nw.sensors.read = lambda: {k: dict(v) for k, v in heat.items()}
+snap = g.health()
+hot = [p for p in snap['problems'] if p['key'].startswith('temp:')]
+check('a drive past its own warning is a problem that names it', [p['key'] for p in hot] == ['temp:drive nvme0'] and hot[0]['what'] == 'Running hot: drive nvme0 83 C', hot)
+heat['drive nvme0']['c'] = 86.0
+CLOCK['now'] += timedelta(minutes=1)
+hot = [p for p in g.health()['problems'] if p['key'].startswith('temp:')]
+check('at its limit: said so', 'at its limit of 85 C' in hot[0]['what'], hot)
+heat['drive nvme0']['c'] = 45.0
+CLOCK['now'] += timedelta(minutes=1)
+snap = g.health()
+check('cool again: no problem, and the highest of the day is kept', not [p for p in snap['problems'] if p['key'].startswith('temp:')]
+      and snap['temp_peaks']['drive nvme0'] == 86.0, snap['temp_peaks'])
+CLOCK['now'] += timedelta(days=1)
+check('a new day starts again', g.health()['temp_peaks']['drive nvme0'] == 45.0)
+
 if fails:
     print('%d FAILURE(S):' % len(fails))
     for f in fails:

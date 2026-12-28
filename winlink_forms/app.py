@@ -7,7 +7,9 @@ from werkzeug.utils import secure_filename
 from datetime import datetime
 import re
 from html import escape as html_escape
+from werkzeug.exceptions import MethodNotAllowed, NotFound
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.routing import RequestRedirect
 import zipfile
 import io
 from functools import wraps
@@ -987,7 +989,9 @@ def _find_template_for_form(forms_root: str, form_rel_path: str) -> Optional[str
 
 def _pat_post_form_submission(*, template_rel_path: str, form_fields: dict[str, str], forminstance: str) -> tuple[bool, str]:
     """Submit form fields to pat so it can build message body + XML attachment."""
-    qs = urllib.parse.urlencode({'template': template_rel_path})
+    # 26 Dec 2026: Pat 1.1.0 (6 Dec 2026) takes the form's key from the address (and, for the outbox, from a
+    # form field); Pat 1.0.1 and older take it from the cookie.  Both are sent, so either Pat works.
+    qs = urllib.parse.urlencode({'template': template_rel_path, 'forminstance': forminstance})
     url = f"{app.config['PAT_BASE_URL']}/api/form?{qs}"
     payload, content_type = _encode_multipart_formdata(form_fields, files=[])
     req = urllib.request.Request(
@@ -1014,7 +1018,8 @@ def _pat_post_form_submission(*, template_rel_path: str, form_fields: dict[str, 
 
 
 def _pat_get_built_form_message(*, forminstance: str) -> Tuple[bool, Union[dict, str]]:
-    url = f"{app.config['PAT_BASE_URL']}/api/form"
+    qs = urllib.parse.urlencode({'forminstance': forminstance})
+    url = f"{app.config['PAT_BASE_URL']}/api/form?{qs}"
     req = urllib.request.Request(
         url,
         headers={
@@ -1043,6 +1048,7 @@ def _post_to_pat_outbox_from_form(*, to_addr: str, forminstance: str, subject: s
         'subject': subject or '<No subject>',
         'body': body or '<No message body>',
         'date': datetime.utcnow().replace(microsecond=0).isoformat() + 'Z',
+        'forminstance': forminstance,
     }
     payload, content_type = _encode_multipart_formdata(fields, files=[])
     req = urllib.request.Request(
@@ -1304,6 +1310,28 @@ def standard_forms_tested():
     flash('Thank you: the forms test is recorded.', 'success')
     return redirect(url_for('manager', tab='general'))
 
+def _can_open(path: str) -> bool:
+    """False for an address of this program that only takes a button's press (POST), or that isn't there."""
+    root = (request.script_root or '').rstrip('/')
+    path = path.split('?', 1)[0].split('#', 1)[0]
+    if root:
+        if path != root and not path.startswith(root + '/'):
+            return True                                     # another program on this website (/pat/)
+        path = path[len(root):] or '/'
+    try:
+        app.url_map.bind('').match(urllib.parse.unquote(path), method='GET')
+    except RequestRedirect:
+        return True
+    except (MethodNotAllowed, NotFound):
+        return bool(not root and path.startswith('/pat/'))
+    return True
+
+
+@app.template_global('laptop_backup_there')
+def _laptop_backup_there() -> bool:
+    return os.path.isfile(os.path.join(app.static_folder, 'backup', 'KJ6TTN-laptop-backup.zip'))
+
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     """Handle user login"""
@@ -1343,6 +1371,10 @@ def login():
             # 2026-10-19: only our own pages (no "//other-site" or full addresses).
             if not (next_page and next_page.startswith('/') and not next_page.startswith('//') and '\\' not in next_page):
                 next_page = url_for('manager')
+            elif not _can_open(next_page):
+                # 27 Dec 2026: signed out in between, and the button they pressed can't be opened as a page (it said 405)
+                next_page = url_for('manager')
+                flash('You had been signed out, so the last button did nothing. Please press it again.', 'warning')
             return signin_limits.remember_kind(redirect(next_page), session['computer'])
         else:
             flash('Invalid username or password', 'error')
@@ -1933,7 +1965,7 @@ def show_form(form_path):
 
         # Replace {MsgSender} placeholder with configured default sender
         # and remove readonly from MsgSender inputs so the operator can edit.
-        default_sender = app.config.get('PAT_DEFAULT_SENDER', '')
+        default_sender = pat_sender()
         html_content = html_content.replace('{MsgSender}', default_sender)
         html_content = re.sub(
             r'(<input[^>]*\bname=["\']MsgSender["\'][^>]*?)\s*readonly(?:=["\']readonly["\'])?\s*',
@@ -2067,7 +2099,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 })
                 .catch(error => {
                     console.error('Error:', error);
-                    alert('Error saving form to server');
+                    alert('NOT SAVED: the server did not take this form, and nothing was sent. What you typed is still on this page. Please tell the radio operator.');
                 });
             };
         } else {
@@ -2136,7 +2168,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     })
                     .catch(error => {
                         console.error('Error:', error);
-                        alert('Error saving check-in to server');
+                        alert('NOT SAVED: the server did not take this form, and nothing was sent. What you typed is still on this page. Please tell the radio operator.');
                     });
                 } catch (err) {
                     console.error('Submit intercept error:', err);
@@ -2156,7 +2188,8 @@ document.addEventListener('DOMContentLoaded', function() {
 </body>'''
         
         # Insert our script before the closing body tag
-        html_content = html_content.replace('</body>', inject_script)
+        # 27 Dec 2026: with the page's safety code, or the server refuses the Save and Submit (csrf_guard.py)
+        html_content = html_content.replace('</body>', csrf_guard.page_scripts() + inject_script)
 
         # 2026-10-23 (fair testing): a way back from a form.  The Winlink forms are served as they come,
         # so there was no link back except the browser's Back button.  A slim bar at the top; it asks first,
@@ -2181,7 +2214,7 @@ def save_text_file():
         if not data or 'content' not in data or 'filename' not in data:
             return jsonify({'success': False, 'error': 'Missing content or filename'}), 400
         
-        content = data['content']
+        content = csrf_guard.without_token(data['content'])
         filename = data['filename']
         form_name = data.get('form_name', 'unknown_form')
 
@@ -2263,10 +2296,13 @@ def save_text_file():
                 form_fields = {str(k): '' if v is None else str(v) for k, v in parsed.items()}
 
                 # Inject default sender if not already provided by the form
-                cfg_sender = app.config.get('PAT_DEFAULT_SENDER', '')
+                cfg_sender = pat_sender()
                 if cfg_sender and not form_fields.get('MsgSender'):
                     form_fields['MsgSender'] = cfg_sender
-                form_fields['MsgTo'] = to_addr
+                # 27 Dec 2026: the form's own To stays as the person typed it.  Only the envelope is addressed to
+                # the radio operator's pickup address (to_addr, step 3); writing it here too lost the real one.
+                if not (form_fields.get('MsgTo') or '').strip():
+                    form_fields['MsgTo'] = to_addr
                 print(f"[PAT] MsgSender={form_fields.get('MsgSender', '<missing>')}")
                 print(f"[PAT] form_fields keys: {sorted(form_fields.keys())}")
 

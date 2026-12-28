@@ -241,7 +241,7 @@ def render_card() -> Markup:
     return Markup(render_template('documents/_card.html', places=subfolders(), rows=rows,
                                   sections=folders(), new_section=NEW_SECTION,
                                   section_max=info_index.SECTION_NAME_MAX,
-                                  available=bool(folders()) and os.path.isdir(docs_root()),
+                                  available=os.path.isdir(docs_root()),   # 25 Dec 2026: a new station has no sections yet; New section makes one
                                   max_mb=MAX_BYTES // 1000000, reasons=REASONS))
 
 

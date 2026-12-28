@@ -5,7 +5,7 @@
     <strong><i class="bi bi-arrow-up-circle"></i> Updates</strong>
     {% if running %}<span class="badge bg-primary">Updating</span>
     {% elif a %}<span class="badge bg-warning text-dark">Update ready</span>
-    {% elif joined %}<span class="badge bg-success">Up to date</span>{% endif %}
+    {% elif lt.checked_at %}<span class="badge bg-success">Up to date</span>{% endif %}
   </div>
   <div class="card-body small">
     {# 22 Nov 2026: Install now can't replace the helpers on Ubuntu itself (they need the password) #}
@@ -15,6 +15,19 @@
     <div class="alert alert-info py-2 mb-2" id="helpersSelf"><i class="bi bi-tools"></i>
       <b>The server's helpers are bringing themselves up to date</b> for this version, within about an hour
       {%- if uh.state == 'running' %} (working on it now){% endif %}. Nothing to type.</div>
+    <script>
+      (function () {   /* 26 Dec 2026: this line looks for itself and goes when it is done (it stayed until a reload) */
+        function look() {
+          var box = document.getElementById('helpersSelf'); if (!box) { return; }
+          fetch('{{ url_for('swupdate.status_view') }}', {credentials: 'same-origin'}).then(function (r) { return r.json(); })
+            .then(function (s) {
+              if (s.helpers === 'ok') { box.className = 'alert alert-success py-2 mb-2'; box.innerHTML = '<i class="bi bi-check-circle"></i> The server\u2019s helpers are up to date.'; return; }
+              setTimeout(look, 30000);
+            }).catch(function () { setTimeout(look, 30000); });
+        }
+        setTimeout(look, 30000);
+      })();
+    </script>
     {% elif helpers in ('old', 'never') and not running %}
     <div class="alert alert-warning py-2 mb-2" id="helpersOld"><i class="bi bi-tools"></i>
       {% if upkeep and upkeep.installed and uh.state == 'failed' %}<b>The helpers could not update themselves:</b> {{ uh.detail }}.<br>{% endif %}
@@ -152,6 +165,20 @@
       stopped before changing anything: {{ p.label }}.</div>{% endif %}
     {% endif %}
 
+    {# 25 Dec 2026: what the station still does by itself after an update, so nobody thinks it is stuck or done #}
+    {% set uf = upkeep.files if upkeep else {} %}
+    {% if not running and p.state == 'done' and upkeep and upkeep.installed and not upkeep.current %}
+    <div class="alert alert-light border py-2 mb-2" id="updateNext"><b>What the station does next, by itself:</b>
+      it makes new install files for this version, for building another server with no internet. You can use the station
+      as usual.
+      {% if uf.state == 'running' %}<br>Working on it now: step {{ uf.step_no }} of {{ uf.steps }} ({{ uf.pct }}%).
+      {% elif uf.state == 'waiting' and uf.why %}<br>Not started yet: {{ uf.why }}.
+      {% elif uf.state in ('failed', 'stopped') %}<br>It isn't finished: the Install sticks card says why.
+      {% else %}<br>It starts within about half an hour.{% endif %}
+      It takes {{ upkeep.takes }}, needs the internet and about 40 GB of free space. The
+      <a href="{{ url_for('manager', tab='system') }}#installStickCard">Install sticks card</a> shows how far it is.</div>
+    {% endif %}
+
     {% if running %}
     {% elif a %}
     {# 13 Dec 2026: a waiting update is yellow, not green or blue, so it doesn't read as "all fine". #}
@@ -189,15 +216,12 @@
     {% endif %}
 
     {% else %}
-    {% if joined %}
-    <p class="mb-2">This server is up to date: <b>{{ this }}</b>.
-      {% if lt.checked_at %}Last checked {{ lt.checked_at|ktime }}.{% else %}Not checked yet.{% endif %}
-      The server checks when it checks in with the hub; nothing installs without an admin's OK.</p>
-    {% else %}
-    {# 24 Dec 2026: a station that hasn't joined showed only this line; say what to do, with or without internet #}
-    <p class="mb-1">This server: <b>{{ this }}</b>. It hasn't joined the project hub, so the hub can't offer it updates yet.</p>
+    <p class="mb-2">{% if lt.checked_at %}This server is up to date: <b>{{ this }}</b>. Last checked {{ lt.checked_at|ktime }}.
+      {%- else %}This server: <b>{{ this }}</b>. Not checked for updates yet.{% endif %}
+      It checks once a day when it has internet; nothing installs without an admin's OK.</p>
+    {% if not joined %}
+    {# 26 Dec 2026: Stable and Field Test updates need no join code #}
     <ul class="mb-2" id="updNotJoined">
-      <li><b>With internet:</b> ask for a join code on the <b>Hub</b> card (below), then join with it. Updates then show here.</li>
       <li><b>With no internet:</b> update from the station this one was made from, over the same cable as a copy
         (<b>Update from another station</b>, below), or plug in an install stick from a newer station and type <code>update-server</code>.</li>
     </ul>
@@ -227,14 +251,15 @@
       {% endif %}
     </div>
     {% endif %}
-    {% if joined and tried.problem and (tried.at or '') > (lt.checked_at or '') %}
+    {% if tried.problem and (tried.at or '') > (lt.checked_at or '') %}
     <p class="small text-warning-emphasis mb-2" id="updLastTry"><i class="bi bi-exclamation-circle"></i> Last try {{ tried.at|ktime }}
-      didn't reach the hub: {{ tried.problem }}. It tries again at the next check-in, or press Check now.</p>
+      didn't reach the hub: {{ tried.problem }}. It tries again by itself, or press Check now.</p>
     {% endif %}
-    {% if joined and not running %}
+    {% if not running %}
     {# 7 Nov 2026 (the owner): stable is the default.  8 Nov 2026: Field Test (test) and R&D (rd) as well. #}
     <form method="POST" action="{{ url_for('swupdate.channel_choice_view') }}" class="mt-3 mb-2" id="updateChannel">{{ csrf_field() if csrf_field is defined else '' }}
       <div class="fw-semibold mb-1">Which updates this station takes</div>
+      {% if not joined %}<p class="text-muted mb-1">No join code is needed for Stable or Field Test.</p>{% endif %}
       <div class="form-check">
         <input class="form-check-input" type="radio" name="channel" id="chanStable" value="stable" {% if channel not in ('test', 'rd') %}checked{% endif %}>
         <label class="form-check-label" for="chanStable"><b>Stable</b> (recommended): tested releases.</label>
@@ -242,12 +267,12 @@
       <div class="form-check">
         <input class="form-check-input" type="radio" name="channel" id="chanTest" value="test" {% if channel == 'test' %}checked{% endif %}>
         <label class="form-check-label" for="chanTest"><b>Field Test</b>: the next release, before it is called Stable. Helps
-          the project test it in real use; this station then sends the project a fuller daily log (Hub card: what's sent).</label>
+          the project test it in real use{% if joined %}; this station then sends the project a fuller daily log (Hub card: what's sent){% endif %}.</label>
       </div>
       <div class="form-check">
-        <input class="form-check-input" type="radio" name="channel" id="chanRd" value="rd" {% if channel == 'rd' %}checked{% endif %}>
+        <input class="form-check-input" type="radio" name="channel" id="chanRd" value="rd" {% if channel == 'rd' %}checked{% endif %}{% if not joined %} disabled{% endif %}>
         <label class="form-check-label" for="chanRd"><b>R&amp;D</b>: ideas being built. <span class="text-danger">Parts may be broken,
-          change without notice or be removed. Not for a real event.</span> Sends the fuller daily log too.</label>
+          change without notice or be removed. Not for a real event.</span> {% if joined %}Sends the fuller daily log too.{% else %}<b>Needs a join code:</b> ask for one on the Hub card, below.{% endif %}</label>
       </div>
       <button class="btn btn-sm btn-outline-secondary mt-1" title="Save which updates this station takes">Save</button>
     </form>

@@ -29,6 +29,9 @@ Manager leaves a request in <data>/forms/submissions/manager/upkeep/requests/):
    (its own edits: certificates, the mesh); a file with the mesh website in it is left alone.
 
 Requests:  {"action": "installfiles"}   {"action": "stop"}   {"action": "helpers"}   {"action": "kitnet"}
+           {"action": "updated"}: an update just ended.  This one (or helpers with "by": "update") also waits up to
+           25 minutes for the update and the Recovery Kit to finish, so the install files start right after an update
+           instead of at the next hourly look (25 Dec 2026).
 Status:    status.json (with a heartbeat while it works); the steps' output goes to installfiles.log.
 """
 import fcntl
@@ -63,6 +66,8 @@ DEVICE_FOLDERS = os.path.join(RK, 'Install_on_each_device')
 READY = (os.path.join(DEVICE_FOLDERS, 'PC or laptop (Intel or AMD)', '2 - Add contents to USB drive', 'KJ6TTN-PC-INSTALL', 'SHA256SUMS'),
          os.path.join(DEVICE_FOLDERS, 'Raspberry Pi 5', '3 - Add contents to USB drive', 'KJ6TTN-PI-INSTALL', 'SHA256SUMS'))
 RETRY_HOURS = 6
+AFTER_UPDATE_MIN = 25         # 25 Dec 2026: how long a run started by an update waits for what the install files need
+AFTER_UPDATE_STEP = 15        # seconds between looks
 TEST = os.environ.get('KJ6TTN_UPKEEP_TEST') == '1'        # the test file only; never set by the service
 ROOT = os.environ.get('KJ6TTN_UPKEEP_ROOT', '/') if TEST else '/'     # where /etc and /usr/local are (tests: a folder)
 SYSNET = os.environ.get('KIT_SYSNET', '/sys/class/net')
@@ -108,6 +113,7 @@ class Upkeep:
         self.status.setdefault('installfiles', {})
         self.status.setdefault('kitnet', {})
         self.stop_asked = False
+        self.asked_while_waiting = False
 
     # ---- status and requests
 
@@ -128,7 +134,7 @@ class Upkeep:
                     raise OSError('a link')
                 with open(p, encoding='utf-8') as fh:
                     d = json.load(fh)
-                if isinstance(d, dict) and d.get('action') in ('installfiles', 'stop', 'helpers', 'kitnet'):
+                if isinstance(d, dict) and d.get('action') in ('installfiles', 'stop', 'helpers', 'kitnet', 'updated'):
                     out.append(d)
             except (OSError, ValueError):
                 pass
@@ -570,9 +576,56 @@ class Upkeep:
         if f.get('state') in ('failed', 'stopped') and f.get('version') == ver \
                 and time.time() - epoch(f.get('ended_at')) < RETRY_HOURS * 3600:
             return False, ''
-        if not os.path.isfile(os.path.join(RK, 'Install_a_new_server', 'server-files.tar.gz')):
+        if not self.server_files_current(ver):
             return False, 'waiting for the Recovery Kit to make "Install a new server" for this version'
         return True, ''
+
+    @staticmethod
+    def server_files_current(ver):
+        """The Recovery Kit's "Install a new server" is there and is this version (25 Dec 2026: right after an update the
+        old version's files are still there, and install sticks made from them would build an old server)."""
+        top = os.path.join(RK, 'Install_a_new_server')
+        if not os.path.isfile(os.path.join(top, 'server-files.tar.gz')):
+            return False
+        try:
+            with open(os.path.join(top, 'VERSION.txt'), encoding='utf-8') as fh:
+                made = (fh.readline() or '').strip()
+        except OSError:
+            return True                      # put there by hand, with no version beside it: use it as before
+        return not made or made == ver
+
+    def wait_after_update(self):
+        """After an update: wait (a while) until nothing the install files need is still being made.  Requests that come in
+        meanwhile are done at once, so no button waits for this.  True when the install files can start."""
+        until = time.time() + (float(os.environ.get('KJ6TTN_UPKEEP_WAIT', '0')) if TEST else AFTER_UPDATE_MIN * 60)
+        f = self.status['installfiles']
+        while True:
+            for r in self.take_requests():
+                a = r.get('action')
+                if a == 'stop':
+                    f.update(state='stopped', version=self.version(), ended_at=now(), detail='Stopped on the Manager.')
+                    self.save()
+                    return False
+                if a == 'installfiles':
+                    self.asked_while_waiting = True
+                    return True
+                if a == 'helpers':
+                    self.refresh_helpers(asked=True)
+                if a == 'kitnet':
+                    self.apply_kitnet(asked=True)
+            busy = self.updating()
+            go, why = self.due(False)
+            if go and not busy:
+                return True
+            if not go and not why:
+                return False                 # made already, or it failed lately
+            if time.time() >= until or not self.internet():
+                return True                  # make_install_files says what it waits for; the hourly run carries on
+            why = 'waiting for the update to finish' if busy else why
+            if f.get('state') != 'waiting' or f.get('why') != why:
+                f.update(state='waiting', why=why)
+                self.save()
+            time.sleep(0.2 if TEST else AFTER_UPDATE_STEP)
 
     def _own(self, top):
         """Make a folder the user's steps write into (created if missing), without following any link."""
@@ -612,6 +665,7 @@ class Upkeep:
                 return False
             f['heartbeat'] = now()
             f['detail'] = self.last_line()
+            f['stage'] = self.last_stage()
             self.save()
         f['detail'] = self.last_line()
         return rc == 0
@@ -625,6 +679,17 @@ class Upkeep:
             return lines[-1].decode('utf-8', 'replace')[:200] if lines else ''
         except OSError:
             return ''
+
+    @staticmethod
+    def last_stage():
+        """The latest "3/5 ..." heading this step has printed ('' before the first), for the card's bar (25 Dec 2026)."""
+        try:
+            with open(LOG, encoding='utf-8', errors='replace') as fh:
+                text = fh.read()[-2000000:]
+        except OSError:
+            return ''
+        found = re.findall(r'(?m)^(\d{1,2}/\d{1,2}) ', text[text.rfind('\n== '):])
+        return found[-1] if found else ''
 
     def make_install_files(self, asked=False):
         f = self.status['installfiles']
@@ -657,7 +722,7 @@ class Upkeep:
             log.write('== Install files for a new server, version %s, started %s\n' % (ver, now()))
             log.flush()
             for n, (key, name, cmd) in enumerate(steps, 1):
-                f.update(step=key, step_name=name, step_no=n, step_started_at=now(), detail='')
+                f.update(step=key, step_name=name, step_no=n, step_started_at=now(), detail='', stage='')
                 self.save()
                 log.write('\n== %d/%d %s\n' % (n, len(steps), name))
                 log.flush()
@@ -713,7 +778,9 @@ def main():
     up.refresh_helpers(asked='helpers' in actions)
     up.apply_kitnet(asked='kitnet' in actions)
     up.rebuild_webconf()
-    up.make_install_files(asked='installfiles' in actions)
+    if 'installfiles' not in actions and any(r.get('action') == 'updated' or r.get('by') == 'update' for r in reqs):
+        up.wait_after_update()
+    up.make_install_files(asked='installfiles' in actions or up.asked_while_waiting)
     return 0
 
 

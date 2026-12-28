@@ -131,10 +131,12 @@ def _pat_build(content: str, form_rel: str) -> Tuple[bool, str, str, str, str]:
     appmod = _app_module()
     parsed = json.loads(content)
     fields = {str(k): '' if v is None else str(v) for k, v in parsed.items()}
-    sender = current_app.config.get('PAT_DEFAULT_SENDER', '')
+    from direct_rri_welfare import pat_sender
+    sender = pat_sender()
     if sender and not fields.get('MsgSender'):
         fields['MsgSender'] = sender
-    fields['MsgTo'] = current_app.config.get('PAT_DEFAULT_TO', 'FORMSSERVER')
+    if not (fields.get('MsgTo') or '').strip():            # 27 Dec 2026: a To the person typed stays (see app.py)
+        fields['MsgTo'] = current_app.config.get('PAT_DEFAULT_TO', 'FORMSSERVER')
     fields.setdefault('parseme', content)
     template = appmod._find_template_for_form(current_app.config['STANDARD_FORMS_PATH'], form_rel)
     if not template:
@@ -296,7 +298,8 @@ def edit_agency(name):
     page = form_view._read(form_rel)
     page = form_view._with_base(page, form_rel)
     page = _set_action(page, url_for('agency_edit.save_agency', name=name))
-    page = form_view._inject_end(page, _EDIT_SCRIPT % (
+    import csrf_guard                                     # 27 Dec 2026: the page's own Save carries the safety code
+    page = form_view._inject_end(page, csrf_guard.page_scripts() + _EDIT_SCRIPT % (
         json.dumps(answers, ensure_ascii=False).replace('</', '<\\/'), json.dumps(_token()),
         json.dumps(url_for('agency_edit.save_agency', name=name)), json.dumps(_back())))
     info = agency_info(name)
@@ -331,7 +334,8 @@ def save_agency(name):
     if not path or not os.path.isfile(path):
         return _reply(False, 'Not changed: %s is no longer waiting (it was downloaded while you were editing).'
                       % name, 409, leave=True)
-    new_content = str(data.get('content') or '').strip()
+    import csrf_guard
+    new_content = csrf_guard.without_token(str(data.get('content') or '').strip())
     new = _answers(new_content)
     if new is None:
         return _reply(False, 'Not saved: the form did not give back Winlink form data.', 400)

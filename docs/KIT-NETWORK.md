@@ -55,7 +55,7 @@ The kit leaves out the QTH's Switch network (192.168.209.x) on purpose (see belo
   by its hardware address, so a port that drops off the computer can't swap the names round.
 - **Operators** reach the Manager over the **Ops** Wi-Fi or the switch's service port (the devices network), never
   the public Wi-Fi (it shows the welcome page).
-- **Work-around to come after the 24 Oct street fair.** Options:
+- **Work-around still to come.** Options:
   - a setup question that moves one side to other numbers when they meet;
   - or a second address for the QTH server that the kit can reach.
 
@@ -75,7 +75,7 @@ Every file setup replaces is kept as `<name>.before-kit-<date>`. Undo: put those
 ## The computer's own Wi-Fi instead of an access point (21 Nov 2026, being tested)
 
 On a small kit (a Raspberry Pi) the info network can run on the computer's built-in Wi-Fi instead of VLAN 20:
-`kit_network.py ... --wifi wlan0`. hostapd makes an open Wi-Fi (default name **KJ6TTN Pi Info (no internet)**,
+`kit_network.py ... --wifi wlan0`. hostapd makes an open Wi-Fi (default name **Shelter Info (no internet)**,
 2.4 GHz channel 6, phones kept apart), systemd-networkd gives it 192.168.212.1/22, and the rest is unchanged: the
 same address range and pop-up hint (dnsmasq), the same name service (kit-dns) and the same firewall rules, with
 the Wi-Fi in place of kit-info. Extra files: `/etc/kj6ttn/hostapd-wifi.conf`, `/etc/systemd/network/60-kj6ttn-wifi.network`,
@@ -157,7 +157,7 @@ An unmanaged kit switch (the go box's) carries everything on every port, untagge
 - **One cable with VLANs, instead of more network ports.** The Beelink has two ports, and LAN 1 is for internet.
 - **Same programs and the same numbers as the QTH** for the pop-up, the info name service and the walled garden (nginx). They are proven, and the web server settings need no changes (only the gobox's own name is added).
 - **The firewall works alongside Docker** (in Docker's `DOCKER-USER` chain, plus a direct hook that holds even while Docker is stopped).
-- **Not yet tested on the real hardware:** the switch passing tags, the U7 adoption, and the pop-up on the kit. Tested in the workspace:
+- **Tested before the first kit was built** (the kits have run it since: the switch passing tags, the U7's adoption and the pop-up all work):
   - `netplan generate` and `dnsmasq --test` accept the files;
   - the firewall ran twice in an empty network namespace with no duplicate rules;
   - `docker compose config` resolves the kit settings.

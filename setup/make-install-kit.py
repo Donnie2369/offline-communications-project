@@ -69,9 +69,10 @@ a monitor and wired USB keyboard, a network cable to this station's network, a U
      curl -kfsSL https://<this station>/recovery/9-rebuild-this-server/Install_a_new_server/get-server.sh -o get-server.sh
      bash get-server.sh --from <this station>
    It asks for the code, fetches the server's program files, and starts the setup questions.
-   At the "content" question choose 2 (another station over the network): it copies the library,
-   File Browser files and Recovery Kit (about 4 hours for 1.5 TB over a cable; a USB seed drive with a
-   Data backup is much faster, 34 minutes for 1.7 TB from a USB SSD: choose 1). Every file is checked at the end, and it carries on if stopped.
+   At the "content" question press Enter to skip, or choose 1 with a USB seed drive (a Data backup from another
+   station; fastest, 34 minutes for 1.7 TB from a USB SSD). Afterwards, copy the library, File Browser files and
+   Recovery Kit on the new server's Manager: Offline Resources > Copy from another station (about 4 hours for
+   1.5 TB over a cable; it carries on if stopped).
 
 Files here:
   install-guide.html    the full guide with pictures

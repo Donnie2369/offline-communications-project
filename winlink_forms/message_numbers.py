@@ -271,8 +271,10 @@ def _row(n: int, events: List[Dict], record: Optional[Dict], outbox_ids, sent_id
         if ev == 'pat_posted':
             return done('waiting', 'In the Winlink outbox, waiting for a station')
         if ev == 'pat_failed':
-            return done('attention', 'Pat would not take it when it was filed; the sender was asked to try '
-                                     'again. Open Edit to send it now, or check it was sent again.')
+            why = ' '.join(str(last.get('detail') or '').split())[:160]
+            return done('attention', 'Pat would not take it when it was filed%s; the sender was asked to try '
+                                     'again. Open Edit to send it now, or check it was sent again.'
+                        % ((' (Pat said: %s)' % why) if why else ''))
         if ev == 'handoff_queued':
             return done('waiting', 'Kept for the USB hand-off: waiting for a stick')
         if ev == 'dropped':

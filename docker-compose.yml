@@ -2,6 +2,18 @@ networks:
   eoc:
     external: true
     
+# 25 Dec 2026: a library shelf with no books waits for its first one instead of stopping and starting over and over.  Then
+# it runs the image's own start script exactly as before; a shelf whose books are all taken out waits again.
+x-shelf-start: &shelf-start
+  - /usr/bin/dumb-init
+  - --
+  - /bin/sh
+  - -c
+  - |
+    until ls /data/*.zim >/dev/null 2>&1; do sleep 20; done
+    exec /usr/local/bin/start.sh "$$@"
+  - shelf
+
 services:
   # 6 Nov 2026: the website program (Grav) is gone.  The website's pages are drawn by the forms program
   # (winlink_forms/site_pages.py) from the same page files, still kept in data/grav/user/pages.
@@ -14,13 +26,14 @@ services:
   kiwix-shelf-government:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Government
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_government
     networks:
       - eoc
     volumes:
       - ./data/kiwix/government:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/government
       - '*.zim'
@@ -28,13 +41,14 @@ services:
   kiwix-shelf-medical:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Health & Medicine
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_medical
     networks:
       - eoc
     volumes:
       - ./data/kiwix/medical:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/medical
       - '*.zim'
@@ -42,13 +56,14 @@ services:
   kiwix-shelf-self-reliance:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Practical Skills
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_self_reliance
     networks:
       - eoc
     volumes:
       - ./data/kiwix/self-reliance:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/self-reliance
       - '*.zim'
@@ -56,13 +71,14 @@ services:
   kiwix-shelf-reference:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Reference
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_reference
     networks:
       - eoc
     volumes:
       - ./data/kiwix/reference:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/reference
       - '*.zim'
@@ -70,13 +86,14 @@ services:
   kiwix-shelf-learning:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Learning
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_learning
     networks:
       - eoc
     volumes:
       - ./data/kiwix/learning:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/learning
       - '*.zim'
@@ -84,13 +101,14 @@ services:
   kiwix-shelf-entertainment:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Books, Music & Games
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_entertainment
     networks:
       - eoc
     volumes:
       - ./data/kiwix/entertainment:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/entertainment
       - '*.zim'
@@ -98,13 +116,14 @@ services:
   kiwix-shelf-videos:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Videos
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_videos
     networks:
       - eoc
     volumes:
       - ./data/kiwix/videos:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/videos
       - '*.zim'
@@ -112,13 +131,14 @@ services:
   kiwix-shelf-faith:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Faith & Spirituality
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_faith
     networks:
       - eoc
     volumes:
       - ./data/kiwix/faith:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/faith
       - '*.zim'
@@ -126,13 +146,14 @@ services:
   kiwix-shelf-tech:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Computers & Tech
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_tech
     networks:
       - eoc
     volumes:
       - ./data/kiwix/tech:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/tech
       - '*.zim'
@@ -140,20 +161,21 @@ services:
   kiwix-shelf-stackoverflow:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
     # Stack Overflow
-    image: ghcr.io/kiwix/kiwix-serve:latest
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
     restart: always
     container_name: kiwix_shelf_stackoverflow
     networks:
       - eoc
     volumes:
       - ./data/kiwix/stackoverflow:/data
+    entrypoint: *shelf-start
     command:
       - --urlRootLocation resources/stackoverflow
       - '*.zim'
 
   filebrowser:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
-    image: hurlenko/filebrowser
+    image: hurlenko/filebrowser:v2.63.23
     container_name: filebrowser
     restart: always
     networks:
@@ -199,7 +221,7 @@ services:
       - SITE_GRAV_HOME=/app/grav_home/default.md
       - PAT_CONFIG_FILE=/app/pat_config/config.json
       # - PAT_DEFAULT_SENDER="Emergency_Center"
-      - PAT_DEFAULT_SENDER="KJ6TTN"
+      - PAT_DEFAULT_SENDER=${STATION_CALL:-}   # 26 Dec 2026: this station's own call from setup; none: NOCALL (never another station's)
       # Where the forms program reads Pat's record of who collected what (see the volume below).
       - PAT_DATA_DIR=/app/pat_data
       # Add a document (2026-10-15): the Offline Resources card puts manuals here.
@@ -274,7 +296,7 @@ services:
       - PAT_BASE_URL=http://pat:8080
       - PAT_DEFAULT_TO=${PAT_DEFAULT_TO:-FORMSERVER}
       # - PAT_DEFAULT_SENDER="Emergency_Center"
-      - PAT_DEFAULT_SENDER="KJ6TTN"
+      - PAT_DEFAULT_SENDER=${STATION_CALL:-}   # 26 Dec 2026: this station's own call from setup; none: NOCALL (never another station's)
     networks:
       - eoc
     # No port on the server: reached only through nginx (2026-10-15).
@@ -422,7 +444,7 @@ services:
     network_mode: none
     environment:
       - CERT_STATE_DIR=/app/submissions/manager/cert
-      - CERTBOT_IMAGE=certbot/dns-cloudflare
+      - CERTBOT_IMAGE=certbot/dns-cloudflare:v5.11.0
       - CERT_LE_HOST=${AUXCOMM_HOST_DIR:-/home/kj6ttn/docker/auxcomm}/data/letsencrypt
       - CERT_CF_HOST=${AUXCOMM_HOST_DIR:-/home/kj6ttn/docker/auxcomm}/data/certbot/cloudflare
     volumes:
@@ -650,7 +672,7 @@ services:
 
   pat:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
-    image: docker.io/la5nta/pat:latest
+    image: docker.io/la5nta/pat:1.1.0      # 26 Dec 2026: a fixed version; a newer one only after setup/check-pat.py passes with it
     user: "${KJ6TTN_UID:-1000}:${KJ6TTN_GID:-1000}"   # 30 Oct: the installing user (1001 on a Pi, where ubuntu is 1000)
     container_name: pat
     restart: unless-stopped
@@ -681,7 +703,7 @@ services:
 
   certbot:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
-    image: certbot/dns-cloudflare
+    image: certbot/dns-cloudflare:v5.11.0
     # 17 Dec 2026: only ever run to renew the certificate (the nightly `docker compose run --rm certbot renew ...`,
     # and the Manager's Renew now, which starts the image itself).  In its own profile, `docker compose up` (every
     # update) no longer starts it with no command, which left an "Exited (1)" certbot container behind each time.
@@ -717,7 +739,7 @@ services:
   # by itself).  No port of its own and no web page of its own: only the translate service uses it.
   libretranslate:
     logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}   # 7 Nov 2026: logs never fill the disk
-    image: libretranslate/libretranslate:latest
+    image: libretranslate/libretranslate:v1.10.0
     container_name: libretranslate
     restart: unless-stopped
     profiles: ["translator"]

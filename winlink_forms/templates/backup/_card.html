@@ -87,8 +87,8 @@
       <span class="small text-muted">{% if bx.rows %}{{ bx.count }} box{{ 'es' if bx.count != 1 }} saved{% if bx.newest %}, newest {{ bx.newest }}{% endif %}{% else %}none saved yet{% endif %}</span>
       {% if bx.stale %}<span class="badge bg-warning text-dark ms-1">{{ bx.stale }} to save again</span>{% endif %}</summary>
     <p class="small text-muted mb-2 mt-1">
-      The networks, Wi-Fi, firewall and speed rules live on the network boxes themselves (UniFi gateway, AREDN node,
-      MikroTik router, switches, phones, the Winlink gateway PC). Download each one's settings file from the box and
+      The networks, Wi-Fi, firewall and speed rules live on the network boxes themselves (switches, access points and their
+      controller, the router, AREDN nodes, phones, the Winlink gateway PC). Download each one's settings file from the box and
       add it here; it goes into the next system backup. The newest {{ bk.device_keep }} of each box are kept. These files hold network passwords.
     </p>
     <form method="POST" action="{{ url_for('backup.add_device') }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-2" id="deviceForm">{{ csrf_field() if csrf_field is defined else '' }}
@@ -102,7 +102,7 @@
       </div>
       <div class="col-sm-4 col-lg-3">
         <label class="form-label small mb-1" for="devName">Name <span class="text-muted" id="devNameHint">(optional)</span></label>
-        <input class="form-control form-control-sm" name="name" id="devName" maxlength="40" placeholder="e.g. Field kit switch" list="devNames" autocomplete="off">
+        <input class="form-control form-control-sm" name="name" id="devName" maxlength="40" placeholder="make and place, e.g. Trailer Linovision switch" list="devNames" autocomplete="off">
         <datalist id="devNames">{% for n in bk.boxes.names %}<option value="{{ n }}">{% endfor %}</datalist>
       </div>
       <div class="col-sm-4 col-lg-4">
@@ -138,7 +138,7 @@
           var ends = o.getAttribute('data-ends');
           if (ends === 'any file') { file.removeAttribute('accept'); } else { file.setAttribute('accept', ends.split(', ').join(',')); }
           where.textContent = 'Accepted: ' + o.getAttribute('data-ends') + '. Where to get it: ' + o.getAttribute('data-where') + '.';
-          hint.textContent = (kind.value === 'other' || kind.value === 'grandstream') ? '(needed)' : '(optional)';
+          hint.textContent = ({{ bk.named_kinds|tojson }}.indexOf(kind.value) >= 0) ? '(needed)' : '(optional)';
         }
         kind.addEventListener('change', show);
         show();

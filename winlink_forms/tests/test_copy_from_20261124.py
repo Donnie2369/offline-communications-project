@@ -92,6 +92,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
             if rng:
                 start = int(rng.split('=')[1].rstrip('-'))
                 self.send_response(206)
+                self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, len(data) - 1, len(data)))   # as nginx does
                 data = data[start:]
             else:
                 self.send_response(200)
@@ -299,6 +300,45 @@ check('the book left alone is named with what to do', 'id="copyFromHeld"' in htm
       and 'cancel the download first' in html)
 check('the history line says what did not arrive', "didn't arrive: 10-ai-models/metadata/a.json and 1 more" in html, html[-900:])
 
+print('\n--- 25 Dec 2026: a file that changed on the other station after Look; temperatures during a copy ---')
+copy_helper.sensors.read = lambda: {'drive nvme0': {'c': 51.0, 'warn': 82.0, 'limit': 85.0}, 'processor': {'c': 70.0, 'warn': None, 'limit': 105.0}}
+_st = sc.Station(sc.check_address(ADDR), CODE)
+helper.status = {'state': 'copying', 'done': 0, 'total': 3000}
+helper.sizes = {}
+helper.stop.clear()
+put('filebrowser', 'Logs/grew.txt', 5000)
+check('longer now: taken at its size now', helper.fetch(_st, 'filebrowser', 'Logs/grew.txt', 3000, 1)
+      and os.path.getsize(os.path.join(DST, 'filebrowser', 'Logs/grew.txt')) == 5000 and helper.sizes[('filebrowser', 'Logs/grew.txt')] == 5000, helper.status)
+check('the total on the card follows', helper.status['total'] == 5000 and helper.status['done'] == 5000, helper.status)
+put('filebrowser', 'Logs/shrank.txt', 1000)
+helper.status = {'state': 'copying', 'done': 0, 'total': 3000}
+check('shorter now: taken too', helper.fetch(_st, 'filebrowser', 'Logs/shrank.txt', 3000, 1)
+      and os.path.getsize(os.path.join(DST, 'filebrowser', 'Logs/shrank.txt')) == 1000, helper.status)
+open(os.path.join(DST, 'filebrowser', 'Logs/half.txt') + copy_helper.COPY_PART, 'wb').write(b'x' * 500)
+put('filebrowser', 'Logs/half.txt', 4000)
+helper.status = {'state': 'copying', 'done': 0, 'total': 3000}
+_wait, helper.stop.wait = helper.stop.wait, lambda s: False
+_ok = helper.fetch(_st, 'filebrowser', 'Logs/half.txt', 3000, 1)
+helper.stop.wait = _wait
+check('half of the old one had arrived: started again, never a mix', _ok
+      and open(os.path.join(DST, 'filebrowser', 'Logs/half.txt'), 'rb').read() == open(os.path.join(SRC, 'filebrowser', 'Logs/half.txt'), 'rb').read(), helper.status)
+helper.status = {'state': 'copying', 'done': 0, 'total': 3000}
+_room, helper.room = helper.room, lambda: {'free': 100, 'reserve': 0, 'room': 100}
+put('filebrowser', 'Logs/huge.txt', 90000)
+check('grown past the room here: left out, not started', helper.fetch(_st, 'filebrowser', 'Logs/huge.txt', 3000, 1) is False
+      and not os.path.exists(os.path.join(DST, 'filebrowser', 'Logs/huge.txt')))
+helper.room = _room
+helper.status = {}
+helper.temps(start=True)
+copy_helper.sensors.read = lambda: {'drive nvme0': {'c': 63.0, 'warn': 82.0, 'limit': 85.0}}
+helper._last_temps = 0
+helper.temps()
+copy_helper.sensors.read = lambda: {'drive nvme0': {'c': 55.0, 'warn': 82.0, 'limit': 85.0}}
+helper._last_temps = 0
+helper.temps()
+check('start, highest and end are kept', helper.status['temps_start']['drive nvme0'] == 51.0 and helper.status['temps_peak'] ==
+      {'drive nvme0': 63.0, 'processor': 70.0} and helper.status['temps_now']['drive nvme0'] == 55.0, helper.status)
+
 print('\n--- a book with a newer edition here shows "newer here" and cannot be ticked (17 Dec 2026) ---')
 _cat = json.load(open(os.path.join(STATE, 'catalog.json'))) if os.path.exists(os.path.join(STATE, 'catalog.json')) else {
     'station': 'QTH', 'address': 'https://192.168.208.83', 'looked_at': sc.now_iso(), 'items': [], 'picks': [],
@@ -308,8 +348,10 @@ _cat['items'] = [{'id': 'library:videos/crashcourse_en_all_2026-05.zim', 'part':
                   'to_copy': 0, 'files': [['videos/crashcourse_en_all_2026-05.zim', 5 * MB, 1]], 'files_to_copy': 0,
                   'auto': False, 'newer_here': '2026-11'}]
 shared_mod.write_json(os.path.join(STATE, 'catalog.json'), _cat)
-shared_mod.write_json(os.path.join(STATE, 'status.json'), {'state': 'ready', 'beat': time.time()})
+shared_mod.write_json(os.path.join(STATE, 'status.json'), {'state': 'ready', 'beat': time.time(), 'temps_peak': {'drive nvme0': 63.0}})
 html = card()
+check('the card gives the highest temperature', 'drive nvme0 63 °C' in html or 'drive nvme0 145 °F' in html, html[:3000])
+check('and says which card sends and which receives', 'This card receives.' in html and '#shareCard' in html)
 check('it says "newer here" with the date', 'newer here (2026-11)' in html, html[-800:])
 check('it has no tick box', 'value="library:videos/crashcourse_en_all_2026-05.zim"' not in html)
 

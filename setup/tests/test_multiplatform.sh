@@ -7,6 +7,7 @@
 # NOT covered here (needs real hardware): Docker's packages really installing, programs really loading, setup's
 # questions on a real PC, anything on Windows.
 set -uo pipefail
+export GET_SERVER_UNCHECKED="INSTALL UNCHECKED"   # 25 Dec 2026: these stand-in releases are not signed (test_first_install_signature has that)
 REPO="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
 T="$(mktemp -d)"; [ -n "${KEEP:-}" ] && echo "kept: $T" || trap 'rm -rf "$T"' EXIT
 ok=0; bad=0

@@ -57,6 +57,16 @@ else
     fi
 fi
 
+# 27 Dec 2026: a program made again (an update does that) gets a new inside address, and a web server started before it
+# may still use the old one: File Browser's page then gave "404".  Have the web server look the addresses up again.
+# Here, because an update from an older version runs this file, not its own newer steps.
+web_at="$(docker inspect -f '{{.State.StartedAt}}' nginx 2>/dev/null)"
+for c in filebrowser pat; do
+    at="$(docker inspect -f '{{.State.StartedAt}}' "$c" 2>/dev/null)"
+    [ -n "$web_at" ] && [ -n "$at" ] && [[ "$at" > "$web_at" ]] || continue
+    docker exec nginx nginx -t >/dev/null 2>&1 && docker exec nginx nginx -s reload >/dev/null 2>&1 && sleep 2
+    break
+done
 # --- pages, through the web server, as a visitor would see them
 page() {  # page PATH WANT_CODES LABEL
     local c; c="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 --resolve kj6ttn.com:443:127.0.0.1 "https://kj6ttn.com$1" 2>/dev/null)"
@@ -75,6 +85,12 @@ if curl -sk -o /dev/null --max-time 5 https://127.0.0.1/ 2>/dev/null || curl -s 
     # 30 Oct 2026: the USB-stick-only kit has no library
     [ -n "$lib" ] && [ "$(envv KIT_KIND)" != usb ] && page "/resources/$(basename "$lib")/" "200 302" "library shelf $(basename "$lib")"
     [ "$(envv WEATHER_STATION)" = no ] || page /weather/ "200" "weather"
+    # 27 Dec 2026: File Browser's page (only a warning: messages don't depend on it)
+    if [ "$(envv KIT_KIND)" != usb ] && docker inspect filebrowser >/dev/null 2>&1; then
+        c="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 --resolve kj6ttn.com:443:127.0.0.1 https://kj6ttn.com/filebrowser/ 2>/dev/null)"
+        [ "$c" = 200 ] && OK "page File Browser (/filebrowser/): 200" ||
+            WARN "page File Browser (/filebrowser/): ${c:-no answer} (expected 200; try: docker exec nginx nginx -s reload)"
+    fi
 else
     FAIL "the web server does not answer on this computer (docker compose ps nginx)"
 fi
@@ -103,6 +119,12 @@ if docker info >/dev/null 2>&1 && [ "$(envv KIT_KIND)" != usb ]; then
         [ "$pt" -gt 0 ] && WARN "Pat uses its own copy of the templates ($pt): may drift from the library (docker compose up -d pat)" ||
             FAIL "Pat has no form templates: served-agency forms will fail (docker compose up -d pat)"
     fi
+fi
+# 26 Dec 2026: hand Pat a made-up form the way a real message goes (nothing is queued or sent).  Pat 1.1.0 changed
+# this and refused every message, with everything above still OK.
+if docker info >/dev/null 2>&1 && [ "$(envv KIT_KIND)" != usb ] && [ "$nt" -gt 0 ]; then
+    if pc="$(timeout 60 docker exec winlink-forms python3 pat_check.py 2>&1 | tail -1; exit "${PIPESTATUS[0]}")"; then OK "$pc"
+    else FAIL "messages can't reach Pat: ${pc:-no answer} (until fixed: Manager > General > Send messages by > USB stick)"; fi
 fi
 # every website file shipped in site/info must be in the live website (data/info)
 if [ -d "$APP/site/info" ] && [ -d "$APP/data/info" ]; then
@@ -167,6 +189,23 @@ if [ -z "$t" ]; then WARN "temperature: not readable here"
 elif [ "$t" -ge 95 ]; then FAIL "processor temperature ${t} C: at its limit, it is slowing itself down"
 elif [ "$t" -ge 85 ]; then WARN "processor temperature ${t} C: hot (check the fan and air flow)"
 else OK "processor temperature ${t} C"; fi
+# 25 Dec 2026: the drives, each against its own limits
+while read -r lvl txt; do [ -n "$lvl" ] && "$lvl" "$txt"; done < <(python3 - "$APP/winlink_forms" 2>/dev/null <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import sensors
+for name, r in sorted(sensors.read().items()):
+    if name == 'processor':
+        continue
+    lim = ' (limit %.0f C)' % r['limit'] if r['limit'] else ''
+    if r['limit'] and r['c'] >= r['limit']:
+        print('FAIL %s temperature %.0f C: at its limit%s, check the fan and air flow' % (name, r['c'], lim))
+    elif r['c'] >= sensors.warn_at(r):
+        print('WARN %s temperature %.0f C: hot%s, check the fan and air flow' % (name, r['c'], lim))
+    else:
+        print('OK %s temperature %.0f C%s' % (name, r['c'], lim))
+PY
+)
 load="$(cut -d' ' -f1 /proc/loadavg)"; cores="$(nproc)"
 awk -v l="$load" -v c="$cores" 'BEGIN{exit !(l > c)}' && WARN "load $load on $cores cores (busy)" || OK "load $load on $cores cores"
 

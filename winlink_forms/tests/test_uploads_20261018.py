@@ -140,7 +140,9 @@ check('the page tests the file can be read before sending (ERR_ACCESS_DENIED cas
 check('a failed send asks the server whether it is up, to say whose side the problem is on',
       "method: 'HEAD'" in card and 'problem is on this computer' in card and 'server cannot be reached' in card)
 check('it sends with the header the server answers in JSON for', "'X-Requested-With', 'kj6ttn-upload'" in card)
-code, a = answer('edgeswitch', 'switch.bin', b'x')
+code, a = answer('edgeswitch', 'startup-config.cfg', b'x')
+check('a switch file needs a name, so two switches stay apart (25 Dec 2026)', a.get('ok') is False and 'give the device a name' in a.get('text', ''), a)
+code, a = answer('edgeswitch', 'photo.jpg', b'x')
 check('a refused file answers JSON with ok false and the reason', a.get('ok') is False and 'wrong file type' in a.get('text', ''), a)
 
 print()

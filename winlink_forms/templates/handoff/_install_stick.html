@@ -43,7 +43,8 @@
     <div class="alert alert-info py-2" id="installFilesWorking">
       <b>Making the install files</b> for {{ uf.version }}: step {{ uf.step_no }} of {{ uf.steps }}, {{ uf.step_name }}
       (since {{ uf.step_started_at|ktime }}).
-      {% if uf.detail %}<br><span class="text-muted">{{ uf.detail }}</span>{% endif %}
+      <div class="progress my-1" style="height: 1rem;" role="progressbar" aria-label="Making the install files" aria-valuenow="{{ uf.pct }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" id="installFilesBar" style="width: {{ uf.pct }}%;">{{ uf.pct }}%</div></div>
+      {% if uf.detail %}<span class="text-muted">{{ uf.detail }}</span>{% endif %}
       {% if uf.quiet %}<br>No news from it for a few minutes; it may be on a long step.{% endif %}
       <br>In all it takes {{ u.takes }}. The station keeps working meanwhile.
       <form method="post" action="{{ url_for('handoff.install_files_action') }}" class="d-inline ms-1">

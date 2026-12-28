@@ -132,9 +132,8 @@ if [ -z "$TEST" ] && [ -n "$FROM_FILE" ]; then
     [ -f "$FROM_FILE" ] || fail "no such file: ${FROM_FILE_ARG:-?}"
     docker info >/dev/null 2>&1 || fail "Docker is not answering for $(id -un).  Sign out and in, then run this again."
 elif [ -z "$TEST" ]; then
-    [ -f "$HUBDIR/station.key" ] && [ -f "$HUBDIR/state.json" ] ||
-        fail "this station has not joined the project hub (Manager > System > Hub).  A stick update needs:  update-server"
-    [ -r "$HUBDIR/station.key" ] || fail "can't read this station's hub key.  Type once:  sudo chown $(id -un) $HUBDIR/station.key"
+    # 26 Dec 2026: Stable and Field Test need no join code; a station that joined still uses its key
+    [ ! -f "$HUBDIR/station.key" ] || [ -r "$HUBDIR/station.key" ] || fail "can't read this station's hub key.  Type once:  sudo chown $(id -un) $HUBDIR/station.key"
     docker info >/dev/null 2>&1 || fail "Docker is not answering for $(id -un).  Sign out and in, then run this again."
 fi
 free_mb=$(( $(df -Pk "$HOME" | awk 'NR==2{print $4}') / 1024 ))
@@ -338,5 +337,9 @@ status done 5 "Updated to $VERSION_NEW"
 say ""
 say "Done: updated from ${VERSION_NOW:-?} to $VERSION_NEW.  Health: all OK."
 # 13 Nov 2026: "Restart when the update finishes" ticked on Install now: the power helper restarts once this ends
-[ -n "$TEST" ] || { r=$(python3 "$HELPER" restart-after "$SUB" 2>&1) && [ -n "$r" ] && say "$r"; } || true
+# 26 Dec 2026: when it can't be asked for, say so here and on the Updates card (it failed without a word on the QTH)
+if [ -z "$TEST" ]; then
+    if r=$(python3 "$HELPER" restart-after "$SUB" 2>&1); then [ -n "$r" ] && say "$r"
+    else say "The restart after this update could not be asked for: ${r##*$'\n'}"; say "Restart from the Manager (System > Restart)."; fi
+fi
 say "Kept: the old files in $BK, and how to undo: $U/UNDO.txt"

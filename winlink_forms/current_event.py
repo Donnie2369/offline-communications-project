@@ -157,6 +157,29 @@ def save():
     return updates_feed._back()
 
 
+@event_bp.route('/manager/updates/end-event', methods=['POST'])
+@updates_feed.login_required
+def end_event():
+    """25 Dec 2026: End this event: the heading back to none, every post off the website and the Shelter info box taken
+    off, in one press.  Copies of the posts are kept on the server, as with Remove; messages are not touched."""
+    if request.form.get('confirm') != 'yes':
+        flash('Nothing was changed.', 'info')
+        return updates_feed._back()
+    name = current().get('event') or ''
+    try:
+        set_event('')
+        if info_current().get('text'):
+            set_info('')
+    except (OSError, ValueError) as e:
+        current_app.logger.exception('could not end the event')
+        flash('The event was not ended: %s. Nothing was removed.' % e, 'error')
+        return updates_feed._back()
+    n = updates_feed.take_down_all('the event ended' + (' (%s)' % name if name else ''))
+    flash('The event is ended%s. %s taken off the website; a copy of each is kept on the server.' % (
+        ': ' + name if name else '', '%d post%s' % (n, '' if n == 1 else 's')), 'success')
+    return updates_feed._back()
+
+
 # ---------------------------------------------------------------- shelter info
 # Standing information (meals, showers, quiet hours, where things are), kept apart from the news posts
 # (2026-10-25). It shows in a box under the Current Event heading; the operator changes it on

@@ -4,14 +4,15 @@ while there is internet.  The Manager only reads its status and leaves requests;
 import json
 import os
 import platform
+import re
 import time
 from typing import Dict
 
 from flask import current_app
 
 # Rough times, shown before anyone presses Get it now (the owner: say how long a Pi takes before they click).
-TIMES = {'amd64': 'about 1 to 3 hours in all (the Raspberry Pi set is built by emulation)',
-         'arm64': 'several hours on a Raspberry Pi: its own set is quick, but the PC set is built by emulation'}
+TIMES = {'amd64': 'from a few minutes, when little has changed, to about 3 hours (the Raspberry Pi set is built by emulation)',
+         'arm64': 'up to several hours on a Raspberry Pi: its own set is quick, but the PC set is built by emulation'}
 
 
 def folder(*parts) -> str:
@@ -36,6 +37,25 @@ def arch() -> str:
     return {'aarch64': 'arm64', 'x86_64': 'amd64'}.get(m, m)
 
 
+def percent(f: Dict) -> int:
+    """How far the install files are, 1 to 99: whole steps done, plus the part of this one its output counts: its stage
+    ("3/5") and, inside that, its last line ("2 of 9: ...")."""
+    try:
+        steps, no = int(f.get('steps') or 0), int(f.get('step_no') or 1)
+    except (TypeError, ValueError):
+        return 1
+    if steps < 1:
+        return 1
+    part = 0.0
+    m = re.match(r'\s*\[?(\d{1,4})\s*(?:of|/)\s*(\d{1,4})\b', str(f.get('detail') or ''))
+    if m and 0 < int(m.group(1)) <= int(m.group(2)):
+        part = (int(m.group(1)) - 1) / int(m.group(2))
+    g = re.match(r'(\d{1,2})/(\d{1,2})$', str(f.get('stage') or ''))
+    if g and 0 < int(g.group(1)) <= int(g.group(2)):
+        part = (int(g.group(1)) - 1 + part) / int(g.group(2))
+    return max(1, min(99, int(100 * (max(0, no - 1) + part) / steps)))
+
+
 def status() -> Dict:
     st = _read(folder('status.json'), {})
     f = st.get('installfiles') or {}
@@ -51,6 +71,8 @@ def status() -> Dict:
             here = fh.read().strip()
     except OSError:
         here = ''
+    # 25 Dec 2026: a bar for the card.  The step, and inside it the "3 of 9" its last line counts, when it has one.
+    f['pct'] = percent(f) if f.get('state') == 'running' else 0
     # 14 Dec 2026 (QTH): files made by hand or for an older version are shown as such, not as current
     current = f.get('state') == 'ok' and f.get('version') == here
     return {'installed': installed(), 'helpers': st.get('helpers') or {}, 'files': f, 'arch': a, 'version': here,

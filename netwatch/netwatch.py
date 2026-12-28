@@ -45,6 +45,7 @@ import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
+import sensors
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
@@ -642,6 +643,19 @@ class Netwatch:
         hot = {k: v for k, v in snap['temps'].items() if v >= self.cfg.temp_warn}
         if hot:
             snap['problems'].append({'key': 'temp', 'what': 'Running hot: ' + ', '.join('%s %.0f C' % kv for kv in hot.items())})
+        # 25 Dec 2026: the drives too, each against its own limits, and each part's highest today
+        snap['sensors'] = sensors.read()
+        for name, row in snap['sensors'].items():
+            if name == 'processor':
+                continue                        # the rule above has it
+            if row['limit'] and row['c'] >= row['limit']:
+                snap['problems'].append({'key': 'temp:' + name, 'what': 'Too hot: %s %.0f C, at its limit of %.0f C' % (name, row['c'], row['limit'])})
+            elif row['c'] >= sensors.warn_at(row, self.cfg.temp_warn):
+                snap['problems'].append({'key': 'temp:' + name, 'what': 'Running hot: %s %.0f C' % (name, row['c'])})
+        today = now.strftime('%Y-%m-%d')
+        if self.state.get('temp_day') != today:
+            self.state['temp_day'], self.state['temp_peaks'] = today, {}
+        snap['temp_peaks'] = dict(sensors.peak(self.state.setdefault('temp_peaks', {}), snap['sensors']))
         snap['load'] = read_load()
         # internet (only noted; the shelter works without it)
         try:
@@ -673,7 +687,8 @@ class Netwatch:
         self._append(os.path.join(self.cfg.data, 'samples', 'health-%s.jsonl' % now.strftime('%Y-%m-%d')), {
             'at': snap['at'], 'problems': [p['key'] for p in snap['problems']],
             'pages_ms': {p['path']: p['ms'] for p in snap['pages']}, 'mem_avail': mem.get('available'),
-            'temps': snap['temps'], 'load': snap['load'], 'internet': snap.get('internet'),
+            'temps': snap['temps'], 'sensors': {k: v['c'] for k, v in snap['sensors'].items()},
+            'load': snap['load'], 'internet': snap.get('internet'),
             'disk_free': {d['path']: d['free'] for d in snap['disk']}})
         self._history(snap, now)
         return snap
@@ -1026,6 +1041,10 @@ class Netwatch:
             out.append('- **Memory:** %s free of %s' % (human(mem.get('available')), human(mem['total'])))
         if status.get('temps'):
             out.append('- **Temperature:** ' + ', '.join('%s %.0f C' % kv for kv in sorted(status['temps'].items())))
+        for name, row in sorted((status.get('sensors') or {}).items()):
+            out.append('- **%s:** %.0f C now, highest today %.0f C%s' % (
+                name[:1].upper() + name[1:], row['c'], (status.get('temp_peaks') or {}).get(name, row['c']),
+                ' (its limit %.0f C)' % row['limit'] if row.get('limit') else ''))
         out.append('')
         if opened:
             out.append('## Incidents')

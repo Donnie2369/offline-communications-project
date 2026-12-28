@@ -826,6 +826,17 @@ def remove(post_id):
     return _back()
 
 
+def take_down_all(why: str = '') -> int:
+    """Every post made from the Manager off the website, a copy of each kept.  How many."""
+    n = 0
+    for post in list_posts():
+        folder = _folder(post['id'])
+        if folder:
+            _take_down(post['id'], folder, why=why)
+            n += 1
+    return n
+
+
 @updates_bp.route('/manager/updates/remove-all', methods=['POST'])
 @login_required
 def remove_all():
@@ -837,11 +848,6 @@ def remove_all():
     if request.form.get('confirm') != 'yes':
         flash('Nothing was removed.', 'info')
         return _back()
-    removed = 0
-    for post in list_posts():
-        folder = _folder(post['id'])
-        if folder:
-            _take_down(post['id'], folder)
-            removed += 1
+    removed = take_down_all()
     flash('Removed %d update(s) from Current Events. Copies are kept on the server.' % removed, 'success')
     return _back()

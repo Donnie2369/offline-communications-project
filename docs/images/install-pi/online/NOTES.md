@@ -1,6 +1,6 @@
 # Pi install with a join code: first run (6 Nov 2026, the owner at the Windows laptop)
 
-The online path a tester will follow, as in the guide section "Install with a join code". The pictures in this folder
+The online path a tester will follow, as in the guide section "Install over the internet (Raspberry Pi or PC)". The pictures in this folder
 are the screens from this run, marked up, with personal details removed.
 
 ## Timeline (Pacific)

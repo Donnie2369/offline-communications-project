@@ -59,7 +59,8 @@ class FakePat:
                 pass
 
             def _cookie(self):
-                m = re.search(r'forminstance=(\d+)', self.headers.get('Cookie', ''))
+                # Pat 1.1.0 (6 Dec 2026) reads the key from the address only; the cookie is for older ones.
+                m = re.search(r'[?&]forminstance=(\d+)', self.path)
                 return m.group(1) if m else ''
 
             def _reply(self, status, body=b'', ctype='text/plain'):
@@ -79,6 +80,8 @@ class FakePat:
                                for mid, subject in fake.messages('out')]
                     return self._reply(200, json.dumps(listing).encode(), 'application/json')
                 if self.path.startswith('/api/form'):
+                    if not self._cookie():
+                        return self._reply(400, b'missing forminstance key')
                     raw = fake.forms.get(self._cookie(), '')
                     fields = dict(re.findall(r'name="([^"]+)"\r\n\r\n(.*?)\r\n--', raw, re.S))
                     body = json.dumps({'msg_subject': fields.get('Subjectline', ''),
@@ -91,6 +94,8 @@ class FakePat:
                 if fake.fail:
                     return self._reply(500, b'pat: simulated failure')
                 if self.path.startswith('/api/form'):
+                    if not self._cookie():
+                        return self._reply(400, b'missing forminstance key')
                     fake.forms[self._cookie()] = raw
                     from urllib.parse import unquote_plus
                     fake.form_paths.append(unquote_plus(self.path))
@@ -1674,24 +1679,24 @@ check('a UniFi settings file can be added; it is renamed by date', resp.status_c
 client.post('/manager/backup/unifi', data={'unifi': (_io.BytesIO(b'x'), 'photo.jpg')}, content_type='multipart/form-data')
 check('anything that is not a .unf file is refused', len(os.listdir(os.path.join(BKD, 'unifi'))) == 1)
 page = client.get('/manager').get_data(as_text=True)
-check('the card shows the old UniFi file on file', 'UniFi gateway' in page and '(.unf, added before 2026-10-16)' in page
+check('the card shows the old UniFi file on file', 'Wi-Fi access point or controller' in page and '(.unf, added before 2026-10-16)' in page
       and 'No network device settings file yet' not in page)
 # Network device settings (2026-10-16): the UCG Fiber's .unifi was refused before.
 def dev(data, filename, **form):
     form.update({'file': (_io.BytesIO(data), filename)})
     return client.post('/manager/backup/device', data=form, content_type='multipart/form-data')
-r = dev(b'UNIFI' * 50, '811_6a94fead-47f6-40f0-963b-fe29347bbe5c.unifi', kind='unifi')
+r = dev(b'UNIFI' * 50, '811_6a94fead-47f6-40f0-963b-fe29347bbe5c.unifi', kind='unifi', name='gateway')
 uni = os.listdir(os.path.join(BKD, 'devices', 'unifi'))
 check('a UniFi console backup (.unifi) is now accepted', r.status_code == 302 and len(uni) == 1
       and re.match(r'^\d{8}-\d{6}__gateway\.unifi$', uni[0]), uni)
 check('and is readable only by the owner', oct(os.stat(os.path.join(BKD, 'devices', 'unifi', uni[0])).st_mode)[-3:] == '600')
-dev(b'x', 'photo.jpg', kind='unifi')
+dev(b'x', 'photo.jpg', kind='unifi', name='gateway')
 check('a wrong file type for that device is refused', len(os.listdir(os.path.join(BKD, 'devices', 'unifi'))) == 1)
 r = dev(b'AREDN' * 20, 'backup-node.tar.gz', kind='aredn')
 # With no name given, the file takes the last word of the type's name: "AREDN node or radio" since 17 Oct (was "AREDN node").
 check('an AREDN backup (.tar.gz) is kept in its own place', any(n.endswith('__radio.tar.gz') for n in os.listdir(os.path.join(BKD, 'devices', 'aredn'))),
       os.listdir(os.path.join(BKD, 'devices', 'aredn')))
-dev(b'MT' * 20, 'hap.backup', kind='mikrotik')
+dev(b'MT' * 20, 'hap.backup', kind='mikrotik', name='hap')
 check('a MikroTik .backup is accepted', len(os.listdir(os.path.join(BKD, 'devices', 'mikrotik'))) == 1)
 dev(b'cfg', 'sw.cfg', kind='other')
 check('"Other" needs a name', not os.path.exists(os.path.join(BKD, 'devices', 'other')) or not os.listdir(os.path.join(BKD, 'devices', 'other')))
@@ -1700,15 +1705,15 @@ check('"Other" with a name is kept under that name', any('__field-kit-switch-2.c
 import time as _t
 for i in range(6):
     _t.sleep(1.05)
-    dev(b'MT%d' % i, 'hap.rsc', kind='mikrotik')
+    dev(b'MT%d' % i, 'hap.rsc', kind='mikrotik', name='hap')
 check('only the last 3 of a device are kept (2026-10-18: was 5)', len(os.listdir(os.path.join(BKD, 'devices', 'mikrotik'))) == 3)
 big = b'U' * (17 * 1000 * 1000)
-r = dev(big, 'big.unifi', kind='unifi')
+r = dev(big, 'big.unifi', kind='unifi', name='gateway')
 check('a settings file over 16 MB is taken', r.status_code == 302 and len(os.listdir(os.path.join(BKD, 'devices', 'unifi'))) == 2)
 dev(b'x', 'n.unifi', kind='nonsense')
 check('an unknown device kind is refused', not os.path.exists(os.path.join(BKD, 'devices', 'nonsense')))
 page = client.get('/manager').get_data(as_text=True)
-check('the card lists the device files', 'AREDN node' in page and 'MikroTik router' in page and 'field kit switch 2' in page)
+check('the card lists the device files', 'AREDN node' in page and 'Router or gateway' in page and 'field kit switch 2' in page)
 client.get('/logout')
 client.post('/login', data={'username': 'operator', 'password': 'operator-test-pw'})
 page = client.get('/manager').get_data(as_text=True)

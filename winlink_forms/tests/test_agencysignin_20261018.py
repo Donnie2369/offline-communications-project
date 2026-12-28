@@ -87,6 +87,15 @@ with app.app_context():
     check('the ICS-309 lists it, from the agency', row['from_id'] == 'American Red Cross' and 'Pat Lee' in row['message'], row)
     check('and the Manager log says it plainly', 'filed by Pat Lee' in message_log.describe(ag[-1]))
 
+print('\n--- under /forms, the way a station runs it (27 Dec 2026) ---')
+under = {'base_url': 'http://localhost/forms'}
+import agency_login
+for asked, want in (('/', '/forms/'), ('/form/a.html', '/forms/form/a.html'), ('/forms/form/a.html', '/forms/form/a.html'),
+                    ('//elsewhere.example/', '/forms/'), ('', '/forms/')):
+    with app.test_request_context('/agency/signin', **under):
+        check('after the sign-in, %r goes to %s' % (asked, want), agency_login._safe_next(asked) == want,
+              agency_login._safe_next(asked))
+
 print('\n--- Other agency, expiry, sign-out ---')
 client.get('/agency/signout')
 r = client.post('/agency/signin', data={'first': 'Sam', 'last': 'Ng', 'agency': 'Other', 'other': 'Moorpark Fire Auxiliary', 'id': 'M9'})

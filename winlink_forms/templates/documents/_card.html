@@ -40,7 +40,7 @@
           <option value="{{ new_section }}">➕ New section…</option>
           {% for p in places %}<option value="{{ p }}">{{ p|replace('Ham Radio', 'Radio (Ham Radio)') }}</option>{% endfor %}
         </select>
-        <div class="form-text">Sections now: {% for s, label in sections %}{{ label }}{% if not loop.last %}, {% endif %}{% endfor %}.</div>
+        <div class="form-text">Sections now: {% for s, label in sections %}{{ label }}{% if not loop.last %}, {% endif %}{% else %}none yet. Choose <b>New section…</b> to make the first one{% endfor %}.</div>
       </div>
       <div class="col-md-6" id="docSectionBox" hidden>
         <label class="form-label small mb-1" for="docSection">New section name</label>

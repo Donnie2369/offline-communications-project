@@ -3,6 +3,52 @@
 The Manager's Updates card shows the lines under each version newer than the station's own. One short line each,
 in plain words, newest version first. The version heading must match `winlink_forms/VERSION` exactly.
 
+## 2026.12.27.5
+- Fixed: the To address typed in a served agency form stays in the form. The server wrote its own pickup address (FORMSERVER) over it, so the radio operator could not see where to forward the message. The message itself still waits for the operator under FORMSERVER.
+
+## 2026.12.27.3
+- Fixed: served agency forms can be sent again. Versions from 24 November up to 2026.12.27.2 refused every one ("Error saving check-in to server"), and nothing was saved. Correcting a waiting agency form in the Manager was refused too. Public messages were not affected.
+- Fixed: the served agency sign-in goes on to the forms, not to the website's front page.
+- Changed: if a form can't be saved, the page says plainly that nothing was sent and what was typed is still there.
+- Changed: the Winlink (Pat) card says when the call sign from setup is already in use.
+- Fixed: with two Manager tabs open, the unused one could sign the person out of both. It now asks the server first.
+- Fixed: pressing a button after being signed out led to "Method Not Allowed" after signing in again. The Manager opens now, and says the button has to be pressed again.
+- Fixed: 37 pictures in the Manager's User Guide did not show (the wiring drawings and the Raspberry Pi screens).
+- Fixed: the Backup card no longer offers a laptop backup helper that isn't on the server, and an old rule no longer refuses some library pages and File Browser folders.
+- Fixed: Open Pat's mailbox (General, Winlink card) opens Pat's page again, with its messages. It ended at "Page not found".
+- Fixed: after an update, File Browser's page could answer "404" until the server was restarted. The health check puts it right by itself and now looks at File Browser's page. Messages were not affected.
+
+## 2026.12.27.1
+- Fixed: messages reach Pat again. Pat 1.1.0 (6 December) changed how it takes a form and refused every public and served-agency message from stations that send by Pat. USB stick stations were not affected.
+- New: the health check hands Pat a test form and says if Pat refuses it.
+- Changed: Pat, the library reader, File Browser, the translator, the certificate tool and the UniFi controller now come at a fixed version, the ones running on one of our stations, not whatever is newest that day. The first update downloads any of them that are missing.
+- New: no join code is needed for Stable or Field Test, to install or to update. Choose between them on the Updates card. R&D still needs a code; anyone can ask for one on the sign-up page.
+- Changed: a station with no call sign files messages as NOCALL, as setup says. It could file them as KJ6TTN. If your Call sign box (General, Winlink card) is empty, type yours after this update.
+- Changed: sending by Pat (radio) needs a call sign before it can be saved.
+- Changed: when Pat refuses a message, Sent Messages and Message numbers show Pat's own reason.
+- Changed: a new station starts with a communications plan that is not filled in, and plain names for its website and Wi-Fi. A station's own plan no longer goes to another station with its settings. Your station keeps what it has.
+- Changed: the World clock uses the time zone of the device showing it, with sunrise and sunset for a large city in that zone.
+- New: temperatures of SATA drives too, after the helpers have updated themselves.
+- New: minisign in the Recovery Kit, to check a signed file by hand with no internet.
+- New: the website over an AREDN mesh has its own installer (tried on one station). Its menu leaves out what mesh visitors can't open.
+- Fixed: a restart asked for after an update says so when it can't happen. The line about the helpers updating goes away by itself.
+- Fixed: the staff sign-in page no longer calls a cable Wi-Fi, and says which port to use.
+
+## 2026.12.25.1
+- New: End this event (Shelter Feed tab) takes the event name, its posts and the Shelter info box off the website in one press. A copy of each post is kept. With no event set, the front page shows a welcome.
+- New: a new station never starts with another station's event or posts.
+- New: the first install checks the project's signature before it installs anything, with no internet needed. A changed or unsigned copy is refused, with the reason.
+- New: temperatures of the processor and each drive on the System health card, with the highest today and each part's own limit; also in the health check, in reports, and on the Copy card during a copy.
+- New: the guide has a page to plan a station's network, with tables to fill in. Install sticks carry the full install guide.
+- Changed: the install files for a new server start as soon as an update is done, with a progress bar. The Updates card says what the station does next and how long it takes.
+- Changed: network device backups are sorted by what the device does (switch, access point, router, phone), and need a name so two switches stay apart. Files already kept stay where they are.
+- Changed: setup says which access points can't work without internet. A one-name access point can be set up for operators or, on a managed switch port, for the public (not tried on a kit yet). The TP-Link Omada controller is version 6.4 (not tried on hardware yet).
+- Changed: the Network ports card says which networks LAN 1 can be plugged into.
+- Fixed: the restart screen could stay up although the server was back. Try now loads the page again, and the screen shows the station's number.
+- Fixed: Copy from another station takes a file that changed on the other station since Look, and Everything not here yet stays ticked after another Look.
+- Fixed: a library shelf with no books waits for its first book instead of stopping and starting over and over. The Manager shows one line for empty shelves instead of up to twenty.
+- Fixed: Add a document works on a new station that has no document sections yet.
+
 ## 2026.12.25
 - The first release open to everyone. It has everything the test releases had up to 24 December 2026.
 - Changed: version numbers are now just the date the release was built, with no -test on the end. A station on an older version updates the usual way.

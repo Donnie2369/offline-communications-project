@@ -203,7 +203,8 @@ def _describe(entry: Dict) -> str:
     if event == 'pat_posted':
         return '%s placed in the Winlink outbox for %s' % (number, entry.get('to') or 'pickup')
     if event == 'pat_failed':
-        return '%s was not accepted by Pat' % number
+        why = ' '.join(str(entry.get('detail') or '').split())[:160]      # 26 Dec 2026: Pat's own reason too
+        return '%s was not accepted by Pat%s' % (number, (': ' + why) if why else '')
     if event == 'queued':
         return '%s queued for a batch file' % number
     if event == 'held':

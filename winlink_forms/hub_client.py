@@ -99,6 +99,7 @@ TIERS = ('stable', 'test', 'code')
 DONATE_URL = os.environ.get('DONATE_URL', 'https://github.com/sponsors/Donnie2369')
 DONATE_URL_2 = os.environ.get('DONATE_URL_2', 'https://ko-fi.com/kj6ttn')      # Ko-fi: card, PayPal, no account needed
 CHANNELS = ('test', 'stable', 'rd')
+OPEN_CHANNELS = ('stable', 'test')      # 26 Dec 2026: updates with no join code; R&D needs one
 # 8 Nov 2026: three channels.  The names people see: R&D (ideas being built, may be broken), Field Test (testers'
 # stations: the next release, before Stable) and Stable.
 CHANNEL_NAMES = {'rd': 'R&D', 'test': 'Field Test', 'stable': 'Stable'}
@@ -167,9 +168,29 @@ def joined() -> bool:
 
 
 def channel() -> str:
-    """'rd', 'test' or 'stable'.  A station that has not joined counts as stable (no test bar)."""
+    """'rd', 'test' or 'stable'.  A station that has not joined takes stable, or test if an admin chose it."""
     st = state()
-    return st.get('channel') if joined() and st.get('channel') in CHANNELS else 'stable'
+    if joined():
+        return st.get('channel') if st.get('channel') in CHANNELS else 'stable'
+    return st.get('open_channel') if st.get('open_channel') in OPEN_CHANNELS else 'stable'
+
+
+def set_open_channel(chan: str) -> None:
+    """Which updates a station that has not joined takes (no code needed for stable and test)."""
+    if chan in OPEN_CHANNELS:
+        st = state()
+        st['open_channel'] = chan
+        _save(st)
+
+
+def _ask_for_update(app) -> str:
+    """Is a newer version out?  Sends nothing about this station.  Returns the problem in plain words, or ''."""
+    try:
+        import update_view
+        return update_view.check()
+    except Exception:
+        app.logger.exception('could not check for an update')
+        return ''
 
 
 def _post(path: str, body: Dict, auth: str = '', timeout: float = TIMEOUT) -> Dict:
@@ -1059,7 +1080,7 @@ def maybe_checkin(app) -> None:
     never blocks the background pass."""
     if time.time() < float(state().get('next_due') or 0):
         return
-    if not joined() and (os.environ.get('HUB_REPORTS', 'on') == 'off' or reporting_off()):
+    if not joined() and os.environ.get('HUB_REPORTS', 'on') == 'off':
         return
     lock_path = os.path.join(folder(), 'checkin.lock')
 
@@ -1074,7 +1095,19 @@ def maybe_checkin(app) -> None:
                     return                                  # another worker is doing it
                 if time.time() < float(state().get('next_due') or 0):
                     return
-                checkin(app) if joined() else report(app)
+                if joined():
+                    checkin(app)
+                else:
+                    # 26 Dec 2026: updates need no code.  With reporting off, only the question "what is the newest
+                    # version?" goes out, once a day.
+                    off = reporting_off()
+                    if not off:
+                        report(app)
+                    why = _ask_for_update(app)
+                    if off:
+                        st = state()
+                        st['next_due'] = time.time() + (RETRY_AFTER_FAIL if why else 24 * 3600)
+                        _save(st)
         except Exception:
             app.logger.exception('hub check-in failed; tried again later')
 

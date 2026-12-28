@@ -1,5 +1,5 @@
 ---
-title: 'KJ6TTN''s Civil Defense Project'
+title: 'Shelter Information'
 body_classes: 'title-center title-h1h2'
 show_title: '1'
 page_index: '0'

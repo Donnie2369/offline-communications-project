@@ -122,9 +122,12 @@ def after_restart() -> dict:
     done_at = _epoch(p.get('at'))
     if not done_at:
         return {}
+    failed = str(p.get('restart_failed') or '')[:160]     # 26 Dec 2026: the update could not ask for it
     boot = booted_at()
     if boot and boot > done_at - 5:
         return {'state': 'back', 'boot': boot, 'took': int(max(0, boot - done_at))}
+    if failed:
+        return {'state': 'missed', 'why': failed}
     if time.time() - done_at < 25 * 60:
         return {'state': 'waiting', 'done_at': done_at}
     why = ''
@@ -190,14 +193,14 @@ def tried() -> dict:
 
 def _check() -> str:
     import hub_client
-    if not hub_client.joined():
-        return 'this station has not joined the project hub'
     st = hub_client.state()
-    auth = 'Station %s:%s' % (st.get('station_id'), hub_client._key())
+    headers = {'User-Agent': hub_client.UA}
+    if hub_client.joined():                      # 26 Dec 2026: Stable and Field Test need no join code
+        headers['Authorization'] = 'Station %s:%s' % (st.get('station_id'), hub_client._key())
     last = 'no hub address'
     for base in ([st.get('hub_url')] if st.get('hub_url') else []) + hub_client.hub_urls():
         req = urllib.request.Request('%s/api/v1/latest?channel=%s' % (base, hub_client.channel()),
-                                     headers={'Authorization': auth, 'User-Agent': hub_client.UA})
+                                     headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 ans = json.loads(r.read(256 * 1024).decode('utf-8') or '{}')
@@ -402,6 +405,9 @@ def install_view():
           'to': a['version'], 'at': _now()}
     st['started'] = st['at']
     if request.form.get('restart_after') == '1' and restart_offer():
+        import records_perms                      # 26 Dec 2026: the update (the station's user) asks for it in here
+        records_perms.folder_to_station_user(os.path.join(os.path.dirname(folder()), 'power', 'requests'),
+                                             current_app.config.get('SUBMISSIONS_FOLDER', 'submissions'))
         st['restart_after'] = True               # 13 Nov 2026: the update asks for the restart once it is done
     _write('status.json', st)
     current_app.logger.warning('update to %s asked by %s', a['version'], session.get('username', ''))
@@ -419,21 +425,27 @@ def channel_choice_view():
         return no
     import hub_client
     chan = request.form.get('channel')
-    if chan not in hub_client.CHANNELS or not hub_client.joined():
-        flash('Join the project hub first (Hub card, below).', 'warning')
+    if chan not in hub_client.CHANNELS:
+        return _back()
+    if not hub_client.joined() and chan not in hub_client.OPEN_CHANNELS:
+        flash('R&D needs a join code. Ask for one on the Hub card, below, and join with it. '
+              'Stable and Field Test need no code.', 'warning')
         return _back()
     st = hub_client.state()
-    if st.get('channel') != chan:
-        st['channel'] = chan
-        st['next_due'] = 0                                   # tell the hub at the next minute
-        hub_client._save(st)
+    if hub_client.channel() != chan:
+        if hub_client.joined():
+            st['channel'] = chan
+            st['next_due'] = 0                               # tell the hub at the next minute
+            hub_client._save(st)
+        else:
+            hub_client.set_open_channel(chan)
         try:
             os.remove(os.path.join(folder(), 'latest.json'))  # the other channel's offer no longer applies
         except OSError:
             pass
         current_app.logger.warning('update channel set to %s by %s', chan, session.get('username', ''))
-    flash('This station now takes %s.' % ('stable releases (recommended)' if chan == 'stable'
-                                         else 'test releases: the newest changes, before they are stable'), 'success')
+    flash('This station now takes %s.' % {'stable': 'Stable releases (recommended)', 'test': 'Field Test releases: the '
+          'next one, before it is Stable'}.get(chan, 'R&D releases: new ideas that may be broken. Not for a real event'), 'success')
     return _back()
 
 
@@ -442,4 +454,4 @@ def status_view():
     if session.get('role') != 'admin':
         return jsonify({}), 403
     return jsonify({**progress(), 'running': running(), 'now': _now(), 'boot': int(booted_at()),
-                    'after': after_restart()})
+                    'after': after_restart(), 'helpers': helpers_state()})

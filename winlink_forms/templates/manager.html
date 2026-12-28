@@ -137,7 +137,8 @@
               <li>the whole-event ICS-309: <strong>From</strong>, <strong>Operator Name</strong> and <strong>Station ID</strong></li>
               <li>the stick's README</li></ul>
               3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like KJ6TTN/P).
-              Left blank, radiograms say NOCALL and the radio operator who sends them puts in their own.
+              {% if station.default_call %}Left blank, <b>{{ station.default_call }}</b> is used: the call sign given when this station was set up.
+              {% else %}Left blank, radiograms say NOCALL and the radio operator who sends them puts in their own.{% endif %}
               Messages already filed keep the call sign they were filed under.
               {% if not usb_only %}
               <div class="mt-1">Pat sends as <code>{{ pat_call or pat_sender or 'unknown' }}</code>: the Winlink call sign on every
@@ -423,8 +424,19 @@
           {% if ev.event %}<button type="submit" name="action" value="clear" class="btn btn-outline-secondary btn-sm" formnovalidate
                   title="Put the heading back to Current Event - None" onclick="return confirm('Put the heading back to Current Event - None?')">Clear</button>{% endif %}
         </div>
-        <div class="small text-muted mt-1">The website heading reads now: <strong>{{ ev.title or 'Current Event - None' }}</strong></div>
+        <div class="small text-muted mt-1">{% if ev.event %}The website heading reads now: <strong>{{ ev.title }}</strong>{% else %}No event is set: the website's front page shows a welcome, and any posts below.{% endif %}</div>
       </form>
+      {# 25 Dec 2026: everything about an event off the website in one press, before the station goes home or out again #}
+      {% if ev.event or updates %}
+      <details class="mb-3 small" id="endEvent"><summary class="btn btn-sm btn-outline-secondary">End this event…</summary>
+        <form method="POST" action="{{ url_for('current_event.end_event') }}" class="border border-warning rounded p-2 mt-2">{{ csrf_field() if csrf_field is defined else '' }}
+          <input type="hidden" name="confirm" value="yes">
+          <p class="mb-2">This takes the event name, {{ updates|length }} post{{ '' if updates|length == 1 else 's' }} and the Shelter info box off the website at once.
+            A copy of each post is kept on the server. Messages people sent are not touched.</p>
+          <button class="btn btn-sm btn-danger" title="Take the event, its posts and the Shelter info box off the website now">Yes, end the event</button>
+        </form>
+      </details>
+      {% endif %}
       {% endif %}
       <p class="text-muted">
         Posted on the website's Current Events page at once, newest first, with the date and time.

@@ -42,24 +42,31 @@ DEVICE_KEEP = 3                 # per box (kind + name); 2026-10-18: 5 -> 3
 DEVICE_STALE_DAYS = 30          # a box whose newest copy is older than this is shown in yellow
 DEVICE_MAX = UNIFI_MAX
 # kind: (label, accepted endings, where to get the file, how to load it back)
+# 25 Dec 2026: named by what the device does, not by the first stations' own makes; the make goes in the name ("Trailer
+# Linovision switch").  The keys stay as they were (they are the folders the kept files are in), so nothing moves.
+CONFIG_ENDINGS = ('.cfg', '.conf', '.config', '.txt', '.bin', '.dat', '.json', '.xml', '.yaml', '.yml', '.tar', '.tar.gz', '.tgz',
+                  '.gz', '.zip', '.backup', '.bak', '.rsc', '.unf', '.unifi')
 DEVICES = {
-    'unifi': ('UniFi gateway', ('.unifi', '.unf'),
-              'UniFi: Settings, Control Plane, Backups, Download',
-              'UniFi: Settings, Control Plane, Backups, Restore, and choose the file'),
+    'edgeswitch': ('Network switch or PoE switch', CONFIG_ENDINGS,
+                   'the switch\'s own web page. EdgeSwitch: System, Configuration Backup, Download. Linovision: System '
+                   'Config, Management Config, HTTP, Download Startup Config. Other makes: look for Backup or Export',
+                   'the same page of the switch: Upload or Restore (same model)'),
+    'unifi': ('Wi-Fi access point or controller', CONFIG_ENDINGS,
+              'UniFi: Settings, System (or Control Plane), Backups, Download. Omada: Settings, Maintenance, Backup. '
+              'Other makes: the access point\'s own Backup or Export page',
+              'the same page of the controller or access point: Restore, and choose the file'),
+    'mikrotik': ('Router or gateway', CONFIG_ENDINGS,
+                 'the router\'s own web page: Backup or Export. MikroTik: WinBox or WebFig, Files, Backup (or System, '
+                 'Export for an .rsc). A UniFi gateway: Settings, Control Plane, Backups',
+                 'the same page of the router: Restore. MikroTik: drag the .backup into Files, then Restore'),
     # 2026-10-17 late: AREDN's own backup page saves a file ending in .backup (the old type only took
     # .tar.gz/.tgz and refused it).  Nodes and the LBE radios alike.
     'aredn': ('AREDN node or radio', ('.backup', '.tar.gz', '.tgz'),
               'the AREDN node or radio page, logged in from the AREDN side: its backup button (saves a .backup file)',
               'the AREDN node or radio page: restore from backup (same model and firmware)'),
-    'mikrotik': ('MikroTik router', ('.backup', '.rsc'),
-                 'WinBox or WebFig: Files, Backup (or System, Export for an .rsc)',
-                 'WinBox: drag the .backup into Files, then Restore; an .rsc is run with /import'),
-    'edgeswitch': ('EdgeSwitch', ('.cfg', '.tar.gz', '.tgz'),
-                   'EdgeSwitch: System, Configuration Backup, Download',
-                   'EdgeSwitch: System, Configuration Backup, Upload'),
     # Grandstream phones and PBX (2026-10-17): a GXP2140's full backup is a .uf file.
-    'grandstream': ('Grandstream phone / PBX', ('.uf', '.bin', '.cfg', '.txt', '.xml', '.tar', '.tar.gz', '.tgz', '.zip'),
-                    'Phone: Maintenance, Upgrade and Provisioning, Download/Export config (.uf is the full backup). '
+    'grandstream': ('Phone or phone system (PBX)', ('.uf', '.bin', '.cfg', '.txt', '.xml', '.tar', '.tar.gz', '.tgz', '.zip'),
+                    'Grandstream phone: Maintenance, Upgrade and Provisioning, Download/Export config (.uf is the full backup). '
                     'PBX UCM6304: Maintenance, Backup',
                     'Phone: Maintenance, Upgrade and Provisioning, Upload config. PBX: Maintenance, Backup, Restore'),
     # The Winlink gateway PC (2026-10-18): one zip made by C:\RMS\Backup Gateway.bat on that PC (its RMS
@@ -74,7 +81,7 @@ DEVICES = {
               'the device\'s own backup or export page',
               'the device\'s own restore page'),
 }
-NAMED_KINDS = ('other', 'grandstream')         # a name is needed so the file can be found again
+NAMED_KINDS = ('other', 'grandstream', 'edgeswitch', 'unifi', 'mikrotik')         # a name is needed so the file can be found again
 DEVICE_FILE = re.compile(r'^(\d{8}-\d{6})__([a-z0-9-]{1,40})((?:\.[a-z0-9]{1,10}){1,2})$')
 DEVICE_RESULT_MINUTES = 30
 # 2026-10-18: the gateway's backup .bat (1.16 KB) was zipped and sent instead of the backup it makes.
@@ -331,6 +338,7 @@ def summary() -> Dict:
         'devices': device_files(),
         'boxes': device_groups(),
         'device_keep': DEVICE_KEEP,
+        'named_kinds': list(NAMED_KINDS),
         'device_last': _device_last(),
         'device_kinds': [(k, v[0], ', '.join(v[1]), v[2], v[3]) for k, v in DEVICES.items()],
     }
@@ -574,7 +582,7 @@ def add_device():
                               % (label, ', '.join(allowed), DEVICES[kind][2]), f.filename)
     name = slug(request.form.get('name', ''))
     if kind in NAMED_KINDS and not name:
-        return _device_result(False, 'Not added: give the device a name (for example "Phone GXP2140 main") '
+        return _device_result(False, 'Not added: give the device a name (for example "Trailer PoE switch") '
                                      'so the file can be found later.', f.filename)
     name = name or DEFAULT_NAMES.get(kind) or slug(label.split()[-1])
     d = os.path.join(folder(), 'devices', kind)

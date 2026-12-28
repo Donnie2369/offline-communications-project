@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from zim_maker import Docker, DockerError
 
 STATE = os.environ.get('CERT_STATE_DIR', '/app/submissions/manager/cert')
-IMAGE = os.environ.get('CERTBOT_IMAGE', 'certbot/dns-cloudflare')
+IMAGE = os.environ.get('CERTBOT_IMAGE', 'certbot/dns-cloudflare:v5.11.0')
 LE_HOST = os.environ.get('CERT_LE_HOST', '/home/kj6ttn/docker/auxcomm/data/letsencrypt')
 CF_HOST = os.environ.get('CERT_CF_HOST', '/home/kj6ttn/docker/auxcomm/data/certbot/cloudflare')
 NGINX = os.environ.get('CERT_NGINX', 'nginx')

@@ -156,6 +156,14 @@ with open(os.path.join(pf, 'log.jsonl'), 'a') as f:
     f.write(json.dumps({'done': 'nothing', 'why': 'the update did not finish cleanly, so no restart after it'}) + '\n')
 html = page()
 check('no restart within 25 minutes: says so, with the reason', 'id="restartMissed"' in html and 'did not finish cleanly' in html)
+keep = open(os.path.join(uf, 'status.json')).read()
+json.dump({'state': 'done', 'step': 5, 'to': newer, 'restart_after': True, 'at': stamp(now),
+           'restart_failed': 'the update may not write in the restart folder'}, open(os.path.join(uf, 'status.json'), 'w'))
+html = page()                                    # 26 Dec 2026 (the QTH, 25 Dec): said nothing for 25 minutes
+check('the restart could not be asked for: says so at once, with the reason', 'id="restartMissed"' in html
+      and 'may not write in the restart folder' in html and 'id="restartAfter"' not in html)
+check('the status answer says how the helpers are', 'helpers' in client.get('/manager/software-update/status').get_json())
+open(os.path.join(uf, 'status.json'), 'w').write(keep)
 update_view.booted_at = real_boot
 json.dump({'state': 'running', 'step': 2, 'to': newer, 'at': stamp(now)}, open(os.path.join(uf, 'status.json'), 'w'))
 html = page()
@@ -166,10 +174,21 @@ json.dump({'restart_needed': {'needed': False}}, open(os.path.join(tf, 'status.j
 
 print('\n--- which updates (stable is the default) ---')
 login()
-check('not joined: no channel choice on the card', 'id="updateChannel"' not in page())
+# 26 Dec 2026: Stable and Field Test need no join code; R&D does
+html = page()
+check('not joined: the choice is on the card, R&D greyed out with the reason', 'id="updateChannel"' in html
+      and 'id="chanStable" value="stable" checked' in html and 'value="rd"  disabled' in html and 'Needs a join code' in html)
+check('... and it says no code is needed', 'No join code is needed' in html)
 import hub_client as _hc
 with app.app_context():
     _hf = _hc.folder()
+client.post('/manager/software-update/channel', data={'channel': 'test'})
+with app.app_context():
+    check('not joined: Field Test can be chosen', _hc.channel() == 'test' and not _hc.joined())
+client.post('/manager/software-update/channel', data={'channel': 'rd'})
+with app.app_context():
+    check('not joined: R&D can not', _hc.channel() == 'test')
+client.post('/manager/software-update/channel', data={'channel': 'stable'})
 open(os.path.join(_hf, 'station.key'), 'w').write('k')
 json.dump({'station_id': 'st_test', 'channel': 'stable'}, open(os.path.join(_hf, 'state.json'), 'w'))
 html = page()
@@ -200,10 +219,26 @@ os.remove(os.path.join(_hf, 'station.key')); os.remove(os.path.join(_hf, 'state.
 
 print('\n--- checking with the hub ---')
 with app.app_context():
-    check('not joined: says so', update_view.check() == 'this station has not joined the project hub')
+    _asked = []
+
+    class _Ans:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, n=0): return b'{"version": "2026.12.1", "commit": "a", "channel": "stable", "notes": []}'
+
+    _real_open = update_view.urllib.request.urlopen
+    update_view.urllib.request.urlopen = lambda req, timeout=0: (_asked.append(req), _Ans())[1]
+    check('not joined: the hub is asked, with no key and for Stable', update_view.check() == '' and len(_asked) == 1
+          and not _asked[0].has_header('Authorization') and _asked[0].full_url.endswith('channel=stable'))
+
+    def _no(req, timeout=0):
+        raise OSError('no internet')
+    update_view.urllib.request.urlopen = _no
+    update_view.check()
     # 22 Nov 2026: every try is noted, so the card can say when the last try failed and why
-    check('the try is noted with its problem', update_view.tried().get('problem') == 'this station has not joined the project hub'
+    check('the try is noted with its problem', 'did not answer (no internet)' in update_view.tried().get('problem')
           and update_view.tried().get('at'))
+    update_view.urllib.request.urlopen = _real_open
     import json as _j
     _j.dump({'version': '2099.1.1-test', 'notes': [], 'checked_at': '2026-11-07T10:00:00Z'},
             open(os.path.join(uf, 'latest.json'), 'w'))

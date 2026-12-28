@@ -52,7 +52,7 @@ steps in order, in plain words, with the reason for each choice. Where the stati
   - [Go-box kit](#build-go-box-kit)
   - [Raspberry Pi](#build-raspberry-pi)
   - [Personal edition](#build-personal-edition-one-computer) (one computer, its own browser)
-- [Installing](#installing) (with a join code, step by step)
+- [Installing](#installing) (over the internet, step by step)
 - [Troubleshooting](#troubleshooting) (the station can't be reached; copying between stations)
 - Appendix:
   - [A: What gets installed, in order](#appendix-a-what-gets-installed-in-order)
@@ -336,7 +336,8 @@ There are three kinds of update, and they are separate on purpose, so one can't 
   **What happens now:** five steps, no questions, about 5 to 10 minutes; a line always shows what it is doing. Your answers, accounts, location and messages stay.
   The old files are kept, with an UNDO.txt that says how to go back. (On a Pi set up before 31 Oct 2026, type
   `sudo mount /dev/sda1 /mnt` and then `bash /mnt/KJ6TTN-PI-INSTALL/update.sh` instead.)
-- **A station installed with a join code (over the internet):** when a newer version is out, an admin sees an
+- **A station with internet:** no join code is needed for Stable or Field Test updates; only R&D asks for one. When a
+  newer version is out, an admin sees an
   **Update** button at the top right of every Manager page. It opens the **Updates** card on the System tab.
   - The card names the update (for example **Update ready: 2026.12.25**). Tap **What's new and fixed** to see
     the list; it stays folded until you tap it.
@@ -840,6 +841,8 @@ The world clock (`/info/clock/`) shows the time and the day/night map from the s
 
 ![World clock](images/guide/info-clock.png)
 
+The clock uses the time zone of the device showing it. Sunrise and sunset are for a large city in that zone (Los Angeles, Denver, Chicago, New York and others), so they can be a few minutes off where you are. In a zone it has no city for, it shows the time only.
+
 **Under the hood:** plain pages served by nginx from `data/info` (repository copy `site/info`). Lists such as the manuals and music indexes are rebuilt every 10 minutes by the library helper. → [TECHNICAL.md#information-pages](TECHNICAL.md#information-pages)
 
 ## Search everything
@@ -1089,7 +1092,7 @@ The second card on General, in big letters: **Messages leave by: Pat (radio)** o
 
 | On this card | What it means | When to use it |
 |---|---|---|
-| **Pat (radio)** | A radio operator collects the messages from Pat and sends them by Winlink. | When a radio operator is here. |
+| **Pat (radio)** | A radio operator collects the messages from Pat and sends them by Winlink. **It needs a call sign:** without one it can't be saved, and a red note says so. Type it on the Winlink (Pat) card, just below. | When a radio operator is here. |
 | **USB stick** | Messages are written to an approved stick for someone to carry to a radio operator (see USB sticks, below). The line turns red if a message is not on any stick. | When there is no radio operator on site. |
 | The yellow box before switching | How many messages are waiting, and how many are already in Pat's outbox (those would go both ways unless deleted in Pat first). Tick the box and press **Save** again. | Only when switching to USB stick. |
 
@@ -1109,7 +1112,7 @@ The badge at the top right says how Pat is doing, in one glance:
 
 | On this card | This field is used to fill in | What to put |
 |---|---|---|
-| **Call sign** | Every radiogram, as the **station of origin**; the whole-event ICS-309's **From**, **Operator Name** and **Station ID**; the stick's README. Left blank, radiograms say **NOCALL** (the default until the NTS says otherwise) and the radio operator who sends them puts in their own. Under it: the call sign Pat itself sends as (set in Pat's own settings). | 3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like `KJ6TTN/P`). 13 at most. |
+| **Call sign** | Every radiogram, as the **station of origin**; the whole-event ICS-309's **From**, **Operator Name** and **Station ID**; the stick's README. A gray call sign in the box is the one given at setup, and is used as it is. With none there either, radiograms say **NOCALL** (the default until the NTS says otherwise) and the radio operator who sends them puts in their own. Under it: the call sign Pat itself sends as (set in Pat's own settings). | 3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like `KJ6TTN/P`). 13 at most. |
 | Tactical call (admin) | A functional Winlink address set up for this shelter (like `SHELTER1`), rather than an individual's account. Pat collects mail sent to it, so a radio operator can connect under that name. Saving it restarts Pat (about 15 seconds). Under it: where public messages and batch files are addressed (FORMSERVER). | 3 to 12 letters and numbers, no spaces; a hyphen is allowed in the middle (like `SIMI-SHELTER`). Optional. |
 
 Each card saves only its own boxes: saving This site never changes the call sign, and saving this card never changes the location.
@@ -1120,7 +1123,7 @@ Shown instead of the Winlink (Pat) card on a USB-stick-only kit (no Pat there). 
 
 | On this card | This field is used to fill in | What to put |
 |---|---|---|
-| **Call sign** | Every radiogram, as the **station of origin**; the whole-event ICS-309's **From**, **Operator Name** and **Station ID**; the stick's README. Left blank, radiograms say **NOCALL** and the radio operator who sends them puts in their own. | 3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like `KJ6TTN/P`). 13 at most. |
+| **Call sign** | Every radiogram, as the **station of origin**; the whole-event ICS-309's **From**, **Operator Name** and **Station ID**; the stick's README. A gray call sign in the box is the one given at setup, and is used as it is. With none there either, radiograms say **NOCALL** and the radio operator who sends them puts in their own. | 3 to 8 letters and numbers, no spaces; add / and up to 4 more for portable (like `KJ6TTN/P`). 13 at most. |
 | **Save** | Saves the call sign. Messages already filed keep the call sign they were filed under. | After typing it. |
 
 There is no tactical call and no Pat badge on this kit: messages leave by USB stick.
@@ -1303,6 +1306,7 @@ Every public message that has not left the server. The title counts the messages
 
 **How to send:**
 - **Single messages:** each shows where it will be forwarded (RRI region). Send it through Pat. Pat addresses it to FORMSERVER; the operator forwards it from Winlink Express.
+- **Served agency forms:** Pat addresses them to FORMSERVER too, so the operator can collect them. The address the person typed stays in the form's own To box: forward the form there.
 - **Batch:** a batch file is built when one precedence reaches the batch size (5 to 100, set on Public Messages). Press **Build now** to send a part-filled batch at once, for example when messages have waited too long.
 - **Switching from Batch back to Single** only changes messages filed from then on. Messages already queued for a batch stay there, and saving says how many: send them with **Build now** (then the RRI Batch Loader in Winlink Express).
 - **Every single radiogram matches Winlink's own RRI Welfare Radiogram form exactly**, as if an operator had typed the same answers into it: the form's own clean-up of each box, its length limits, and the text set out five groups to a line. A test runs the real form next to the server on every release.
@@ -1381,7 +1385,8 @@ The main card on the tab, titled **Shelter Feed**. **Open Current Events** (top 
 
 | On this card | What it means | When to use it |
 |---|---|---|
-| **Current event** (top) | The heading at the top of Current Events, like "Current Event - 6.7 Northridge Earthquake". **Save** puts it up; **Clear** puts it back to "Current Event - None". The line under it shows what the website heading reads now. | At the start and end of an event. |
+| **Current event** (top) | The heading at the top of Current Events, like "Current Event - 6.7 Northridge Earthquake". **Save** puts it up; **Clear** takes it off. With no event set, the website's front page says "Welcome to" and the station's name, with any posts below. The line under the box shows what the website reads now. | At the start of an event. |
+| **End this event…** | One press takes the event name, every post and the Shelter info box off the website (asks first). A copy of each post is kept on the server. Messages people sent are not touched. | At the end of an event, and before a station goes home or to another site. |
 | **Update** and **Post** | The post box. Posted at once, newest first, with the date and time; readers see how old it is ("posted 2 hours ago"). | For news and notices. |
 | **Photos or PDFs** | Up to 4 per post, 15 MB each. Photos are made smaller and their location data removed. A Word file: save it as a PDF first. | When a picture or a flyer helps. |
 | **Show until** | The post comes down by itself at that time (a copy is kept). Empty keeps it up. | For things that stop being true ("Lunch until 1:30"). |
@@ -1398,6 +1403,8 @@ Admins only. The words on the website's other pages: Send a Message Now, Informa
 Open a page, change its **Title** or **Text** (a blank line starts a new paragraph; `**bold**`; `[link text](/address)`; `* ` starts a list line), tick or untick **Show on the website**, then **Save**. A page needs a title. Every save keeps the page as it was beside it. Others can read the pages here but not change them.
 
 #### Communications plan
+
+A new station starts with a plan that is not filled in. A plan never travels to another station with its settings: it holds the station's call sign, position and channels.
 
 The website's **Communications Plan** page is the **ICS-205 form** (Incident Radio Communications Plan), filled in from this card; it prints on one landscape page. It is shown on the website from the start; an admin hides or shows it on the System tab's **Features** card (the plan itself is kept either way). The card is on the Shelter Feed tab; any operator or admin can use it.
 
@@ -1449,7 +1456,7 @@ Manager › **System** tab:
 | **Wi-Fi signs (QR codes)** | This station's Wi-Fi names, each with **Door sign** (one big sign) and **8 cards** (to cut out and hand out). Each sign's QR code joins the Wi-Fi; a second one opens the station's pages. Admins keep the list and print the operators' Wi-Fi (its password is typed each time, never saved). See [Wi-Fi signs (QR codes)](#wi-fi-signs-qr-codes). | When setting up a shelter, and after a Wi-Fi name changes. |
 | **Website certificate** | Days left on the sign-in pages' certificate. | **Renew now** with internet when it runs low. |
 | **Backups** | System backup (settings, a few hundred MB, holds passwords: keep it private) and Data backup (the library, to USB drives). | Before any big change. |
-| **Hub: checking in with the project team** | Whether this station has joined the hub, which updates it takes (Stable, Field Test or R&D), and its last daily check-in. | Once, to join with the code the project team gives you; then glance at it when the project team asks. |
+| **Hub: checking in with the project team** | Whether this station has joined the hub, which updates it takes (Stable, Field Test or R&D), and its last daily check-in. | Only if you want R&D updates, or want the project team to know the station by name. Stable and Field Test updates need no code. |
 | **Get help** | Admins and operators. Say what is wrong, tick **Include the station's report**, press **Send to the project team**. It waits for the next check-in when there is no internet. Admins see every request and its state. | When something is broken and you want the project team to look. See [Get help](#get-help). |
 | **Share with a new server** | A code that lets a new server copy this one. | Setting up a new kit. |
 | **Clear out old records** | An optional purge of records older than a set time, approved by an admin, including the server's old message copies (copies on a Server Message Backup USB stay on the stick). Also **Clear Waiting to Send**: deletes everything still waiting, after a drill. | Purge: only when your records policy says so. Clear Waiting to Send: after a drill or test. |
@@ -1466,6 +1473,7 @@ Each card is described below, in the order it appears on the tab. A boot-stick l
 | **Problems now** (red box) | Each open problem, with the time it started. | Fix these first; **Recent incidents** gives the likely cause and the fix. |
 | **What's working** | One line per thing people use: green tick, red cross, or grey (still starting). The heading counts the programs running and the pages answering. | Hover over a line for details. |
 | **Hottest part over time** | The warmest temperature sensor, one point a minute. **2 hours** or **24 hours**. The dashed red line is where a problem is raised (about 85 °C, 185 °F). | When the server runs hot (sun, closed box). |
+| **Part / Now / Highest today / Its limit** (under the graph) | The processor and each drive, with what the part itself says is too hot. A drive past its own warning is listed as a problem. The highest starts again at midnight UTC. | To see which part is hot, for example during a long copy. Not every computer reports its drives. |
 | **°C / °F** and **UTC / Local** | How temperatures and times are shown on the whole Manager, for everyone. | Once, to suit your team. |
 | **Make a Report** | Admins only. Collects logs and checks into one file, then a **Download** button for it. | When the project team asks for it, or with a help request. |
 
@@ -1554,7 +1562,7 @@ Tick "No one is in the middle of a message or a backup", press **Restart** or **
 
 - **A restart is needed** (yellow, with a **Restart needed** badge): Ubuntu, the system under the server, has installed its own updates (for example a new Linux kernel) and they finish only after a restart. **What was updated** lists them. Restart when no one is in the middle of a message. The note goes away by itself after the restart. The health check says the same.
 - **An update is installing:** **Restart** and **Shut down** are greyed out until it finishes, so the server is not left half updated.
-- **After you press it,** a full-screen notice covers the page so no one misses that the server is going away. It works with the server off and shows a timer ("1:12 so far"). It says what is happening: **Waiting for the server to start it** (a few seconds), then **Shutting down** or **Restarting** once the server stops answering, as it should. On a **Restart** the notice stays up and the page **comes back by itself** when the server is back (usually 2 to 4 minutes): on a **shared computer** (one the public or a served agency also uses) you are signed out and land on the sign-in page; on a **station computer** you return to the same place, still signed in. After 6 minutes it says **Taking longer than usual**, with a **Try now** button: look at the server's screen or lights. After **Shut down** it says **The server is off: you can unplug it now**. On a station that makes the network (the go box, a Pi kit), phones on its Wi-Fi drop off while it restarts and may need to rejoin.
+- **After you press it,** a full-screen notice covers the page so no one misses that the server is going away. It works with the server off and shows a timer ("1:12 so far"). It says what is happening: **Waiting for the server to start it** (a few seconds), then **Shutting down** or **Restarting** once the server stops answering, as it should. On a **Restart** the notice stays up and the page **comes back by itself** when the server is back (usually 2 to 4 minutes): on a **shared computer** (one the public or a served agency also uses) you are signed out and land on the sign-in page; on a **station computer** you return to the same place, still signed in. After 4 minutes it says the server may be back already, with a **Try now** button that loads the page again; after 6 minutes, **Taking longer than usual**: look at the server's screen or lights. It also shows the station's **number** (its address): if the page doesn't come back, open the station by that. After **Shut down** it says **The server is off: you can unplug it now**. On a station that makes the network (the go box, a Pi kit), phones on its Wi-Fi drop off while it restarts and may need to rejoin.
 - **Other open Manager pages** (a phone, a second laptop) show a yellow bar: **The server isn't answering right now (it may be restarting)**, with a timer, and reconnect by themselves when it is back. If the server hasn't started after 30 seconds, it says **Not started yet** in red: close the notice, press the button again, and if still nothing happens, use the server's own power button or type `sudo poweroff` at the server. If the server refused (for example, an update started), it says why.
 
 **Turn off this laptop** (boot-stick laptop): the laptop forgets everything when it is off; messages are kept only on the sticks. The card says **Every message is on a stick**, or in red how many messages are only in the laptop's memory: plug in the Message Transfer USB or the backup stick and wait a few seconds first (or tick **Turn off anyway**, and those messages are lost). Press **Turn off**; when the screen goes dark, take out the sticks. There is no restart on a boot-stick laptop.
@@ -1580,8 +1588,8 @@ Admins only. Not on a boot-stick laptop. Makes a boot stick (a USB stick that tu
 Admins only. Makes a spare USB stick that turns another computer into a server like this one, with no internet: a **PC install stick** (Intel or AMD computer with Ubuntu Server) or a **Pi install stick** (Raspberry Pi 5 with Ubuntu Server on its card). Full steps: [Build a new server in the field (no internet)](#build-a-new-server-in-the-field-no-internet).
 
 - **The install files.** Since 2026.12.13.1 every station makes them **by itself** while it has internet, after each update and whenever they are missing: the PC set of programs, the Raspberry Pi set, Docker and the helpers for each kind of computer, this station's site settings (no passwords), and the Ubuntu installer files. Nothing to type. Each kind shows its number of files, size, date and **fingerprint** (for a sealed kit's printed card).
-- **While it works** the card shows the step (1 of 4), its name and its latest line, with **Stop** (what is made so far is kept; it starts again by itself later). It updates itself every 20 seconds. The station keeps working meanwhile, at low priority.
-- **How long:** about 1 to 3 hours on a PC (the Pi set is built by emulation). **On a Raspberry Pi it takes several hours**, mostly the PC set; the card says so before you press anything. **Get it now** starts at once.
+- **While it works** the card shows the step (1 of 4), its name and its latest line, and a bar with how far it is, with **Stop** (what is made so far is kept; it starts again by itself later). After an update it starts as soon as the update and the Recovery Kit are done, usually within half an hour, and the **Updates** card says so. It updates itself every 20 seconds. The station keeps working meanwhile, at low priority.
+- **How long:** from a few minutes, when little has changed, to about 3 hours on a PC (the Pi set is built by emulation). **On a Raspberry Pi it takes several hours**, mostly the PC set; the card says so before you press anything. **Get it now** starts at once.
 - **Room it needs:** at least **40 GB free on the system drive** (the drive Ubuntu is on, not the library drive) while each set of programs is built; the card stops on step 1 and says so if there is less. On a Pi that means an SSD, not a small card. The finished files live in the Recovery Kit: about 5.5 GB for the PC install files and about 4.6 GB for the Pi ones (go box, 13 Dec 2026), plus the Pi set of programs.
 - **Each run holds exactly this version:** files an earlier run left in the install folders (or on a reused stick) are taken off, and the run says how many.
 - **Files made by hand, or for an older version,** are shown as such ("not for this station's version"), with **Get it now**; the card looks again about every minute, so a run that starts by itself shows without a reload.
@@ -1619,7 +1627,7 @@ The hub is where the project team sees each station's version and health, so pro
 The badge says **Checking in**, **TEST station**, **Last check-in failed**, "reporting, not joined" or **Reporting off**.
 
 - **Station serial:** the top line of the card (and of the System tab) shows the station's **serial**, its installation ID (in_ and 16 letters and numbers, made when it was installed), how it was installed, and the serial of the station it was made from. See [Station serial](#station-serial).
-- **Not joined:** the card shows its last daily report. It sends only the basics and has **Turn reporting off** (and **Turn reporting back on**). **Ask for one on the project hub** opens the sign-up page for a join code.
+- **Not joined:** the card shows its last daily report. It sends only the basics and has **Turn reporting off** (and **Turn reporting back on**). **Joining is a choice:** Stable and Field Test updates need no code. **Ask for one on the project hub** opens the sign-up page for a join code.
 - **Join (admins, needs internet once):** type the **Join code** (from the sign-up email: once, within 24 hours; or one the project team made for you: once, within 7 days), a **Name for this station** and whether it is a **Stable**, **Field Test** or **R&D** station, then press **Join**. Its **Kind** (home station, go box, Raspberry Pi kit or laptop) is worked out by the station itself and shown on the card; nobody has to pick it. The card then shows the station ID and the first check-in. A joined station sends the most detail, so the project team can help you; it cannot turn reporting off (leave the hub instead).
 - **Every day by itself:** when the server has internet it reports once a day; with no internet it simply waits and tries again within the hour after the internet comes back. **Check in now** sends one at once (joined stations).
 - **Contact for this station (joined stations, admins):** your name, email, call sign (needed for ACS, ARES, RACES, radio clubs and ham operators), affiliation, group or agency, state, and a tick for project news. Press **Save contact**. It is kept on the server and goes with the next check-in (**Check in now** sends it at once), so it works with no internet now. The project team uses it to reach you about security fixes. A station without one shows a yellow note asking once; **Not now** hides it, and the station keeps working either way.
@@ -1750,7 +1758,7 @@ Admins only (backups hold passwords). Not on a boot-stick laptop. The badge show
 - **Data backup:** the library, File Browser's files and the Recovery Kit, to one or more USB drives. The card updates itself while a backup runs; **Stop the data backup** ends it.
 - **Full backup (system + data):** both at once.
 - **Backup drives:** each USB drive plugged in, with **Add to the backup as drive N**, **Safely remove**, **Take out**, **Print drive labels** and **Check again**. A "Not enough room" warning means the drives are too small for the data.
-- **Network device settings:** **Add file** keeps each network box's saved settings with the backup. A yellow "save again" badge means a box's saved settings are old.
+- **Network device settings:** **Add file** keeps each network box's saved settings with the backup. Choose what the box does (**Network switch or PoE switch**, **Wi-Fi access point or controller**, **Router or gateway**, AREDN node, phone, Winlink gateway PC, other), and put its make and place in the **Name** ("Trailer Linovision switch"). Files are kept as they are, never opened or run; programs and scripts are refused. A yellow "save again" badge means a box's saved settings are old.
 - A red "The last try failed" box says why; a yellow note means the backup helper has not started or may be stopped.
 
 How to make one and how to put a station back: [Backups, and putting a station back](#backups-and-putting-a-station-back).
@@ -1766,7 +1774,7 @@ How to make one and how to put a station back: [Backups, and putting a station b
    - **Shelter-friendly only** (the usual choice, and the one already chosen): the library shelves Reference (Wikipedia), Learning, Books, Music & Games (Gutenberg), Health & Medicine and Government, plus the programs and translator voices. It can also build a new server over a cable (`get-server.sh --from`): that one folder of the Recovery Kit is handed out, nothing else in it. Nothing else is listed or handed out, even to someone who guesses a file's name.
    - **Everything (our own stations):** also the other shelves, File Browser and the whole Recovery Kit. Choose this to make a full copy of one of our own stations.
    The table of codes shows what each one shares. It is shown once: write it down, along with this station's **link address**, shown on this card ("Other stations reach this one at 169.254..."). See [Connecting two stations](#connecting-two-stations-no-internet-needed) for the cable.
-2. On the other station: **Copy from another station** (Offline Resources tab) to choose what to copy, which suits a smaller drive; or, during an install, setup's "content" step: choose 2 (network) and type this station's link address and the code. Starting from a bare Ubuntu: the `get-server.sh --from` line shown on the card.
+2. On the other station: **Copy from another station** (Offline Resources tab) to choose what to copy, which suits a smaller drive. (Setup no longer copies over the network; do it on the Manager afterwards.) Starting from a bare Ubuntu: the `get-server.sh --from` line shown on the card.
 3. Watch **Last used**. **Stop** ends a code at once; press it when the copy is done.
 
 **Safe by design:**
@@ -1840,6 +1848,10 @@ Admins only; not on a USB-stick-only kit or a boot stick. Copies library books, 
 - **Choose:** a tick at the top of each section ticks all of it, or tick single books and folders. **Show** lists them *by section and type* or *largest first*. "already here" items can't be ticked.
 - The **room line** holds the choice against the free space (keeping the space for messages); **Copy** stays off while it is too big.
 - **Copy** shows the progress line; **Stop** keeps what arrived, and **Copy** carries on. New books are on show within a minute.
+- **Everything not here yet** stays ticked if you press Look again, until you take it off.
+- **A file that changed on the other station after Look** is copied as it is now; if it has grown past the room here, it is left out and listed.
+- **Temperature:** the card shows the highest temperature this station's processor and drives reached during the copy, and the log keeps the start, highest and end.
+- **Which card does what:** this card receives; **Share with a new server** (System tab) sends. Each has a link to the other.
 - **Forget this station** drops the address, code and list; nothing copied is removed.
 - **The card still shows the last result after Look** (an old "timed out" or the old time): reload the page (Shift+F5) after a few seconds (2026.12.22-test; later versions refresh by themselves).
 - **A new station with no internet times out although `ping` works** (2026.12.23 and older; fixed in 2026.12.24): it has only its link address, and the copy couldn't use it. Update the station, or copy from the station's own command line instead: `python3 setup/pull-data.py --from <the other station's link address> --parts library,filebrowser,recovery-kit` in `~/docker/auxcomm` (it asks for the code; it carries on where it stopped).
@@ -1883,7 +1895,7 @@ Adds a manual, map or picture for evacuees to the **Manuals & Repair** page (adm
 - Choose **Where it goes** (a section or folder, or **New section…**, which makes a new tab on the Manuals page and a new folder in File Browser). Optionally a **New folder inside it** and a **Title** (suggested from the PDF itself or the file name; used only for a single file). Choose up to 4 files and press **Add document**.
 - A document that is already here, even under another name, is refused. The **i** button explains which copy is kept when two are alike.
 - **Recently** lists each document as **Added**, **Not added** (with the reason, and the file it clashes with) or **Removed**. **View** opens it; **Delete** takes it off the Manuals page (a copy is kept on the server).
-- A red **Can't add documents right now** badge means the document folders are not connected to the Manager. Tell the project team. **On a new station whose library and files were not copied yet** it shows too, because none of the document sections (Repair Manuals, Radio, Maps) exist yet (known in 2026.12.22-test). It goes away once the files are copied from another station.
+- A red **Can't add documents right now** badge means the document folders are not connected to the Manager. Tell the project team. On a new station with no document sections yet, choose **New section…** to make the first one (releases before 2026.12.25.1 showed the red badge there until files were copied).
 
 #### Every download's progress line
 
@@ -1991,7 +2003,7 @@ Admins only. Fill in **User name** (2 to 32 letters, numbers, dot, dash or under
 
 #### Served agency sign-in
 
-In the folded **Served agency list** on this tab. Agency staff open the forms from any Wi-Fi or the internet and sign in with name, agency and ID number (no password; it lasts 12 hours). It opens only the forms, not the Manager.
+In the folded **Served agency list** on this tab. Agency staff open the forms from any Wi-Fi or the internet and sign in with name, agency and ID number (no password; it lasts 12 hours). It opens only the forms, not the Manager. After signing in they land on the forms list, or on the form they asked for. When a form is sent, a box says **Your form is saved**; if it says **NOT SAVED**, nothing was sent and what they typed is still on the page.
 
 - **Agencies in the list:** the agencies people pick at the agency sign-in, one per line. "Other" with a box is always added. Admins change it and press **Save list**; operators see the list only. Most sites keep the standard list.
 - **Latest sign-ins:** the last sign-ins, with time, name, agency and ID number. "None yet." until the first.
@@ -2021,7 +2033,7 @@ A kit with no radio, often a Raspberry Pi; any computer can be one (setup asks "
 - **Updating a Pi:** with a newer Pi stick in, sign in and type `update-server` (on a Pi set up before 31 Oct: `sudo mount /dev/sda1 /mnt`, then `bash /mnt/KJ6TTN-PI-INSTALL/update.sh`). No questions; answers, accounts, location and messages stay; old files are kept with an UNDO list.
 - **The clock:** a Pi with no clock battery goes back to an old date when it loses power. The Manager then shows a red banner on every tab (the clock went back); set it on System › Kit clock (by hand, or from your phone).
 - **The Pi's own Wi-Fi for phones (being tested; first real test passed 22 Nov 2026):** a small shelter can skip the
-  access point. The Pi's built-in Wi-Fi becomes an open Wi-Fi, **KJ6TTN Pi Info (no internet)**: phones join it, get
+  access point. The Pi's built-in Wi-Fi becomes an open Wi-Fi, **Shelter Info (no internet)**: phones join it, get
   the welcome page and can send a message (about 8 phones at once; one room). USB sticks work as before.
   Turn it on at the Pi's own keyboard: `cd ~/docker/auxcomm && bash setup/setup.sh network`. It asks how to use it:
   - **1 Wi-Fi for phones, cable to a router** (most people; Ubuntu, Debian 13 and Raspberry Pi OS): the network cable
@@ -2076,7 +2088,7 @@ Message Transfer stick to the designated off-site Winlink station.
 ![Boot stick kiosk, no server: sticks in storage, a laptop kiosk at the shelter, a stick carried by hand to an off-site Winlink station](images/guide/setup-boot-stick-kiosk.png)
 
 1. **Update this server first** if the Boot sticks card says a newer release is ready (top right of the Manager: **Update**, then **Install now**). A boot stick carries only the fixes this server has.
-2. The signed image must be on the server: the Recovery Kit folder `boot-sticks/<version>/` holds `kj6ttn-bootstick-<version>.img`, `SHA256SUMS` and `SHA256SUMS.minisig`. **Every station joined to the project hub fetches it by itself while it has internet** (the Recovery Kit helper, after each update and once a day): about 1.3 GB, carrying on where it stopped if the internet drops. The project's signature and every fingerprint are checked before it is kept, so boot sticks can then be made with no internet. It keeps 10 GB (or 10% of the drive, whichever is larger) free, not the Recovery Kit's 50 GB, so a 64 GB Raspberry Pi card can keep one. The card shows how the download is going, with **Get it now** and **Switch the download off** (for slow or paid-by-the-gigabyte internet). With no internet, copy the three files in by hand. (USB-only kits fetch it too: they run the Recovery Kit helper.)
+2. The signed image must be on the server: the Recovery Kit folder `boot-sticks/<version>/` holds `kj6ttn-bootstick-<version>.img`, `SHA256SUMS` and `SHA256SUMS.minisig`. **Every station fetches it by itself while it has internet** (an R&D version only when the station joined with a code) (the Recovery Kit helper, after each update and once a day): about 1.3 GB, carrying on where it stopped if the internet drops. The project's signature and every fingerprint are checked before it is kept, so boot sticks can then be made with no internet. It keeps 10 GB (or 10% of the drive, whichever is larger) free, not the Recovery Kit's 50 GB, so a 64 GB Raspberry Pi card can keep one. The card shows how the download is going, with **Get it now** and **Switch the download off** (for slow or paid-by-the-gigabyte internet). With no internet, copy the three files in by hand. (USB-only kits fetch it too: they run the Recovery Kit helper.)
 3. Plug in a **spare** stick (16 GB or larger). Manager › System › **Boot sticks** › **Look for sticks**.
 4. On the spare stick: choose **Batching: Locked** or **Unlocked** (only offered where batching is unlocked; unlocked sticks are for your test group only), press **Use this stick**, and check the **Please check** box: it names the stick, the version and the batching choice.
 5. Wait for **Done ... OK to pull** (about 5 to 15 minutes). Don't pull the stick before then. **When it says Done, you can pull the stick straight out**: it is finished and closed, no Safely remove needed. The card lists every boot stick made here.
@@ -2298,6 +2310,12 @@ Stay calm and work through these in order. The shelter's messages come first.
 
 **If the server itself may have been tampered with** (a strange device plugged in, the case opened, a USB stick nobody owns): photograph it, don't unplug or open anything further, and stop using that server for messages. Switch to paper message forms (or another station) until the project team has checked it.
 
+### Installing: the signature check
+
+Since 2026.12.25.1 the installer checks the project's signature before it installs anything, whichever way the files came (join code, GitHub, a cable, a file or an install stick). It needs no internet and doesn't look at the clock. It says **Signed by the project; every file matches**, or stops, says why, and installs nothing. Then get a fresh copy: download again, or make the stick again on a station you trust.
+
+In a real emergency with nothing else to install from, an admin at the computer can type `INSTALL UNCHECKED`. The Manager then shows a red **Unchecked copy** line until the station is updated. Don't do this because it is quicker: a changed copy could read every message.
+
 ### Is the station clean? Check its program files against the signed release
 
 Every release carries a list of every program file with its fingerprint, signed by the project owner. This check
@@ -2318,6 +2336,16 @@ been tampered with, after a rebuild, or whenever you want to be sure. At the ser
 
 **Check the key.** The report names the key that signed the release. It must be one of the project's two keys:
 **MAIN A9FAD5A94D5912CD** or **SPARE 92E80D902C6CF2A0**. Anything else means the list was signed by someone else.
+
+**Check a signed file by hand.** The Recovery Kit has **minisign**, a small program that does the same check on a laptop, with
+no internet (group *Rescue and USB tools*; Windows, Mac and Linux). For example, a boot stick image you downloaded:
+1. Unpack minisign. Put the program, `SHA256SUMS` and `SHA256SUMS.minisig` in one folder.
+2. Open a command line in that folder and type:
+   `minisign -Vm SHA256SUMS -P RWTNEllNqdX6qYl+hI1Eg3K/F7/P5b/5AONZPUMDH8mfBKzZ+zfJPUVu`
+3. It must say **Signature and comment signature verified**. Anything else: don't use the file.
+4. Then compare the image's own fingerprint with the line in `SHA256SUMS` (Windows: `certutil -hashfile <file> SHA256`).
+
+The program only checks. No signing key is in the Recovery Kit.
 
 **For a station you suspect, don't trust its own copy of the check.** Someone who changed the station could also
 change the checking program and the station's list of keys. Bring both on a USB stick from a station you trust (its
@@ -2422,6 +2450,32 @@ decides what fits their mission.
 - **Two network ports** are worth having when the station makes its own network and also connects to the internet;
   see [Two network ports: one in, one out](#two-network-ports-one-in-one-out).
 - **The top-end chips** (large AI-class processors) cost much more and draw much more power for no gain here.
+
+### Plan your station's network (when you have your own router)
+
+For a station on a router you run yourself. A kit that is its own network has all this set up already; a small station with one access point needs only steps 1, 2 and 6. Fill in your own numbers, and keep the filled-in copy private.
+
+**1. Give each kind of user a network of their own.** Leave room to add more later.
+
+| Purpose | Your network | VLAN | Who may be on it |
+|---|---|---|---|
+| Server | ________ | ____ | the server only |
+| Switch and management | ________ | ____ | the switch, access points and admins: the only network that reaches the server's command line (SSH) and the devices' own pages |
+| Staff / Ops | ________ | ____ | operators' computers: the Manager and the internet |
+| Shelter / public | ________ | ____ | everyone: the station's pages only |
+| Wi-Fi calling (optional) | ________ | ____ | phones: calls through the internet, and the station's pages |
+
+**2. Keep the public on the station's pages.** On your router, let the shelter network reach the server on ports **80, 443 and 53 only**, and block everything else, the internet included. Check it from a phone on that network: the station's pages open; SSH, file sharing and the router's page don't.
+
+**3. Write down each switch port:** what is plugged in, its untagged VLAN (PVID), its tagged VLANs, and whether it gives power (PoE). A port for a shelter table is untagged on the shelter network and nothing else. An access point's port carries every Wi-Fi name's VLAN tagged. Label any port that must not be changed, such as one giving 24 V to an antenna.
+
+**4. Staff computers go on Staff / Ops,** not on the management network.
+
+**5. More sockets:** a plain (unmanaged) switch takes on the one network of the port it hangs from, so plug it into a shelter port for more shelter tables, or a staff port for more staff. Never mix the two on one plain switch. It gives no power. Two stations or devices that must find each other directly have to be on the same network: their link addresses don't cross a router.
+
+**6. Save it.** Change every default password, and keep each device's settings file on Manager › Backups › **Network device settings** whenever you change it.
+
+**Phones (optional).** Desk phones, or a free softphone program on a laptop, can call each other through a local phone system (PBX) with no internet. A cell phone's own **Wi-Fi Calling** is different: it needs the internet and the phone company.
 
 ### Two network ports: one in, one out
 A computer with **two network (Ethernet) ports** can keep the two sides of the station apart:
@@ -2657,7 +2711,7 @@ Steps 4 and 5 in detail: [INSTALL-PC-STICK.md](INSTALL-PC-STICK.md).
 
 **Way 2: from the other server over a cable.** Plug the new computer into the running server's **kit network** (or the same home network), where it is handed an address: a computer with only Ubuntu on it has no link address yet. Make a **Share with a new server** code there (Manager → System; *Shelter-friendly only* is enough to build the server, *Everything* also lets it copy the Recovery Kit afterwards), then on the new computer type: `bash get-server.sh --from <its address>` and the code. When setup asks **Other station's address**, type the same address: Docker and the helpers come from it, and later in setup the server's programs too (about 5 GB). (From 2026.12.23 only, setup didn't fetch the programs and stopped at "No image copies here": use the stick, or a station on 2026.12.24.) Before you answer **y** to **Make this the network now?**, unplug the new computer from the running server's kit network: two kits on one switch confuse each other. Once the new server is set up, later copies use the link addresses ([Connecting two stations](#connecting-two-stations-no-internet-needed)). (`get-server.sh` itself comes from the Recovery Kit page: `9-rebuild-this-server/Install_a_new_server`.)
 
-**Setup's answers in the field** (the full list: [the setup questions](#install-with-a-join-code), step 4):
+**Setup's answers in the field** (the full list: [the setup questions](#install-over-the-internet-raspberry-pi-or-pc), step 4):
 
 - **Is this computer on unmetered internet right now?** **n** with no cable. Everything that needs the internet is then skipped (Ubuntu updates, the hub, the website's certificate).
 - **Turn on find-by-name?** **y**. With the install stick the helper is already there ("Already on"), so it works with no internet.
@@ -2706,13 +2760,20 @@ More about each step: [Connecting two stations](#connecting-two-stations-no-inte
 | The Manager says "a router is handing out addresses on the kit's port" | the internet cable is in the kit port (LAN 2) instead of LAN 1 | Move the internet cable to **LAN 1** (the Network ports card names the port). Until then the kit may hand out addresses on that network too. |
 | On a laptop, `https://<station>.local` opens the **other** station, or a page says "This is kj6ttn-gobox, not kj6ttn-trailer" | the laptop has cables to **two kits**: both use the same numbers (192.168.223.1) | One kit cable on the laptop at a time. To reach two stations at once, use their link addresses over LAN 1 (each station's Share card or Network ports card shows it). |
 | The laptop shows the **welcome page** instead of the Manager | it joined the public Wi-Fi (Info or Calls + Info) | Operators use the **Ops** Wi-Fi, or a cable in the switch's **service port** (the devices network). Never the public Wi-Fi names. |
-| The Updates card shows no Install now, only a few lines | this station hasn't joined the project hub | With internet: ask for a join code on the **Hub** card and join. With none: **Update from another station** (Updates card), or an install stick and `update-server`. |
+| The Updates card shows no Install now, only a few lines | there is no newer version, or the station couldn't ask (the card says which) | With internet: press **Check now**. A station older than the release after 2026.12.25 still needs a join code (**Hub** card) for this one update. With none: **Update from another station** (Updates card), or an install stick and `update-server`. |
+| An agency form says "Error saving check-in to server" or "Error saving form to server" | versions from 24 November 2026 up to 2026.12.27.2 refused every served agency form (nothing was saved). Public messages were not affected | Update this station, then fill in the form again |
+| **Open Pat's mailbox** ends at "Page not found" | 2026.12.27.2 and older; messages still go out | Update this station (a kit takes the fix within about an hour after the update) |
+| "Page /filebrowser/ fails (404)" on the System tab after an update | the web server still uses the programs' old inside addresses (2026.12.27.2 and older) | Type once: `docker exec nginx nginx -s reload`, or restart the server. Later versions do it by themselves |
+| A collected agency form says To: FORMSERVER, not the address the person typed | 2026.12.27.4 and older | Look at the form in the Manager: **Sent Messages**, open it as it was filled in. Later versions keep the typed address in the form |
+| After the served agency sign-in, the website's front page opens, not the forms | 2026.12.27.2 and older; the sign-in did work | Press **Served agency forms** in the menu again. Fixed in later versions |
+| A visitor sees "We could not send your message just now" | Pat refused the message or isn't running. Sent Messages and Message numbers show Pat's own reason. "missing forminstance key" is an older release with Pat 1.1.0: update this station | Until it is fixed: General › **Send messages by** › **USB stick**. Then open the message's **Edit** and send it again |
+| Updated, but the restart after it didn't happen | the update could not ask for it; the Updates card says why | Restart from the Restart card. Type `bash setup/setup.sh host` once at the server if it says it may not write in the restart folder |
 | Install now stops at once: "can't read this station's hub key" | the Manager saved the key as root when the station joined (2026.12.23 and older) | Since 2026.12.24 the station puts it right by itself at its next start. On an older version, type once: `sudo chown kj6ttn ~/docker/auxcomm/data/forms/submissions/manager/hub/station.key`. |
-| Health check: many FAIL lines "kiwix-shelf-…: keeps restarting" (2026.12.22-test; later versions show one WARN "library: no books yet"); the Manager shows many "system problems" | no library books yet (content was skipped): each empty shelf stops and starts again | Expected until books are copied. They go away once the library is in. |
+| Health check: many FAIL lines "kiwix-shelf-…: keeps restarting", and the Manager shows many "system problems" (older versions; since 2026.12.25.1 an empty shelf waits for its first book, and the Manager shows one yellow line) | no library books yet (content was skipped): each empty shelf stops and starts again | Expected until books are copied. They go away once the library is in. |
 | After **Make this the network now? y** the screen stands still | the network is being changed (since 2026.12.24 setup says so first; before that the screen just went blank) | Wait up to about 2 minutes without pressing keys. Still blank after 5 minutes: open a second PuTTY session to the link address and run the health check. |
 | Download Ready Operating Systems shows many items **with a problem**, each "A problem in the Recovery Kit program itself (being fixed)", and under **more**: `Temporary failure in name resolution` | the station has no internet, so it can't check the makers' sites for newer copies; the copied files are still there (2026.12.22-test; later versions show a grey **Can't check now** instead) | Nothing to do: the files work (press **Open the kit** to see them). It clears once the station has internet. |
 | Red banner on the Kit clock card "the clock went back" stays after you set the clock right | the station remembered the latest time it saw while the clock was fast (2026.12.22-test; fixed in later versions: setting or accepting the time clears it) | On 2026.12.22-test: harmless; it clears by itself once real time passes the old reading (as many hours as the clock was ahead). |
-| The home page shows **another station's event** and news posts | the copy brought the other station's event pages (known in 2026.12.22-test) | Manager → Shelter Feed: replace or remove those posts, and set **This site** on the General tab, before the station goes out. |
+| The home page shows **another station's event** and news posts | the station was set up from another station's site settings, which held its event (before 2026.12.25.1; a new station now starts with none) | Manager → Shelter Feed: press **End this event…**, and set **This site** on the General tab, before the station goes out. |
 | Boot sticks card: "no boot stick image for this version" right after a copy | the card looked before the copy finished | Press **Look for sticks** (or reload the page): the image that came with the copy shows. |
 
 ### Set up the kit's switch and access point in the field
@@ -2789,15 +2850,15 @@ What any access point must do for the kit: put each Wi-Fi name on its own VLAN (
 1. **Is it a 24 V passive device** (old UniFi AC Lite/LR from before late 2016, TP-Link EAP110, MikroTik hAP, AREDN dishes)? Not on the kit switch.
 2. **Does it need an app, a cloud account or internet to set up** (eero, Google/Nest Wifi, TP-Link Deco, Aruba Instant On, Meraki, EnGenius Cloud)? Don't use it on an offline kit.
 3. **Can it put each Wi-Fi name on its own VLAN** in its own web page or our controller? Then set it up like the UniFi above: UniFi and TP-Link Omada (setup runs their controllers), or Ruckus Unleashed, Grandstream GWN, Netgear WAX (local mode), Cisco Business Wireless, MikroTik cAP, OpenWrt/GL.iNet, some ASUS models. Each one's catch: [ap/3-other-vlan.md](ap/3-other-vlan.md).
-4. **Only one Wi-Fi name?** Use it for operators only, with a password ([ap/4-basic.md](ap/4-basic.md)): on the devices network it can reach the whole server, and phones get no welcome pop-up.
+4. **Only one Wi-Fi name?** The switch port it is plugged into decides who it is for ([ap/4-basic.md](ap/4-basic.md)). On an ordinary kit port: **operators only**, with a password, because that network reaches the whole server. For the public: a managed switch port set to **untagged VLAN 20 only**, so its one name is the Info network with the welcome pop-up (not tried on a kit yet).
 
 Watch for settings with misleading names: Omada's **Guest Network** box also blocks the server (leave it off or add a rule that allows the server); Ruckus **Gateway mode** and Netgear **NAT mode** must be off. Client isolation often works per radio, so check with two phones, one on 2.4 GHz and one on 5 GHz: they shouldn't reach each other.
 
-### Install with a join code
+### Install over the internet (Raspberry Pi or PC)
 
-With a join code the station joins the project, so it is offered updates. (Installing from GitHub without a code works too; join later on the Hub card.) One line per step. Example: a Raspberry Pi 5 (8 GB) at home, on its network cable, with internet.
+No code is needed. The steps here put **Stable** on a Raspberry Pi. For a PC, put Ubuntu on it with [INSTALL-UBUNTU.md](INSTALL-UBUNTU.md), then carry on at step 7. One line per step. Example: a Raspberry Pi 5 (8 GB) at home, on its network cable, with internet.
 
-**What you need:** the Pi, a microSD card (32 GB or more), a laptop, the Pi's power supply and network cable, and a **join code**. Ask for one at `https://hub.hamradiocomms.org/signup` (name, email, call sign, affiliation, state). The project team approves it, then the code comes **by email** from noreply@mail.hamradiocomms.org: **look in your junk or spam folder** if it isn't in your inbox. An emailed code works **once, within 24 hours**; a code the project team made for you by hand works once, within 7 days.
+**What you need:** the Pi, a microSD card (32 GB or more), a laptop, and the Pi's power supply and network cable.
 
 **Which Pi and parts.** What we have tested is marked **Tested**; the rest is our best judgement, **not tested** yet. Tell the project team what you used, and how it went.
 
@@ -2813,8 +2874,8 @@ With a join code the station joins the project, so it is offered updates. (Insta
 | **Laptop** | Windows 11 with Raspberry Pi Imager and PowerShell (**Tested**) | any laptop that runs Imager (Windows, Mac, Linux), and a **SDXC** card reader | Only for writing the card and signing in. A screen (micro-HDMI) and USB keyboard on the Pi work instead of the laptop for signing in. |
 
 **Raspberry Pi OS or Debian 13 (being tested, 11 Nov 2026).** The steps below are for Ubuntu, the system we test on. A tester's Pi runs our station on Debian 13, and setup now knows it. What is different there:
-- **Writing the card:** choose **Raspberry Pi OS Lite (64-bit)** in Imager and fill in Imager's own settings (user name, the Pi's name, SSH). Skip "Add the card file": it is for Ubuntu only (sign in as in step 6, then type the join line as in step 7).
-- **The join line and setup's questions are the same.** Setup says which system it found and installs Docker from Docker's Debian packages.
+- **Writing the card:** choose **Raspberry Pi OS Lite (64-bit)** in Imager and fill in Imager's own settings (user name, the Pi's name, SSH). Skip "Add the card file": it is for Ubuntu only (sign in as in step 6, then type or paste the line in step 7).
+- **That line and setup's questions are the same.** Setup says which system it found and installs Docker from Docker's Debian packages.
 - **A USB-stick-only kit plugged into a router or switch** that hands out addresses. Making the Pi itself the network is not offered on these systems yet (setup says so and skips it).
 - **No offline install stick** for these systems yet: install with internet.
 - Tell the project team anything that looks different from the pictures.
@@ -2862,7 +2923,7 @@ With a join code the station joins the project, so it is offered updates. (Insta
 - **Every station on one network needs its own name.** Two Pis both called `shelter-pi` will clash, and one will quietly become `shelter-pi-2`.
 - **Keep people's names and addresses out of it.** Every phone and laptop that joins the shelter's network can see it.
 - **Where shelter folks meet it:** staff type it to reach the Manager or sign in (`https://simi-eoc-pi.local/forms/login`); it's printed on the connection card at the end of setup; a helper on the phone may ask "what's your Pi called?". Evacuees never need it: their phones are sent to the station's pages by the Wi-Fi pop-up.
-- It's a different thing from the **station name** you give the hub with the join code, and from the **website title** evacuees see. You can change the hostname later, but every bookmark and note that uses it would need changing too.
+- It's a different thing from the **website title** evacuees see. You can change the hostname later, but every bookmark and note that uses it would need changing too.
 
 <p class="pics-title">Pictures for step 3: the settings, one screen each</p>
 <div class="pics"><img src="images/install-pi/online/19-hostname.png" alt="Pictures for step 3: the settings, one screen each"><img src="images/install-pi/online/20-localisation.png" alt="Pictures for step 3: the settings, one screen each"><img src="images/install-pi/online/21-user.png" alt="Pictures for step 3: the settings, one screen each"><img src="images/install-pi/online/22-wifi.png" alt="Pictures for step 3: the settings, one screen each"><img src="images/install-pi/online/23-ssh.png" alt="Pictures for step 3: the settings, one screen each"></div>
@@ -2884,7 +2945,7 @@ With a join code the station joins the project, so it is offered updates. (Insta
 3. Copy **vendor-data** from your Downloads folder onto **system-boot** (drag it, or copy and paste). The name must stay exactly `vendor-data`: if Windows added `.txt`, rename it.
 4. Eject the card (right-click system-boot, **Eject**) and take it out.
 
-What it does on the Pi's first start, by itself: the laptop can then find the Pi as `simi-eoc-pi.local` (your Pi's name) with no number to look up; the Pi's own screen shows its name and number above `login:`; and the first sign-in offers **"Join the project hub now? Press Enter"**. It holds no password or code.
+What it does on the Pi's first start, by itself: the laptop can then find the Pi as `simi-eoc-pi.local` (your Pi's name) with no number to look up; the Pi's own screen shows its name and number above `login:`; and the first sign-in offers **"Install it now? Press Enter"**. It holds no password or code. (This card file was changed after 2026.12.25 and hasn't been tried on a Pi yet. Without it, the line in step 7 does the same.)
 
 **2. First start (on the Pi, about 5 minutes)**
 5. Card in, **network cable plugged in first** (to your router, or a switch on the network that has internet), **power last**; wait 3–5 minutes (the first start applies your settings and may restart once by itself). Not showing up on the network after 5 minutes (not in the router's device list)? Unplug the power, wait 10 seconds, plug it back in, and wait again. That fixed it on the first test (6 Nov 2026).
@@ -2909,13 +2970,22 @@ What it does on the Pi's first start, by itself: the laptop can then find the Pi
 <div class="pics"><img src="images/install-pi/online/28-open-powershell.png" alt="Pictures for signing in from the laptop (way B)"><img src="images/install-pi/online/29-ssh.png" alt="Pictures for signing in from the laptop (way B)"><img src="images/install-pi/online/30-ssh-yes.png" alt="Pictures for signing in from the laptop (way B)"></div>
 
 
-**3. Join and download (about 5 minutes)**
-7. **With the card file:** right after you sign in it asks **"Join the project hub now?"**: press **Enter**. (Typed n by mistake? Use the line below.)
-   **Without it,** type (or paste: right-click in PowerShell) this line and press Enter:
-   `curl -fsSL https://hub.hamradiocomms.org/join | bash`
-   (`|` is Shift + the key above Enter. The long form still works: `curl -fsSL "https://hub.hamradiocomms.org/get-server.sh?channel=test" -o get-server.sh && bash get-server.sh --join`.)
-8. **Join code:** type the code from your sign-up email (or the one the project team gave you), capitals or not, with or without the dashes. The letters show as you type. It can be used **once**. An emailed code **expires 24 hours** after it was sent; a code the project team made by hand expires after 7 days. If it has run out, ask again at `https://hub.hamradiocomms.org/signup`.
-9. **Station name:** a label so the project team can tell your station apart on the hub (visitors never see it). Up to 60 characters; say where and what, e.g. `Simi EOC Pi`, `Richard Pi test`, `Camarillo go box`. Spaces, capitals, numbers and dashes are all fine, and it's shown exactly as typed (anything past 60 characters is cut off; left empty, it becomes "New station"). Keep to plain letters and numbers rather than symbols or emoji, so it's easy to read. No one's private details (a call sign or town is fine).
+**3. Download (about 5 minutes)**
+7. **With the card file:** right after you sign in it asks **"Install it now?"**: press **Enter**. Nothing else to type.
+   **Without it** (or on a PC), paste this line (right-click in PowerShell) and press Enter:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/stable/setup/get-server.sh -o get-server.sh && bash get-server.sh
+   ```
+8. **Want Field Test instead** (the next release, before it is Stable)? No code either:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/dev/setup/get-server.sh -o get-server.sh && bash get-server.sh --field-test
+   ```
+   Later you can switch between the two on the Manager's **Updates** card (System tab).
+9. **R&D only** (new ideas that may be broken; never for a real event) needs a **join code**. Ask at `https://hub.hamradiocomms.org/signup` and choose R&D. The code comes by itself, **by email**, from noreply@mail.hamradiocomms.org (look in junk or spam too). It works once, within 24 hours. Then type:
+   ```
+   curl -fsSL "https://hub.hamradiocomms.org/join?channel=rd" | bash
+   ```
+   It asks for the code (capitals or not, with or without the dashes) and a **station name**, so the project team can tell your station apart: where and what, like `Simi EOC Pi`. Visitors never see it.
 10. It downloads the software and starts the setup questions by itself.
 
 **4. The setup questions (about 30–60 minutes, mostly waiting)**
@@ -2993,7 +3063,7 @@ The Manager is the station's staff page: messages, settings, USB sticks, backups
 
     **1** Public Messages tab · **2** Precedence: TEST W, test welfare · **3** Save
 
-17. **System** tab › **Hub** card: it says this station is joined (**Stable**, **Field Test** or **R&D**, as you chose when you signed up) and when it last checked in. Press **Check in now**: the project team then sees your station's version and health ("just now"). Fill in **Contact for this station** (your name and email, for security notices; you can change it later). The **Updates** card above it shows the version; when a newer one is out, an **Update** button appears at the top right and **Install now** does the rest.
+17. **System** tab › **Updates** card: it shows the version, and which updates the station takes. Press **Check now**. When a newer one is out, an **Update** button appears at the top right and **Install now** does the rest. **Joining the project (Hub card) is a choice:** it lets the project team know your station by name and help you. A joined station shows when it last checked in; fill in **Contact for this station** there (your name and email, for security notices).
 18. The public side: open `http://simi-eoc-pi.local` (or `http://` and the number). With only health-and-welfare messages chosen it opens the message form; fill in one test message to see it arrive on the Manager.
 
 **6. Batch, for approved testers only**
@@ -3331,12 +3401,12 @@ Everything `setup/setup.sh` puts on a new computer, in the order it does it (sta
 | libretranslate | `libretranslate/libretranslate` | Optional translation engine (profile `translator`). |
 | unifi | `lscr.io/linuxserver/unifi-network-application` | Kit: the UniFi controller for the access point. |
 | unifi-db | `mongo:7.0` | Kit: the controller's database (downloaded at the network stage). |
-| omada | `mbentley/omada-controller` | Kit with a TP-Link Omada access point: its controller, instead of UniFi. |
+| omada | `mbentley/omada-controller:6.4` | Kit with a TP-Link Omada access point: its controller, instead of UniFi. Needs a fairly recent processor or a Pi 5. |
 | nginx | `nginx:1.31-alpine` | The web server in front of everything: one address, the certificate, and who may open what. |
 
 ## Appendix B: The last stage (start), line by line
 
-**This is only the last of setup's stages, `start`.** Setup asks other questions before it (the terms notice with **I AGREE**, *Is this computer on unmetered internet right now?*, time zone, call sign and title, find-by-name, storage, content, weather) and after it (the network and the helpers). The full list, in order: [the setup questions](#install-with-a-join-code) (step 4 under *Install with a join code*) and the install guide, part F.
+**This is only the last of setup's stages, `start`.** Setup asks other questions before it (the terms notice with **I AGREE**, *Is this computer on unmetered internet right now?*, time zone, call sign and title, find-by-name, storage, content, weather) and after it (the network and the helpers). The full list, in order: [the setup questions](#install-over-the-internet-raspberry-pi-or-pc) (step 4 under *Install with a join code*) and the install guide, part F.
 
 What `bash setup/setup.sh start` prints, and what each line means. First recorded on the go box on 21 Oct 2026; brought up to date on 24 Dec 2026 from the setup program of 2026.12.22-test (checked against the program's own lines, not a new recording on a station).
 

@@ -217,10 +217,16 @@ def home():
 @site_pages_bp.route('/site/current-events')
 @site_pages_bp.route('/site/current-events/')
 def current_event():
+    import current_event as ce
     if not has_feed():
         return redirect('/')
     intro, heading = feed_intro()
-    return render_template('site/feed.html', menu_key='current', intro=Markup(_inline(html.escape(intro))), heading=heading, posts=posts(),
+    # 25 Dec 2026: with no event set, a welcome instead of "Current Event - None".  It never says that all is well: staff
+    # may simply not have typed the event yet.
+    calm = heading.strip() in (ce.PREFIX + ce.NONE, 'Current Event')
+    if calm:
+        heading, intro = 'Welcome to %s' % station_look.title(), ''
+    return render_template('site/feed.html', menu_key='current', intro=Markup(_inline(html.escape(intro))), heading=heading, posts=posts(), calm=calm,
                            info=shelter_info())
 
 

@@ -31,7 +31,8 @@
     <div id="powerOverlay" class="kjp-hide" role="alertdialog" aria-live="assertive" aria-labelledby="powerOverlayTitle"
          data-pending="{{ 1 if p.pending else 0 }}" data-what="{{ p.pending_action }}" data-stuck="{{ p.stuck_seconds }}"
          data-boot="{{ 1 if p.boot_stick else 0 }}" data-pi="{{ 1 if p.pi else 0 }}" data-url="{{ url_for('power.power_status') }}"
-         data-shared="{{ 1 if p.shared else 0 }}" data-login="{{ url_for('logout') }}" data-net="{{ 1 if p.makes_network else 0 }}">
+         data-shared="{{ 1 if p.shared else 0 }}" data-login="{{ url_for('logout') }}" data-net="{{ 1 if p.makes_network else 0 }}"
+         data-addresses="{{ p.addresses|join(' ') }}">
       <div class="kjp-box">
         <div id="powerOverlaySpin" class="kjp-spin" aria-hidden="true"></div>
         <h4 id="powerOverlayTitle">Working...</h4>
@@ -39,6 +40,8 @@
         <p id="powerOverlayMsg" style="margin:.2rem 0 .4rem"></p>
         <p id="powerOverlayHint" class="kjp-hint"></p>
         <div id="powerOverlayActions"></div>
+        {# 25 Dec 2026: known before the restart, so it can be shown while the server is away. #}
+        <p id="powerOverlayWhere" class="kjp-hint" style="margin:.9rem 0 0"></p>
       </div>
     </div>
     {# 8 Nov 2026: Ubuntu's own updates (kernel, systemd...) are installed but wait for a restart to finish. #}
@@ -109,7 +112,10 @@
       url=ov.getAttribute('data-url'), stuck=+ov.getAttribute('data-stuck')||30,
       boot=ov.getAttribute('data-boot')==='1', pi=ov.getAttribute('data-pi')==='1',
       shared=ov.getAttribute('data-shared')==='1', login=ov.getAttribute('data-login'), net=ov.getAttribute('data-net')==='1',
+      where=document.getElementById('powerOverlayWhere'),
+      addrs=(ov.getAttribute('data-addresses')||'').split(' ').filter(Boolean),
       action=ov.getAttribute('data-what')||'', misses=0, timer=null, ticker=null, sawGone=false, goneAt=0, started=0, open=false;
+  var MAYBE=4*60;                                  // after the usual time: offer Try now, which loads the page again
   var LONG=6*60;                                   // "taking longer than usual" after 6 minutes (the go box sets up its network)
   window.kjPowerBusy=false;
   function word(){return action==='restart'?'Restart':(boot?'Turn off':'Shut down');}
@@ -130,8 +136,11 @@
     var s=secs();
     clock.textContent=(action==='restart'||!sawGone)?mmss(s)+' so far':'';
     if(sawGone&&action==='restart'){
-      if(s>=LONG){ hint.innerHTML='Taking longer than usual. It keeps trying by itself. Look at the server: is its screen on, or its lights flickering?'+
-        (pi?' On the Pi, a steady red light alone means it is off.':''); if(!acts.querySelector('button')){ render(title.textContent, msg.innerHTML, true, [tryBtn()], hint.innerHTML); } }
+      var note='';
+      if(s>=LONG){ note='Taking longer than usual. It keeps trying by itself. Look at the server: is its screen on, or its lights flickering?'+
+        (pi?' On the Pi, a steady red light alone means it is off.':''); }
+      else if(s>=MAYBE){ note='The server may be back already: press Try now.'; }
+      if(note){ if(!acts.querySelector('button')){ render(title.textContent, msg.innerHTML, true, [tryBtn()], note); } else { hint.innerHTML=note; } showWhere(); }
     }
   }
   function comeBack(){
@@ -139,7 +148,16 @@
     render('The server is back', shared?'This is a shared computer, so you are signed out. Sign in again to carry on.':'Taking you back where you were...', true, []);
     setTimeout(function(){ if(shared){ location.href=login; } else { location.reload(); } }, 800);
   }
-  function tryBtn(){ return {label:'Try now', on:function(){ check(); }}; }
+  // 25 Dec 2026 (seen on a station: the server was back but this page stayed): Try now loads the page again instead of
+  // asking once more from here.  A page can't ask over an address whose certificate the browser hasn't accepted, and
+  // says nothing about it; loading the page shows the browser's own message, or the station.
+  function tryBtn(){ return {label:'Try now', on:function(){ stopAll(); location.reload(); }}; }
+  function showWhere(){
+    if(!where||where.childNodes.length||!addrs.length){ return; }
+    where.appendChild(document.createTextNode('If this page doesn\'t come back, open the station by its number: '));
+    addrs.forEach(function(a,i){ if(i){ where.appendChild(document.createTextNode(' or ')); }
+      var l=document.createElement('a'); l.href=location.protocol+'//'+a+location.pathname; l.textContent=a; where.appendChild(l); });
+  }
   function closeBtn(){ return {label:'Close', on:closeOverlay}; }
   function waiting(age){
     render(heading(), word()+' asked'+(age?' '+age+' second'+(age===1?'':'s')+' ago':'')+'. Waiting for the server to start it...', true, []);
@@ -165,7 +183,11 @@
     tick();
   }
   function check(){
-    fetch(url,{credentials:'same-origin',cache:'no-store'}).then(function(r){
+    // a request sent while the server goes away can hang for minutes: give up after 8 seconds and count it as no answer
+    var opt={credentials:'same-origin',cache:'no-store'}, late=null;
+    if(window.AbortController){ var ac=new AbortController(); opt.signal=ac.signal; late=setTimeout(function(){ ac.abort(); }, 8000); }
+    fetch(url,opt).then(function(r){
+      if(late){ clearTimeout(late); }
       if(r.status===401||r.status===403){ if(sawGone){ comeBack(); } throw 'skip'; }
       if(!r.ok){throw new Error('http');} return r.json();
     }).then(function(d){

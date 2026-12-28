@@ -36,6 +36,7 @@ import time
 # manager/hub/state.json sits in a folder the containers can write, so it is checked against this.
 HUB = 'https://hub.hamradiocomms.org'
 CHANNELS = ('stable', 'test', 'rd')
+OPEN_CHANNELS = ('stable', 'test')            # 26 Dec 2026: no join code needed
 RELEASE_FILES = ('release/MANIFEST.txt', 'release/MANIFEST.txt.minisig')
 # Never touched: settings and sign-ins beside the code (.env files, .htpasswd, security.yaml) and the data folder.
 KEEP_TOP = ('data', '.git', 'release')
@@ -390,6 +391,17 @@ def restart_after(base):
     if st.get('state') != 'done':
         print('no restart: the update did not finish cleanly')
         return 0
+    try:
+        return _ask_restart(base)
+    except (OSError, Refused) as e:
+        why = 'the update may not write in the restart folder' if isinstance(e, PermissionError) else str(e)[:120]
+        st['restart_failed'] = why
+        write_json(base, 'status.json', st)
+        print(why)
+        return 1
+
+
+def _ask_restart(base):
     fd = _open_folder(base, ('manager', 'power', 'requests'))
     try:
         name = '%d-restart.json' % int(time.time() * 1000)
@@ -420,11 +432,24 @@ def _read_nofollow(folder, name, limit=64 * 1024):
 
 def hub_request(hubdir):
     """(url, headers) for the hub's release question, from manager/hub/state.json and station.key, checked."""
-    st = json.loads(_read_nofollow(hubdir, 'state.json'))
-    key = _read_nofollow(hubdir, 'station.key', 4096).strip()
+    try:
+        st = json.loads(_read_nofollow(hubdir, 'state.json'))
+    except FileNotFoundError:                 # never been online: a station that has not joined, on Stable
+        st = {}
+    if not isinstance(st, dict):
+        raise Refused("this station's hub details are damaged")
+    try:
+        key = _read_nofollow(hubdir, 'station.key', 4096).strip()
+    except FileNotFoundError:
+        key = ''
     url = str(st.get('hub_url') or HUB).rstrip('/')
     if url != HUB:
         raise Refused('the hub address saved on this station (%s) is not the project hub' % url[:80])
+    if not st.get('station_id') and not key:      # not joined: only the open channels, and nothing sent about it
+        chan = st.get('open_channel') or 'stable'
+        if chan not in OPEN_CHANNELS:
+            raise Refused('R&D needs a join code (Manager > System > Hub)')
+        return HUB + '/api/v1/release?channel=' + chan, {'User-Agent': 'offline-comms-station'}
     chan = st.get('channel') or 'stable'
     if chan not in CHANNELS:
         raise Refused('the channel saved on this station is not stable, test or rd')

@@ -3,8 +3,11 @@
 #
 # One line on the new server (signed in as your normal user):
 #
-#   From GitHub (a station that has not joined the hub is not offered updates):
+#   From GitHub: Stable, no code needed; updates then show on the Manager:
 #     curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/stable/setup/get-server.sh -o get-server.sh && bash get-server.sh
+#
+#   The same for Field Test (the next release, before Stable; no code needed):
+#     curl -fsSL https://raw.githubusercontent.com/Donnie2369/Offline-Communications-Project/dev/setup/get-server.sh -o get-server.sh && bash get-server.sh --field-test
 #
 #   From a file you already copied here (WinSCP, USB stick):
 #     bash get-server.sh ~/gobox-server-20261020.tar.gz
@@ -34,10 +37,139 @@ FROM=""; CODE=""; JOIN=""
 METHOD="${GET_SERVER_METHOD:-}"; PARENT="${GET_SERVER_PARENT:-}"
 HUBS="${GET_SERVER_HUBS:-https://hub.hamradiocomms.org}"   # one hub address (5 Nov 2026: no backup address)
 if [ "$SRC" = --join ]; then JOIN=yes; SRC=""; fi
+OPENCHAN=""
+if [ "$SRC" = --field-test ]; then BRANCH="${GET_SERVER_BRANCH:-dev}"; OPENCHAN=test; SRC=""; fi   # 26 Dec 2026: no code needed
 if [ "$SRC" = --from ]; then FROM="${2:-}"; SRC=""; [ -n "$FROM" ] || { echo "Usage: bash get-server.sh --from <station address>"; exit 1; }; fi
 say()  { printf '\n== %s\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
 [ "$(id -u)" != 0 ] || [ -n "${SETUP_ALLOW_ROOT:-}" ] || { echo "Run this as your normal user, not with sudo in front."; exit 1; }
+
+# 25 Dec 2026: is this download the project's own, unchanged release?  Needs no internet and never looks at the clock.
+# The two public keys are written here, not read from the download.  First the signature on the release's file list, then
+# the list's own line for the checker (setup/release_verify.py), then that checker goes over every file.
+TRUSTED_KEYS='untrusted comment: minisign public key A9FAD5A94D5912CD (MAIN release key, 7 Nov 2026)
+RWTNEllNqdX6qYl+hI1Eg3K/F7/P5b/5AONZPUMDH8mfBKzZ+zfJPUVu
+untrusted comment: minisign public key 92E80D902C6CF2A0 (SPARE release key, 25 Dec 2026; used only if MAIN is lost or exposed)
+RWSg8mwskA3okpZasLYPjEtVBES7MBx3H/36q1Rg/t1bnsHtxGo6C3ow'
+check_release() {   # check_release <unpacked folder>: silent and 0 when genuine; else says why and returns 1
+    command -v python3 >/dev/null || { echo "python3 is not here, so the signature could not be checked"; return 1; }
+    printf '%s\n' "${GET_SERVER_TEST_KEYS:-$TRUSTED_KEYS}" > "$WORK/keys.pub"
+    python3 -I - "$1" "$WORK/keys.pub" <<'PY' || return 1
+import base64, hashlib, os, sys
+_P = 2 ** 255 - 19
+_Q = 2 ** 252 + 27742317777372353535851937790883648493
+_D = -121665 * pow(121666, _P - 2, _P) % _P
+_I = pow(2, (_P - 1) // 4, _P)
+
+
+def _inv(x):
+    return pow(x, _P - 2, _P)
+
+
+def _recover_x(y, sign):
+    if y >= _P:
+        return None
+    x2 = (y * y - 1) * _inv(_D * y * y + 1)
+    if x2 == 0:
+        return None if sign else 0
+    x = pow(x2, (_P + 3) // 8, _P)
+    if (x * x - x2) % _P != 0:
+        x = x * _I % _P
+    if (x * x - x2) % _P != 0:
+        return None
+    if (x & 1) != sign:
+        x = _P - x
+    return x
+
+
+_GY = 4 * _inv(5) % _P
+_G = (_recover_x(_GY, 0), _GY, 1, _recover_x(_GY, 0) * _GY % _P)
+
+
+def _add(a, b):
+    A = (a[1] - a[0]) * (b[1] - b[0]) % _P
+    B = (a[1] + a[0]) * (b[1] + b[0]) % _P
+    C = 2 * a[3] * b[3] * _D % _P
+    Dd = 2 * a[2] * b[2] % _P
+    E, F, G, H = B - A, Dd - C, Dd + C, B + A
+    return (E * F % _P, G * H % _P, F * G % _P, E * H % _P)
+
+
+def _mul(s, pt):
+    q = (0, 1, 1, 0)
+    while s > 0:
+        if s & 1:
+            q = _add(q, pt)
+        pt = _add(pt, pt)
+        s >>= 1
+    return q
+
+
+def _equal(a, b):
+    return (a[0] * b[2] - b[0] * a[2]) % _P == 0 and (a[1] * b[2] - b[1] * a[2]) % _P == 0
+
+
+def _decompress(s):
+    if len(s) != 32:
+        return None
+    y = int.from_bytes(s, 'little')
+    sign = y >> 255
+    y &= (1 << 255) - 1
+    x = _recover_x(y, sign)
+    return None if x is None else (x, y, 1, x * y % _P)
+
+
+def ed25519_verify(public, msg, sig):
+    if len(public) != 32 or len(sig) != 64:
+        return False
+    A = _decompress(public)
+    R = _decompress(sig[:32])
+    if A is None or R is None:
+        return False
+    s = int.from_bytes(sig[32:], 'little')
+    if s >= _Q:
+        return False
+    h = int.from_bytes(hashlib.sha512(sig[:32] + public + msg).digest(), 'little') % _Q
+    return _equal(_mul(s, _G), _add(R, _mul(h, A)))
+
+
+def stop(why):
+    print(why)
+    sys.exit(1)
+
+
+top, keyfile = sys.argv[1:3]
+keys = {}
+for line in open(keyfile, encoding='utf-8'):
+    if line.strip() and not line.startswith('untrusted comment:'):
+        raw = base64.b64decode(line)
+        if len(raw) == 42 and raw[:2] == b'Ed':
+            keys[raw[2:10]] = raw[10:]
+try:
+    data = open(os.path.join(top, 'release', 'MANIFEST.txt'), 'rb').read()
+    sig = [x for x in open(os.path.join(top, 'release', 'MANIFEST.txt.minisig'), encoding='utf-8').read().splitlines() if x.strip()]
+except OSError:
+    stop('it is not signed')
+try:
+    raw = base64.b64decode(sig[1])
+except (IndexError, ValueError):
+    stop('its signature is damaged')
+if len(raw) != 74 or raw[:2] not in (b'ED', b'Ed'):
+    stop('its signature is damaged')
+key = keys.get(raw[2:10])
+if key is None:
+    stop('it is signed by a key this installer does not trust (%s)' % raw[2:10][::-1].hex().upper())
+signed = hashlib.blake2b(data, digest_size=64).digest() if raw[:2] == b'ED' else data
+if not ed25519_verify(key, signed, raw[10:]):
+    stop('its signature does not match its file list')
+want = [ln[:64] for ln in data.decode('utf-8', 'replace').splitlines() if ln[64:] == '  setup/release_verify.py']
+tool = os.path.join(top, 'setup', 'release_verify.py')
+if os.path.islink(tool) or not os.path.isfile(tool) or want != [hashlib.sha256(open(tool, 'rb').read()).hexdigest()]:
+    stop('a file was changed after signing: setup/release_verify.py')
+PY
+    python3 -I "$1/setup/release_verify.py" check "$1" --keys "$WORK/keys.pub" >"$WORK/said" 2>&1 && return 0
+    tail -1 "$WORK/said"; return 1
+}
 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 if [ -n "$FROM" ]; then
@@ -160,6 +292,23 @@ fi
 top="$(find "$WORK" -mindepth 1 -maxdepth 2 -name docker-compose.yml -printf '%h\n' | head -1)"
 [ -n "$top" ] && [ -f "$top/setup/setup.sh" ] || { echo "These are not the server's files (no setup/setup.sh)."; exit 1; }
 
+UNCHECKED=""
+say "Checking that these are the project's own files, unchanged (a few seconds, no internet needed)"
+if why="$(check_release "$top")"; then note "Signed by the project; every file matches."
+else
+    echo "   NOT the project's signed release: ${why:-it could not be checked}."
+    echo "   Nothing was installed. Get a fresh copy: download again, or make the stick again on a station you trust."
+    # A real emergency with nothing else to install from: never silent, never by a single key press.
+    ans="${GET_SERVER_UNCHECKED:-}"
+    if [ -z "$ans" ] && [ -t 1 ] && [ -r /dev/tty ]; then
+        echo "   To install it anyway, knowing it may have been changed by someone, type INSTALL UNCHECKED. Or press Enter to stop."
+        read -r -p "   > " ans </dev/tty || ans=""
+    fi
+    [ "$ans" = "INSTALL UNCHECKED" ] || exit 1
+    UNCHECKED="${why:-it could not be checked}"
+    note "Installing an UNCHECKED copy. The Manager shows a red line until this station is updated from a signed release."
+fi
+
 mkdir -p "$(dirname "$DEST")"
 if [ -e "$DEST" ]; then
     old="$DEST.before-$(date +%Y%m%d-%H%M%S)"
@@ -187,6 +336,20 @@ if [ ! -e "$odir/install.json" ] && [ ! -e "$odir/origin.json" ]; then
     printf '{"method": "%s", "parent": "%s", "at": "%s"}\n' "$METHOD" "$PARENT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WORK/origin.json"
     { mkdir -p "$odir" 2>/dev/null || sudo mkdir -p "$odir"; } && { cp "$WORK/origin.json" "$odir/" 2>/dev/null || sudo cp "$WORK/origin.json" "$odir/"; } \
         && note "Recorded how this station was installed ($METHOD${PARENT:+, made from the station with serial $PARENT})"
+fi
+# 25 Dec 2026: an unchecked copy is written down; the Manager says so until the version changes (system_status.py)
+udir="$DEST/data/forms/submissions/manager/update"
+if [ -n "$UNCHECKED" ]; then
+    printf '{"version": "%s", "why": "%s", "at": "%s"}\n' "$(tr -d '[:space:]' < "$DEST/winlink_forms/VERSION" 2>/dev/null)" \
+        "$(printf '%s' "$UNCHECKED" | tr -d '"\\' | cut -c1-200)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WORK/unchecked.json"
+    { mkdir -p "$udir" 2>/dev/null || sudo mkdir -p "$udir"; } && { cp "$WORK/unchecked.json" "$udir/" 2>/dev/null || sudo cp "$WORK/unchecked.json" "$udir/"; }
+elif [ -e "$udir/unchecked.json" ]; then rm -f "$udir/unchecked.json" 2>/dev/null || sudo rm -f "$udir/unchecked.json"
+fi
+if [ -n "$OPENCHAN" ] && [ ! -e "$DEST/data/forms/submissions/manager/hub/state.json" ]; then   # which updates it takes
+    hubdir="$DEST/data/forms/submissions/manager/hub"
+    printf '{"open_channel": "%s"}\n' "$OPENCHAN" > "$WORK/state.json"
+    { mkdir -p "$hubdir" 2>/dev/null || sudo mkdir -p "$hubdir"; } && { cp "$WORK/state.json" "$hubdir/" 2>/dev/null || sudo cp "$WORK/state.json" "$hubdir/"; } \
+        && note "This station takes Field Test updates (change it on the Manager's Updates card)"
 fi
 if [ -n "$JOIN" ]; then   # the Manager finds these and checks in once it is running (System > Hub card)
     hubdir="$DEST/data/forms/submissions/manager/hub"
