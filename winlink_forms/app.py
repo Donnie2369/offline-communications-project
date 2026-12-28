@@ -2305,7 +2305,10 @@ def save_text_file():
                 cfg_sender = pat_sender()
                 if cfg_sender and not form_fields.get('MsgSender'):
                     form_fields['MsgSender'] = cfg_sender
-                form_fields['MsgTo'] = to_addr
+                # 27 Dec 2026: the form's own To stays as the person typed it.  Only the envelope is addressed to
+                # the radio operator's pickup address (to_addr, step 3); writing it here too lost the real one.
+                if not (form_fields.get('MsgTo') or '').strip():
+                    form_fields['MsgTo'] = to_addr
                 print(f"[PAT] MsgSender={form_fields.get('MsgSender', '<missing>')}")
                 print(f"[PAT] form_fields keys: {sorted(form_fields.keys())}")
 

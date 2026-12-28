@@ -3,6 +3,12 @@
 The Manager's Updates card shows the lines under each version newer than the station's own. One short line each,
 in plain words, newest version first. The version heading must match `winlink_forms/VERSION` exactly.
 
+## 2026.12.27.6
+- Research and development: everything in Field Test 2026.12.27.5, plus the mail features still being tried (the Post Office, agency mail, and replies carried in on an approved stick).
+
+## 2026.12.27.5
+- Fixed: the To address typed in a served agency form stays in the form. The server wrote its own pickup address (FORMSERVER) over it, so the radio operator could not see where to forward the message. The message itself still waits for the operator under FORMSERVER.
+
 ## 2026.12.27.4
 - Research and development: everything in Field Test 2026.12.27.3, plus the mail features still being tried (the Post Office, agency mail, and replies carried in on an approved stick).
 

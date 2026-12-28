@@ -204,7 +204,7 @@ check('Kit clock labels and values sit side by side', '.kv { display: grid; grid
       and '<dl class="kv small mb-2">' in tc and 'col-sm-' not in tc[tc.index('<dl'):tc.index('</dl>')])
 bk = system[system.index('id="backupCard"'):]
 check('Backups: explanations fold away, buttons stay', '<summary>About system backups</summary>' in bk
-      and 'A drive on a laptop instead, and how the drives work' in bk and 'id="deviceSettings"' in bk
+      and 'the drives work</summary>' in bk and 'id="deviceSettings"' in bk     # 27 Dec: the laptop helper only where it is
       and 'System backup</button>' in bk)
 
 print('\n--- weather radio: each source\'s settings under it ---')

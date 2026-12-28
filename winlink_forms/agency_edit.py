@@ -135,7 +135,8 @@ def _pat_build(content: str, form_rel: str) -> Tuple[bool, str, str, str, str]:
     sender = pat_sender()
     if sender and not fields.get('MsgSender'):
         fields['MsgSender'] = sender
-    fields['MsgTo'] = current_app.config.get('PAT_DEFAULT_TO', 'FORMSSERVER')
+    if not (fields.get('MsgTo') or '').strip():            # 27 Dec 2026: a To the person typed stays (see app.py)
+        fields['MsgTo'] = current_app.config.get('PAT_DEFAULT_TO', 'FORMSSERVER')
     fields.setdefault('parseme', content)
     template = appmod._find_template_for_form(current_app.config['STANDARD_FORMS_PATH'], form_rel)
     if not template:
