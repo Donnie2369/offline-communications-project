@@ -1306,6 +1306,7 @@ Every public message that has not left the server. The title counts the messages
 
 **How to send:**
 - **Single messages:** each shows where it will be forwarded (RRI region). Send it through Pat. Pat addresses it to FORMSERVER; the operator forwards it from Winlink Express.
+- **Served agency forms:** Pat addresses them to FORMSERVER too, so the operator can collect them. The address the person typed stays in the form's own To box: forward the form there.
 - **Batch:** a batch file is built when one precedence reaches the batch size (5 to 100, set on Public Messages). Press **Build now** to send a part-filled batch at once, for example when messages have waited too long.
 - **Switching from Batch back to Single** only changes messages filed from then on. Messages already queued for a batch stay there, and saving says how many: send them with **Build now** (then the RRI Batch Loader in Winlink Express).
 - **Every single radiogram matches Winlink's own RRI Welfare Radiogram form exactly**, as if an operator had typed the same answers into it: the form's own clean-up of each box, its length limits, and the text set out five groups to a line. A test runs the real form next to the server on every release.
@@ -2763,6 +2764,7 @@ More about each step: [Connecting two stations](#connecting-two-stations-no-inte
 | An agency form says "Error saving check-in to server" or "Error saving form to server" | versions from 24 November 2026 up to 2026.12.27.2 refused every served agency form (nothing was saved). Public messages were not affected | Update this station, then fill in the form again |
 | **Open Pat's mailbox** ends at "Page not found" | 2026.12.27.2 and older; messages still go out | Update this station (a kit takes the fix within about an hour after the update) |
 | "Page /filebrowser/ fails (404)" on the System tab after an update | the web server still uses the programs' old inside addresses (2026.12.27.2 and older) | Type once: `docker exec nginx nginx -s reload`, or restart the server. Later versions do it by themselves |
+| A collected agency form says To: FORMSERVER, not the address the person typed | 2026.12.27.4 and older | Look at the form in the Manager: **Sent Messages**, open it as it was filled in. Later versions keep the typed address in the form |
 | After the served agency sign-in, the website's front page opens, not the forms | 2026.12.27.2 and older; the sign-in did work | Press **Served agency forms** in the menu again. Fixed in later versions |
 | A visitor sees "We could not send your message just now" | Pat refused the message or isn't running. Sent Messages and Message numbers show Pat's own reason. "missing forminstance key" is an older release with Pat 1.1.0: update this station | Until it is fixed: General › **Send messages by** › **USB stick**. Then open the message's **Edit** and send it again |
 | Updated, but the restart after it didn't happen | the update could not ask for it; the Updates card says why | Restart from the Restart card. Type `bash setup/setup.sh host` once at the server if it says it may not write in the restart folder |

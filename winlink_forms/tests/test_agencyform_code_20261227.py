@@ -51,6 +51,33 @@ kept = [open(os.path.join(SAVED, n)).read() for n in os.listdir(SAVED) if n.ends
 check('with it the form is saved', r.status_code == 200 and r.get_json()['success'] and len(kept) == 1, r.status_code)
 check('and the code is not kept in the form', kept and 'csrf_token' not in kept[0] and 'Water' in kept[0], kept)
 
+# the To the person typed stays in the form; only the envelope goes to the pickup address
+import agency_edit
+import app as station
+given = {}
+
+
+def _take(*, template_rel_path, form_fields, forminstance):
+    given.clear()
+    given.update(form_fields)
+    return False, 'stop here'
+
+
+station._pat_post_form_submission = _take
+app.config['PAT_SEND_ON_SAVE'] = True
+app.config['PAT_DEFAULT_TO'] = 'FORMSERVER'
+for typed, want in (('typed@example.org', 'typed@example.org'), ('', 'FORMSERVER'), (None, 'FORMSERVER')):
+    form = {'Templateversion': 'ICS 213 v1', 'Subjectline': 'To box'}
+    if typed is not None:
+        form['MsgTo'] = typed
+    given.clear()
+    who.post('/save_text', json={'content': json.dumps(form), 'filename': 'x.txt', 'form_name': FORM}, headers={'X-CSRFToken': meta.group(1)})
+    check('To box %r reaches Pat as %s' % (typed, want), given.get('MsgTo') == want, given.get('MsgTo'))
+    given.clear()
+    with app.test_request_context('/'):
+        agency_edit._pat_build(json.dumps(form), 'General Forms/ICS213_Initial.html')
+    check('and the same after a correction in the Manager', given.get('MsgTo') == want, given.get('MsgTo'))
+
 print()
 if fails:
     print('FAILED: %d' % len(fails))

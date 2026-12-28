@@ -3,6 +3,9 @@
 The Manager's Updates card shows the lines under each version newer than the station's own. One short line each,
 in plain words, newest version first. The version heading must match `winlink_forms/VERSION` exactly.
 
+## 2026.12.27.5
+- Fixed: the To address typed in a served agency form stays in the form. The server wrote its own pickup address (FORMSERVER) over it, so the radio operator could not see where to forward the message. The message itself still waits for the operator under FORMSERVER.
+
 ## 2026.12.27.3
 - Fixed: served agency forms can be sent again. Versions from 24 November up to 2026.12.27.2 refused every one ("Error saving check-in to server"), and nothing was saved. Correcting a waiting agency form in the Manager was refused too. Public messages were not affected.
 - Fixed: the served agency sign-in goes on to the forms, not to the website's front page.
